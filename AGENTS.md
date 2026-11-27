@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.13.1 Beta for WoW Forever 1.60.1 / Interface 16001, with a Russian in-game interface. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.13.2 Beta for WoW Forever 1.60.1 / Interface 16001, with a Russian in-game interface. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -26,6 +26,8 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - Preserve the existing protected-click mechanism and secure layout behavior unless a focused change is justified and tested. Target payloads use exact undecorated public names. Never describe a simulated protected interaction as proof of client permission.
 - The default lost-observation memory is 60 seconds. Inactive snapshots leave the ordinary combat view and must not keep its empty panel expanded. Background mode must continue recording history while showing only qualifying current risks.
 - Keep compact positioning, screen-edge placement, scale limits and readable journal text. A hidden panel must not leave invisible mouse interception. Preserve explicit deferred behavior when the client refuses a layout change in combat.
+- Main reading panels (settings, journal, archive and diagnostics) are mutually exclusive on show; preserve note and dated-memory drafts when changing panels. Transient note/copy overlays are separate. The compact status must fit between the rendered brand and the sound button.
+- User screenshots of 0.13.1 provide limited evidence of native roster, alert, settings and journal rendering, and exposed overlap defects. They do not validate 0.13.2 or establish full combat, saved-data or death-evidence correctness.
 
 ## Validate and release
 

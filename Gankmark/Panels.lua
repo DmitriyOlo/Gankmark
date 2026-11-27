@@ -77,10 +77,22 @@ function P:ScaleWindows()
     end
     if self.banner then self.banner:SetScale(math.max(0.1,math.min(1,(w-24)/420))) end
 end
-local function window(title,width,height)
+function P:ActivatePrimaryWindow(active)
+    -- Same-strata sibling windows do not form indivisible layer groups: their
+    -- descendants can draw through one another. Keep one main reading surface.
+    -- Note/copy overlays are deliberately excluded; their drafts stay intact.
+    for _,other in ipairs(self.windows or {}) do
+        if other~=active and other.primaryPanel then other:Hide() end
+    end
+    if S.Book and S.Book.root and S.Book.root~=active then S.Book:Hide() end
+end
+local function window(title,width,height,overlay)
     P.windowSerial=(P.windowSerial or 0)+1
     local name="GankmarkPanel"..P.windowSerial
     local f=CreateFrame("Frame",name,UIParent,"BackdropTemplate")
+    -- Start hidden so the first Show takes the same path as every later open.
+    f:Hide();f.primaryPanel=not overlay
+    f:SetScript("OnShow",function() if f.primaryPanel then P:ActivatePrimaryWindow(f) end end)
     if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,name) end
     P.windows=P.windows or {};P.windows[#P.windows+1]=f;f.panelWidth=width;f.panelHeight=height
     f:SetSize(width,height); f:SetPoint("CENTER",UIParent,"CENTER",70,20); f:SetFrameStrata("DIALOG")
@@ -377,7 +389,7 @@ function P:ShowNote(name)
     self:CaptureNoteDraft()
     if self.noteWindow and self.noteWindow:IsShown() and self.noteTarget==name then self:UpdateNoteStatus();if self.noteWindow.Raise then self.noteWindow:Raise() end;return end
     if not self.noteWindow then
-        local w=window("GANKMARK / ЛИЧНАЯ ЗАМЕТКА",480,386);self.noteWindow=w
+        local w=window("GANKMARK / ЛИЧНАЯ ЗАМЕТКА",480,386,true);self.noteWindow=w
         w:SetFrameStrata("FULLSCREEN_DIALOG")
         self.noteName=label(w,"",18,-48,14,432)
         label(w,"Что важно помнить об этом игроке",18,-83,12,432)
@@ -453,7 +465,7 @@ function P:FitCopyText()
 end
 function P:ShowCopy(title,content)
     if not self.copyWindow then
-        local w=window("GANKMARK / КОПИЯ ДОСЬЕ",580,440);self.copyWindow=w;w:SetFrameStrata("FULLSCREEN_DIALOG")
+        local w=window("GANKMARK / КОПИЯ ДОСЬЕ",580,440,true);self.copyWindow=w;w:SetFrameStrata("FULLSCREEN_DIALOG")
         self.copyTitle=label(w,"",18,-48,13,538)
         label(w,"Снимок для копирования. Ctrl+C — скопировать выделенный текст.",18,-82,11,538)
         local scroll=CreateFrame("ScrollFrame",nil,w,"UIPanelScrollFrameTemplate");self.copyScroll=scroll

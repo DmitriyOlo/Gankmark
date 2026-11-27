@@ -334,9 +334,14 @@ function UI:BuildCollapse()
         if not S.Combat() and not S.db.locked then bar:StartMoving();UI.dragging=true;UI.dragFrame=bar end
     end)
     grip:SetScript("OnDragStop",function() UI:StopDrag() end)
-    text(bar,11,12,-12,{0.92,0.82,0.59}):SetText("GANKMARK")
-    self.collapseLabel=text(bar,10,76,-13,{0.74,0.68,0.55})
+    self.collapseTitle=text(bar,11,12,-12,{0.92,0.82,0.59});self.collapseTitle:SetText("GANKMARK")
+    self.collapseLabel=text(bar,10,0,-13,{0.74,0.68,0.55})
     self.collapseSound,self.collapseSoundLabel=control(bar,"Звук",-119,45,"Звук тревог. Наблюдение продолжается.",function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
+    -- Use the rendered brand width, not the old SENTRY character allocation.
+    -- Two anchors reserve a gap at both ends as the window width changes.
+    self.collapseLabel:ClearAllPoints()
+    self.collapseLabel:SetPoint("TOPLEFT",self.collapseTitle,"TOPRIGHT",10,-1)
+    self.collapseLabel:SetPoint("TOPRIGHT",self.collapseSound,"TOPLEFT",-10,-4)
     control(bar,"Ж",-90,24,"Полевой журнал: люди, заметки и встречи",function() S.Command("journal") end)
     control(bar,"Меню",-37,48,"Настройки наблюдения",function() S.Command("settings") end)
     self.collapseBackground=control(bar,"–",-10,22,"В фон: показывать только опасности. Вернуть окно: Меню или /gankmark",function() S.Command("background on") end)
@@ -373,7 +378,6 @@ function UI:LayoutCollapse()
     self.fallbackPlaced=false
     self.collapseOffset=0
     bar:SetScale(self.appliedScale);bar:SetWidth(db.width);bar:ClearAllPoints();bar:SetPoint("TOPLEFT",UIParent,"CENTER",db.x,db.y)
-    self.collapseLabel:SetWidth(db.width-254)
     root:ClearAllPoints();root:SetPoint("TOPLEFT",UIParent,"CENTER",db.x,db.y)
     root:SetClampedToScreen(false)
     self.collapseParked=false;self.collapseRecoveryPending=false

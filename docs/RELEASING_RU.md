@@ -39,12 +39,12 @@
 - `vX.Y.Z-beta.N` — бета-версия / prerelease, где N начинается с 1;
 - `vX.Y.Z` — стабильный релиз.
 
-Для текущей **0.13.1 Beta**, после проверки соответствующих исходников:
+Для текущей **0.13.2 Beta**, после проверки соответствующих исходников:
 
 ```sh
-python3 scripts/build_release.py --tag v0.13.1-beta.1
-git tag v0.13.1-beta.1
-git push origin v0.13.1-beta.1
+python3 scripts/build_release.py --tag v0.13.2-beta.1
+git tag v0.13.2-beta.1
+git push origin v0.13.2-beta.1
 ```
 
 Явная отправка тега запускает релизный workflow: проверки, сборку и GitHub Release. Его вложения — установочный ZIP, `manifest.json` и `SHA256SUMS`. Не используй автоматически предлагаемый GitHub `Source code (zip)` как установочный файл: там другая структура.

@@ -1965,6 +1965,72 @@ do
     check(S.UI.root:IsShown() and not S.UI.collapseBar:IsShown() and not S.Context.visibilityPending and click(1)=="/targetexact Ожидание Окна","deferred root restores exact target actions after combat and dismisses the temporary strip")
 end
 
+-- Screenshot regressions: branded compact status and mutually exclusive main
+-- reading windows. Native font rasterization and visual layers still need WoW.
+do
+    local U,P,B=S.UI,S.Panels,S.Book
+    local left,right=U.collapseLabel.points.TOPLEFT,U.collapseLabel.points.TOPRIGHT
+    check(left and left.relative==U.collapseTitle and left.point=="TOPRIGHT" and left.x>=8,
+        "compact status begins after the actual brand with a visible gap")
+    check(right and right.relative==U.collapseSound and right.point=="TOPLEFT" and right.x<=-8,
+        "compact status ends before sound controls instead of crossing buttons")
+    local oldWidth=S.db.width
+    for _,width in ipairs({340,380,520}) do
+        S.Command("width "..width)
+        check(U.collapseBar:GetWidth()==width and U.collapseLabel.w==nil,
+            "compact status remains anchor-bounded at supported width "..width)
+    end
+    S.Command("width "..oldWidth)
+    local function primaryCount()
+        local count=B.root and B.root:IsShown() and 1 or 0
+        for _,w in ipairs(P.windows or {}) do if w.primaryPanel and w:IsShown() then count=count+1 end end
+        return count
+    end
+    local name="Ожидание Окна"
+    P:BuildSettings();P.settings:Show()
+    check(primaryCount()==1 and not B.root:IsShown(),"settings open replaces the existing main reading window")
+    B:Open(name);B:EditRecollection();B.memoryEdit:SetText("Черновик воспоминания до перехода")
+    local draftKey=B.memoryKey
+    P.settings:Show()
+    check(primaryCount()==1 and not B.memoryEditor:IsShown() and B.drafts[draftKey]=="Черновик воспоминания до перехода",
+        "switching to settings closes the book editor while retaining its unsaved draft")
+    B:Open(name);B:EditRecollection()
+    check(B.memoryEdit:GetText()=="Черновик воспоминания до перехода","returning to the dossier restores the dated-memory draft")
+    B:CloseRecollection()
+    P:ShowNote(name);P.noteEdit:SetText("Личная заметка до перехода")
+    P.settings:Show();B:Open(name)
+    check(P.noteWindow:IsShown() and P.noteEdit:GetText()=="Личная заметка до перехода" and primaryCount()==1,
+        "main-window navigation leaves a separate personal-note overlay and its text intact")
+    P.noteWindow:Hide();P:ShowNote(name)
+    check(P.noteEdit:GetText()=="Личная заметка до перехода","ordinary note close and reopen retains the draft after navigation")
+    P.noteWindow:Hide()
+    combat=true;event("PLAYER_REGEN_DISABLED")
+    local targetBefore=click(1)
+    local opens={
+        {"journal",function() S.Command("journal") end},
+        {"demo",function() S.Command("booktest") end},
+        {"dossier",function() B:Open(name) end},
+        {"toggle reopen",function() B:Toggle() end},
+        {"favorites",function() S.Command("favorites") end},
+        {"watchlist",function() S.Command("watchlist") end},
+    }
+    for _,item in ipairs(opens) do
+        P.settings:Show();item[2]()
+        check(primaryCount()==1 and B.root:IsShown() and not P.settings:IsShown(),
+            "book "..item[1].." hides settings through every opening path during combat")
+    end
+    S.Command("tags")
+    check(primaryCount()==1 and P.settings:IsShown() and not B.root:IsShown(),"direct tags command also replaces the open book")
+    S.Command("archive")
+    check(primaryCount()==1 and P.logWindow:IsShown() and not P.settings:IsShown(),"technical archive participates in the same main-window policy")
+    S.Command("diagnose")
+    check(primaryCount()==1 and P.diagnosisWindow:IsShown() and not P.logWindow:IsShown(),"diagnostics replaces the archive without interleaving")
+    S.Command("settings")
+    check(primaryCount()==1 and P.settings:IsShown() and not P.diagnosisWindow:IsShown(),"settings toggle replaces diagnostics")
+    check(not S.Click.failed and targetBefore~=nil and click(1)==targetBefore,"reading-window navigation never mutates the protected roster target")
+    P.settings:Hide();B:Hide();combat=false;event("PLAYER_REGEN_ENABLED")
+end
+
 -- Fail closed when a future client rejects the geometry technique.
 combat=true;paddingFailure=true
 entities.nameplate1=enemy("FAIL","Changed","Name")

@@ -4,7 +4,7 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.13.1 Beta. The in-game interface is Russian.**
+**Current version: 0.13.2 Beta. The in-game interface is Russian.**
 
 [Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
@@ -19,11 +19,13 @@ Open-world PvP alerts, a live opponent list and a personal encounter journal for
 
 Detection and death evidence depend on the client. Gankmark is not a whole-map radar and cannot guarantee advance warning of every attack. A target selection is not proof of an attack; a past kill is not proof of a current attack.
 
+In 0.13.2, the compact header has proper spacing and the main reading panels open one at a time, preventing settings and journal controls from drawing through each other.
+
 ## Install or update
 
 Use the **Gankmark installation ZIP**, not GitHub's automatic source-code archive. With the game closed, place its single `Gankmark/` folder in `Interface/AddOns`. For an update, replace the existing addon folder; keep SavedVariables. Enable **Gankmark** and enter `/gankmark`.
 
-Remove `Interface/AddOns/ForeverSentry` if it is present, including any migration helper from 0.13.0. Gankmark 0.13.1 does not import ForeverSentry data or require a helper. Existing `GankmarkDB` records and settings survive an ordinary update. Old ForeverSentry saved files may remain on disk unused.
+Remove `Interface/AddOns/ForeverSentry` if it is present, including any migration helper from 0.13.0. Since 0.13.1, Gankmark does not import ForeverSentry data or require a helper. Existing `GankmarkDB` records and settings survive an ordinary update. Old ForeverSentry saved files may remain on disk unused.
 
 ### Optional: start over
 
@@ -46,7 +48,7 @@ CI checks changes and builds an artifact. Explicit version tags create GitHub re
 
 ## Beta and feedback
 
-The repository includes 12 simulated Lua 5.1 test suites. **Version 0.13.1 has not yet been validated in a live game client.** Secure combat interaction, rendering, native saved-data loading and death recap behavior need in-game verification.
+The repository includes 12 simulated Lua 5.1 test suites. User screenshots of 0.13.1 show the roster, notifications, settings and journal in the game, and exposed two layout defects addressed in 0.13.2. **Version 0.13.2 still needs in-game verification.** Screenshots alone do not validate secure combat interaction, saved-data loading, death recap behavior or every layout state.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

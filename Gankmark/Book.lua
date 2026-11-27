@@ -78,6 +78,7 @@ function B:Build()
     root:SetClampedToScreen(true);root:EnableMouse(true);root:SetMovable(true)
     root:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=2});root:SetBackdropColor(unpack(C.leather));root:SetBackdropBorderColor(unpack(C.gold))
     if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,addonName.."Fieldbook") end
+    root:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(root) end end)
     root:SetScript("OnHide",function() B:HideTooltip();B.hoveredPerson=nil;B.hoveredEvent=nil;if B.search then B.search:ClearFocus() end;if B.memoryEditor then B:CloseRecollection() end;if B.tagsDrawer then B.tagsDrawer:Hide() end end)
     local grip=CreateFrame("Frame",nil,root);self.grip=grip
     grip:SetSize(320,56);grip:SetPoint("TOPLEFT",root,"TOPLEFT",0,0);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")

@@ -4,7 +4,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · Russian in-game interface · 0.13.1 Beta**
+**WoW Forever 1.60.1 · Russian in-game interface · 0.13.2 Beta**
 
 *Русское описание — ниже.*
 
@@ -20,7 +20,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 With the game closed, place the single supplied **Gankmark** folder in `Interface/AddOns`. Its TOC must be directly inside that folder. For an update, replace the existing addon folder and keep SavedVariables. Enable **Gankmark** and enter `/gankmark`.
 
-Remove `Interface/AddOns/ForeverSentry` if present, including the migration helper from 0.13.0. Gankmark 0.13.1 needs no helper and does not import old ForeverSentry data. **Existing Gankmark records and settings are preserved during an ordinary update.** Old ForeverSentry saved files can remain unused on disk.
+Remove `Interface/AddOns/ForeverSentry` if present, including the migration helper from 0.13.0. Since 0.13.1, Gankmark needs no helper and does not import old ForeverSentry data. **Existing Gankmark records and settings are preserved during an ordinary update.** Old ForeverSentry saved files can remain unused on disk.
 
 ### Optional: start over
 
@@ -52,7 +52,7 @@ Left-click an active row to select its player when the client permits it. **Alt 
 
 ## Beta and feedback
 
-**The project uses simulated tests; 0.13.1 has not yet been validated in a live game client.** Combat selection and layout changes depend on the client; an unavailable layout change may wait until combat ends.
+User screenshots show the roster, alerts, settings and journal in 0.13.1. They also exposed layout defects addressed in 0.13.2. **Development uses simulated tests; 0.13.2 still needs in-game verification.** Screenshots do not validate combat selection, saved-data loading or death evidence. An unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -64,7 +64,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Интерфейс на русском · 0.13.1 Beta**
+**WoW Forever 1.60.1 · Интерфейс на русском · 0.13.2 Beta**
 
 ## Что умеет Gankmark
 
@@ -78,7 +78,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 При закрытой игре помести единственную папку **Gankmark** из архива в `Interface/AddOns`. TOC должен лежать непосредственно в этой папке. При обновлении замени прежнюю папку аддона и сохрани SavedVariables. Включи **Gankmark** и введи `/gankmark`.
 
-Если есть `Interface/AddOns/ForeverSentry`, удали эту папку аддона, включая помощник переноса из 0.13.0. Gankmark 0.13.1 не требует помощника и не импортирует старые данные ForeverSentry. **При обычном обновлении существующие записи и настройки Gankmark сохраняются.** Старые сохранения ForeverSentry можно оставить на диске: они не используются.
+Если есть `Interface/AddOns/ForeverSentry`, удали эту папку аддона, включая помощник переноса из 0.13.0. Начиная с 0.13.1, Gankmark не требует помощника и не импортирует старые данные ForeverSentry. **При обычном обновлении существующие записи и настройки Gankmark сохраняются.** Старые сохранения ForeverSentry можно оставить на диске: они не используются.
 
 ### Необязательно: начать с нуля
 
@@ -110,7 +110,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Бета и обратная связь
 
-**Проект использует модельные проверки; версия 0.13.1 ещё не проверена в живом игровом клиенте.** Боевой клик и изменение окна в бою зависят от клиента; недоступное изменение может ждать окончания боя.
+На пользовательских скриншотах 0.13.1 видны список, тревоги, настройки и журнал. По ним также найдены дефекты расположения, исправленные в 0.13.2. **При разработке используются модельные проверки; 0.13.2 ещё нужно проверить в игре.** Скриншоты не подтверждают корректность боевого клика, загрузки сохранений или сведений о смерти. Недоступное изменение окна в бою может ждать его окончания.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 
