@@ -1,0 +1,170 @@
+local addonName,S=...
+local M={}
+S.Minimap=M
+local white="Interface\\Buttons\\WHITE8X8"
+local pi=math.pi
+-- Rounded quadrants: bottom-right, bottom-left, top-right, top-left.
+local rounded={
+    ROUND={true,true,true,true},SQUARE={false,false,false,false},
+    ["CORNER-TOPLEFT"]={false,false,false,true},["CORNER-TOPRIGHT"]={false,false,true,false},
+    ["CORNER-BOTTOMLEFT"]={false,true,false,false},["CORNER-BOTTOMRIGHT"]={true,false,false,false},
+    ["SIDE-LEFT"]={false,true,false,true},["SIDE-RIGHT"]={true,false,true,false},
+    ["SIDE-TOP"]={false,false,true,true},["SIDE-BOTTOM"]={true,true,false,false},
+    ["TRICORNER-TOPLEFT"]={false,true,true,true},["TRICORNER-TOPRIGHT"]={true,false,true,true},
+    ["TRICORNER-BOTTOMLEFT"]={true,true,false,true},["TRICORNER-BOTTOMRIGHT"]={true,true,true,false},
+}
+
+local function numberMethod(frame,key)
+    return frame and S.Number(S.Read(frame[key],frame))
+end
+local function mapVisible(map)
+    if not map then return false end
+    local method=map.IsVisible or map.IsShown
+    return S.Read(method,map)==true
+end
+local function angleOf(x,y)
+    -- atan(y,x) is not portable to every Lua 5.1 client.
+    if x>0 then return math.atan(y/x)*180/pi end
+    if x<0 then return (math.atan(y/x)*180/pi+180)%360 end
+    if y>0 then return 90 elseif y<0 then return 270 end
+end
+local function geometry(map)
+    local width,height=numberMethod(map,"GetWidth"),numberMethod(map,"GetHeight")
+    if not width or not height or width<=0 or height<=0 then return end
+    local gap=math.max(0,math.min(40,S.Number(S.db.minimapRadius) or 10))
+    return width/2+gap,height/2+gap
+end
+local function restrictionStatus()
+    local context=S.Context
+    if not context or not S.db.enabled then return end
+    local snoozeUntil=S.Number(context.snoozeUntil)
+    if context.quiet or (snoozeUntil and S.Now()<snoozeUntil) then
+        return S.Text(S.Read(context.Status,context))
+    end
+end
+
+function M:HideTooltip()
+    if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==self.button then GameTooltip:Hide() end
+end
+function M:Tooltip()
+    if not self.button or not GameTooltip or not S.db then return end
+    local tip=GameTooltip
+    tip:SetOwner(self.button,"ANCHOR_LEFT");tip:SetText("Gankmark",0.94,0.80,0.52)
+    local status=not S.db.enabled and "Наблюдение выключено" or S.db.background and "В фоне: только опасности" or "Обычный список игроков"
+    tip:AddLine(status,0.92,0.87,0.75,true)
+    local restriction=restrictionStatus()
+    if restriction then tip:AddLine(restriction,0.96,0.67,0.34,true) end
+    if S.db.background and S.db.enabled then
+        tip:AddLine("Наблюдение и журнал продолжают работать.",0.75,0.71,0.62,true)
+    end
+    tip:AddLine(S.db.background and "ЛКМ: вернуть обычный список" or "ЛКМ: свернуть в фон",1,0.87,0.60,true)
+    tip:AddLine("ПКМ: настройки / Shift+ЛКМ: журнал",0.92,0.87,0.75,true)
+    tip:AddLine("Перетащи ЛКМ: место вокруг миникарты",0.75,0.71,0.62,true)
+    if not S.db.enabled then tip:AddLine("Включить наблюдение можно в настройках.",0.85,0.65,0.42,true) end
+    tip:Show()
+end
+function M:StopDrag()
+    self.dragging=false
+    if self.button then self.button:SetScript("OnUpdate",nil) end
+end
+function M:Place()
+    local button,map=self.button,self.map
+    if not button or not S.db then return false end
+    local rx,ry=geometry(map)
+    if not rx then return false end
+    local angle=(S.Number(S.db.minimapAngle) or 225)%360
+    local shape=S.Text(S.Read(GetMinimapShape)) or "ROUND"
+    if self.lastMap==map and self.lastRX==rx and self.lastRY==ry and self.lastAngle==angle and self.lastShape==shape then return true end
+    local cos,sin=math.cos(angle*pi/180),math.sin(angle*pi/180)
+    local x,y=cos*rx,sin*ry
+    local quadrant=1+(cos<0 and 1 or 0)+(sin>0 and 2 or 0)
+    if not (rounded[shape] or rounded.ROUND)[quadrant] then
+        local scale=math.min(math.abs(cos)>0.000001 and rx/math.abs(cos) or math.huge,
+            math.abs(sin)>0.000001 and ry/math.abs(sin) or math.huge)
+        x,y=cos*scale,sin*scale
+    end
+    button:ClearAllPoints();button:SetPoint("CENTER",map,"CENTER",x,y)
+    self.lastMap,self.lastRX,self.lastRY,self.lastAngle,self.lastShape=map,rx,ry,angle,shape
+    return true
+end
+function M:Drag()
+    if not self.dragging or not self.map or not S.db then return end
+    if S.db.minimap==false or not mapVisible(self.map) then self:StopDrag();return end
+    local scale=numberMethod(self.map,"GetEffectiveScale")
+    local cx,cy=S.Read(self.map.GetCenter,self.map)
+    local x,y=S.Read(GetCursorPosition)
+    cx,cy,x,y=S.Number(cx),S.Number(cy),S.Number(x),S.Number(y)
+    if not scale or scale<=0 or not cx or not cy or not x or not y then return end
+    local angle=angleOf(x/scale-cx,y/scale-cy)
+    if not angle then return end
+    S.db.minimapAngle=angle%360
+    self:Place()
+end
+function M:Build()
+    if not S.db or S.db.minimap==false then return self.button end
+    local map=Minimap
+    if not map or type(map.GetWidth)~="function" or type(map.GetHeight)~="function" then return end
+    if self.button then
+        if self.map~=map then
+            self:StopDrag();self:HideTooltip();self.button:SetParent(map);self.map=map
+        end
+        return self.button
+    end
+    local b=CreateFrame("Button",addonName.."MinimapButton",map)
+    self.button,self.map=b,map
+    b:Hide();b:SetSize(32,32);b:EnableMouse(true);b:RegisterForClicks("LeftButtonUp","RightButtonUp");b:RegisterForDrag("LeftButton")
+    b:SetFrameStrata("MEDIUM")
+    local level=numberMethod(map,"GetFrameLevel")
+    if level then b:SetFrameLevel(level+5) end
+    -- The mark uses simple texture strokes, not a font glyph or bundled library.
+    local bg=b:CreateTexture(nil,"BACKGROUND");bg:SetSize(24,24);bg:SetPoint("CENTER",b,"CENTER",0,0)
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background");bg:SetVertexColor(0.18,0.14,0.09)
+    local function stroke(w,h,x,y,r,g,blue)
+        local t=b:CreateTexture(nil,"ARTWORK");t:SetTexture(white);t:SetSize(w,h);t:SetPoint("CENTER",b,"CENTER",x,y);t:SetVertexColor(r,g,blue);return t
+    end
+    stroke(16,2,0,0,0.84,0.65,0.31);stroke(2,16,0,0,0.84,0.65,0.31)
+    self.dot=stroke(6,6,0,0,0.73,0.20,0.12)
+    local border=b:CreateTexture(nil,"OVERLAY");border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder");border:SetSize(54,54);border:SetPoint("TOPLEFT",b,"TOPLEFT",0,0)
+    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    b:SetPushedTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    b:SetScript("OnEnter",function() if not M.dragging then M:Tooltip() end end)
+    b:SetScript("OnLeave",function() M:HideTooltip() end)
+    b:SetScript("OnHide",function() M:StopDrag();M:HideTooltip() end)
+    b:SetScript("OnMouseDown",function() if not M.dragging then M.suppressClick=false end end)
+    b:SetScript("OnDragStart",function()
+        M.dragging=true;M.suppressClick=true;M:HideTooltip()
+        b:SetScript("OnUpdate",function() M:Drag() end);M:Drag()
+    end)
+    b:SetScript("OnDragStop",function() M:Drag();M:StopDrag() end)
+    b:SetScript("OnClick",function(_,mouse)
+        if M.dragging or M.suppressClick then return end
+        if mouse=="RightButton" then S.Command("settings")
+        elseif mouse=="LeftButton" then
+            if S.Read(IsShiftKeyDown)==true then S.Command("journal")
+            else S.Command(S.db.background and "background off" or "minimize") end
+        end
+        if S.Read(GameTooltip and GameTooltip.GetOwner,GameTooltip)==b then M:Tooltip() end
+    end)
+    return b
+end
+function M:Update()
+    if not S.db then return end
+    local b=self:Build()
+    if not b then
+        if self.button then self.button:Hide() end
+        return
+    end
+    if S.db.minimap==false or self.map~=Minimap or not mapVisible(self.map) or not self:Place() then b:Hide();return end
+    local level=numberMethod(self.map,"GetFrameLevel")
+    if level and self.level~=level then b:SetFrameLevel(level+5);self.level=level end
+    if not b:IsShown() then b:Show() end
+    local mode=not S.db.enabled and "off" or S.db.background and "background" or "list"
+    local restriction=restrictionStatus()
+    if mode~=self.mode or restriction~=self.restriction then
+        self.mode,self.restriction=mode,restriction
+        if mode=="off" then self.dot:SetVertexColor(0.45,0.43,0.38)
+        elseif mode=="background" then self.dot:SetVertexColor(0.90,0.65,0.23)
+        else self.dot:SetVertexColor(0.73,0.20,0.12) end
+        if S.Read(GameTooltip and GameTooltip.GetOwner,GameTooltip)==b then self:Tooltip() end
+    end
+end

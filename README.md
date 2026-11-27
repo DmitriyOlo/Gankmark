@@ -4,7 +4,7 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.13.2 Beta. The in-game interface is Russian.**
+**Current version: 0.14.0 Beta. The in-game interface is Russian.**
 
 [Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
@@ -15,11 +15,12 @@ Open-world PvP alerts, a live opponent list and a personal encounter journal for
 - Player dossiers, personal notes, favorites, relationship tags and dated memories.
 - A 60-second default memory of lost observations; stale snapshots do not keep the ordinary combat panel expanded.
 - Compact empty state, screen-edge positioning and adjustable 60–160% scale within screen limits.
+- A draggable minimap icon, shown by default, for background mode, settings and the journal.
 - Local records, manual watch-list choices and manual target selection.
 
 Detection and death evidence depend on the client. Gankmark is not a whole-map radar and cannot guarantee advance warning of every attack. A target selection is not proof of an attack; a past kill is not proof of a current attack.
 
-In 0.13.2, the compact header has proper spacing and the main reading panels open one at a time, preventing settings and journal controls from drawing through each other.
+In 0.14.0, the minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved. Minimizing keeps enabled observation and journal recording running; the background roster shows only qualifying current risks.
 
 ## Install or update
 
@@ -40,7 +41,7 @@ sh scripts/test.sh
 python3 scripts/build_release.py
 ```
 
-For custom binary paths, set `LUA_BIN` and `LUAC_BIN`. The test runner checks the Lua version, compiles source and test files, and runs all 12 simulated suites.
+For custom binary paths, set `LUA_BIN` and `LUAC_BIN`. The test runner checks the Lua version, compiles source and test files, and runs all 13 simulated suites.
 
 The builder writes `dist/Gankmark-X.Y.Z.zip`, `dist/manifest.json` and `dist/SHA256SUMS`. It uses an explicit file allowlist, verifies versions, includes only the single `Gankmark/` installation folder and fixes archive metadata for reproducible builds. Tests and development files are excluded from the installation ZIP. Reproducibility assumes the same Python/zlib toolchain.
 
@@ -48,7 +49,7 @@ CI checks changes and builds an artifact. Explicit version tags create GitHub re
 
 ## Beta and feedback
 
-The repository includes 12 simulated Lua 5.1 test suites. User screenshots of 0.13.1 show the roster, notifications, settings and journal in the game, and exposed two layout defects addressed in 0.13.2. **Version 0.13.2 still needs in-game verification.** Screenshots alone do not validate secure combat interaction, saved-data loading, death recap behavior or every layout state.
+The repository includes 13 simulated Lua 5.1 test suites. User screenshots of 0.13.1 show the roster, notifications, settings and journal in the game, and exposed two layout defects addressed in 0.13.2. **Version 0.14.0 still needs in-game verification.** Screenshots alone do not validate secure combat interaction, saved-data loading, death recap behavior or every layout state.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

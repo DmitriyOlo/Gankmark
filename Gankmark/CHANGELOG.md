@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.14.0 — Gankmark — Beta
+
+- **Minimap access:** a minimap icon is shown by default. Drag it with the left mouse button around the minimap; its position is saved. Adjust the extra edge offset from 0 to 40 pixels.
+- **One-click background mode:** left-click the icon to switch between background mode and the ordinary roster. Right-click opens settings; Shift + left-click opens the journal.
+- **Minimize and return:** the header minus button and `/gankmark minimize` show the icon and enter background mode. Minimizing keeps enabled observation and journal recording running; the background roster shows only qualifying current risks. Restore the ordinary roster through the icon or `/gankmark background off`.
+- **Minimap settings:** the third section of **Окно и бой** contains icon visibility, edge offset, position reset and minimize. Commands: `/gankmark minimap on|off|reset` and `/gankmark minimapgap 0..40`.
+- **Data preserved:** `GankmarkDB` remains on schema 11. Only missing minimap defaults are added; existing notes, history and settings stay in place. No SavedVariables reset is needed.
+
+Development includes simulated Lua 5.1 regression coverage for the minimap. **0.14.0 has not been verified in the game client and remains Beta.** The historical 0.13.1 screenshots do not verify this version. Detection remains limited to available client data; the minimap icon is an access button, not a whole-map radar.
+
+Validation: **2,018 simulated Lua 5.1 assertions across 13 suites; 30 Lua files compiled**. Target: WoW Forever 1.60.1 / Interface 16001. Interface language: Russian.
+
+## 0.14.0 — Gankmark — бета
+
+- **Доступ у миникарты:** значок включён по умолчанию. Перетаскивай его левой кнопкой вокруг миникарты — положение сохраняется. Дополнительный отступ от края регулируется от 0 до 40 пикселей.
+- **Фон одним нажатием:** ЛКМ по значку переключает фон и обычный список. ПКМ открывает настройки, Shift + ЛКМ — журнал.
+- **Свернуть и вернуть:** кнопка «–» в заголовке и `/gankmark minimize` показывают значок и включают фон. Сворачивание не отключает включённое наблюдение и запись встреч; в фоне остаются только подходящие под условия текущие риски. Вернуть обычный список можно через значок или `/gankmark background off`.
+- **Настройки миникарты:** третья секция в **Окно и бой** содержит показ значка, отступ, сброс положения и сворачивание. Команды: `/gankmark minimap on|off|reset` и `/gankmark minimapgap 0..40`.
+- **Данные сохранены:** `GankmarkDB` остаётся на схеме 11. Добавляются только отсутствующие настройки миникарты; существующие заметки, история и настройки сохраняются. Сбрасывать SavedVariables не нужно.
+
+При разработке добавлены модельные проверки миникарты на Lua 5.1. **Версия 0.14.0 ещё не проверена в игровом клиенте и остаётся Beta.** Исторические скриншоты 0.13.1 не подтверждают работу этой версии. Обнаружение по-прежнему ограничено данными клиента; значок служит для управления аддоном и не показывает игроков на всей карте.
+
+Проверки: **2 018 модельных утверждений Lua 5.1 в 13 наборах; скомпилированы 30 Lua-файлов**. Целевая версия: WoW Forever 1.60.1 / Interface 16001. Интерфейс на русском.
+
 ## 0.13.2 — Gankmark — Beta
 
 - **Readable compact header:** the status starts after the rendered Gankmark title and ends before the sound button, instead of using the old fixed title width.

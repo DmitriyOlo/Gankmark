@@ -20,7 +20,7 @@ MAIN_RUNTIME = (
     "Compat.lua", "Health.lua", "Range.lua", "Detection.lua",
     "Model.lua", "Features.lua", "Context.lua", "Memory.lua", "Relations.lua",
     "SocialCapture.lua", "Blacklist.lua", "CombatClick.lua", "UI.lua",
-    "Panels.lua", "Book.lua", "Core.lua",
+    "Panels.lua", "Book.lua", "Minimap.lua", "Core.lua",
 )
 PUBLIC_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "README_RU.md", "CHANGELOG.md")
 FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)

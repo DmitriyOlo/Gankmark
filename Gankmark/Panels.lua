@@ -160,11 +160,11 @@ function P:BuildSettings()
     t=self.tabs.window
     label(t,"Масштаб, режим и бой",0,0,15)
     self.windowSections,self.windowSectionButtons={},{}
-    for i,definition in ipairs({{"size","Размер и фон"},{"layout","Строки и бой"}}) do
+    for i,definition in ipairs({{"size","Размер и фон"},{"layout","Строки и бой"},{"minimap","Миникарта"}}) do
         local key=definition[1]
         local section=CreateFrame("Frame",nil,t);section:SetSize(404,314);section:SetPoint("TOPLEFT",t,"TOPLEFT",0,-78)
         self.windowSections[key]=section
-        self.windowSectionButtons[key]=button(t,definition[2],(i-1)*208,-30,196,function() P:SelectWindowSection(key) end)
+        self.windowSectionButtons[key]=button(t,definition[2],(i-1)*138,-30,128,function() P:SelectWindowSection(key) end)
     end
     self.layoutStatus=label(t,"",0,-404,11,404)
     local section=self.windowSections.size
@@ -192,6 +192,13 @@ function P:BuildSettings()
     self.combatCompact=button(section,"",0,-170,196,function() S.Command("combatcompact") end)
     self.combatStatus=label(section,"",0,-214,11,404)
     button(section,"Вернуть положение и размер",0,-278,404,function() S.Command("reset") end)
+    section=self.windowSections.minimap
+    self.minimapToggle=button(section,"",0,0,404,function() S.Command("minimap") end)
+    label(section,"ЛКМ: свернуть или вернуть список\nПКМ: настройки / Shift+ЛКМ: журнал\nПеретаскивание ЛКМ: место вокруг миникарты",0,-44,11,404)
+    self.minimapGapControl=slider(section,"Отступ от миникарты",0,-112,404,0,40,"minimapgap"," px")
+    button(section,"Вернуть положение значка",0,-166,404,function() S.Command("minimap reset") end)
+    button(section,"Свернуть к миникарте",0,-210,404,function() S.Command("minimize") end)
+    label(section,"В фоне наблюдение продолжается, а в списке остаются только актуальные угрозы. Настройки звука и тревог сохраняются.",0,-254,11,404)
     self:SelectWindowSection("size")
     t=self.tabs.alerts
     label(t,"Только нужные предупреждения",0,0,15)
@@ -294,6 +301,9 @@ function P:Sync()
     self.profileStatus:SetText(profile=="silent" and "Активно: тихое наблюдение" or S.db.background and "Фон: только важные предупреждения" or profile=="all" and "Активно: все предупреждения" or (S.db.warnKnownKillers and "Активно: цели, ручные метки и прежние убийцы" or "Активно: чёрный список и те, кто целится в тебя"))
     self.backgroundMode.label:SetText(S.db.background and "Фоновый режим: вкл / только угрозы" or "Фоновый режим: выкл / обычный список")
     self.backgroundMode:SetActive(S.db.background)
+    self.minimapToggle.label:SetText(S.db.minimap and "Значок у миникарты: вкл" or "Значок у миникарты: выкл")
+    self.minimapToggle:SetActive(S.db.minimap)
+    self.minimapGapControl:Sync(S.db.minimapRadius)
     self.backgroundHelp:SetText(S.db.warnKnownKillers and "В фоне видны ручные метки, те, кто выбрал тебя целью, и замеченные снова прежние убийцы. История не означает новую атаку." or "В фоне видны игроки с опасной меткой и те, кто выбрал тебя целью. Обычные встречи сохраняются в журнале.")
     self.warnKnownKillers:SetChecked(S.db.warnKnownKillers==true)
     self.sound.label:SetText(S.db.sound and "Звук: вкл" or "Звук: выкл")

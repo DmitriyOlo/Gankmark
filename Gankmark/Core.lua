@@ -66,6 +66,7 @@ function S.Refresh()
     S.Features.Consume(transitions,alerts)
     S.UI:Render(list)
     S.Context:ApplyVisibility()
+    if S.Minimap then S.Minimap:Update() end
     S.Panels:Tick()
     S.Book:Tick()
 end
@@ -112,6 +113,7 @@ local function initialize()
     plateList()
     S.phase="вход: интерфейс"
     S.UI:Build()
+    if S.Minimap then S.Minimap:Build() end
     S.Print("v" .. S.VERSION .. ". /gankmark - настройки. MAX - запрос дальности клиента; пропавшие хранятся "..S.db.retention.." с.")
     S.Refresh()
     S.phase="работа"
@@ -205,6 +207,23 @@ function S.Command(message)
     local command, value = (message or ""):match("^%s*(%S*)%s*(.-)%s*$")
     command = (command or ""):lower()
     if command == "" or command == "settings" then S.Panels:ToggleSettings(); return
+    elseif command == "minimize" then
+        S.db.minimap=true
+        -- Minimize changes presentation only. Detection and personal records
+        -- keep their existing enabled state, filters and alert preferences.
+        S.Panels:ActivatePrimaryWindow(nil)
+        S.Command("background on");return
+    elseif command == "minimap" then
+        if value=="reset" then
+            S.db.minimap=true;S.db.minimapAngle=S.defaults.minimapAngle;S.db.minimapRadius=S.defaults.minimapRadius
+        elseif value=="on" then S.db.minimap=true
+        elseif value=="off" then S.db.minimap=false
+        elseif value=="" or value=="toggle" then S.db.minimap=not S.db.minimap
+        else S.Print("/gankmark minimap on|off|reset — значок у миникарты.");return end
+    elseif command == "minimapgap" then
+        local gap=S.Number(tonumber(value))
+        if not gap then S.Print("/gankmark minimapgap 10 — отступ значка от миникарты, 0–40.");return end
+        S.db.minimapRadius=math.max(0,math.min(40,gap))
     elseif command == "background" then
         if value~="" and value~="toggle" and value~="on" and value~="off" then
             S.Print("/gankmark background on|off — фоновый режим: показывать только актуальные угрозы.");return
@@ -367,6 +386,7 @@ function S.Command(message)
         S.Print("on|off; sound on|off; lock; compact; autoheight; opacity 40-100; diagnose; rows 3-8; width 340-520; reset; test; debug; plates restore")
         S.Print("bg on|off; snooze 0-120; combatrows 3-8; combatcompact; scale 60-160; note Имя; preset balanced|minimal|large; banners; tooltips; remember")
         S.Print("background on|off — фоновый режим, наблюдаемые угрозы и прежние убийцы; scale 75|100|125 — быстрый размер")
+        S.Print("minimize — свернуть к миникарте; minimap on|off|reset — значок; minimapgap 0-40 — отступ")
         S.Print("book - полевой журнал; dossier Имя - досье; booktest - пример журнала; archive - технический архив прежних версий")
         S.Print("person — досье текущей цели; favorites — избранное; favorite Имя — переключить избранное; tags — отношения; deaths on|off — память PvP")
         S.Print("knownkillers on|off — предупреждать при новой встрече с подтверждённым прежним убийцей")

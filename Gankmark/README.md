@@ -1,4 +1,4 @@
-# Gankmark 0.13.2 — Beta
+# Gankmark 0.14.0 — Beta
 
 **Remember the name. Watch your back.**
 
@@ -10,11 +10,12 @@ Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.
 - Can warn when a currently observed player has a verified past kill of your current character, including in background mode. This warning can be disabled separately; it never adds that player to the manual blacklist.
 - Keeps dossiers, encounter history, favorites, relationship tags, personal notes and dated memories. Friendly players can be saved manually.
 - Supports a compact empty strip, edge positioning, 60–160% scale within screen limits and optional background mode.
+- Provides a draggable minimap icon, shown by default, with a saved position and adjustable distance from the minimap edge.
 - Retains clearly marked lost observations for 60 seconds by default. Inactive snapshots leave the ordinary combat view and do not hold its empty panel open.
 
 Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill of your current character when that warning is enabled. Ordinary history, friendship labels and personal notes do not by themselves trigger danger warnings. A past kill does not prove that the player is attacking now.
 
-In 0.13.2, the compact header has proper spacing and the main reading panels open one at a time, preventing settings and journal controls from drawing through each other.
+In 0.14.0, the minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved.
 
 ## Installation and ordinary updates
 
@@ -45,14 +46,22 @@ Replace `<account>` with your account folder. Do not delete the whole `WTF` dire
 | `/gankmark person` | Save the current player target as a contact and open the dossier |
 | `/gankmark favorites` | Favorites |
 | `/gankmark background on` / `off` | Background mode / ordinary roster |
+| `/gankmark minimize` | Show the minimap icon and enter background mode |
+| `/gankmark minimap on` / `off` / `reset` | Show / hide the icon / reset its position |
+| `/gankmark minimapgap 0` | Extra distance from the minimap edge, from 0 to 40 pixels |
 | `/gankmark scale 100` | Requested window scale, from 60 to 160 percent |
 | `/gankmark deaths on` / `off` | Conditional collection of verified death records |
 | `/gankmark knownkillers on` / `off` | Toggle historical-killer warnings without deleting history |
 | `/gankmark diagnose` | Diagnostics |
 | Left-click an active row | Manually select the displayed player when permitted by the client |
-| Right-click | Toggle the manual watch list |
-| Shift + right-click / Alt + right-click | Personal note / dossier |
-| Minus button | Enter background mode |
+| Right-click an active row | Toggle the manual watch list |
+| Shift + right-click / Alt + right-click on a row | Personal note / dossier |
+| Minus button | Show the minimap icon and enter background mode |
+| Left-click the minimap icon | Toggle background mode / ordinary roster |
+| Right-click / Shift + left-click the minimap icon | Settings / journal |
+| Left-button drag on the minimap icon | Move around the minimap; position is saved |
+
+The minimap controls are also in **Окно и бой → Миникарта** (Window and combat → Minimap): icon visibility, edge offset, reset position and minimize. Minimizing does not disable observation or journal recording. When those features are enabled, they continue in the background, with only qualifying current risks shown. To restore the ordinary roster, left-click the icon while in background mode or use `/gankmark background off`.
 
 The legacy `/fsentry` command remains an alias. Recording deaths and warning about previously recorded killers are separate settings: disabling warnings does not erase the records.
 
@@ -60,7 +69,7 @@ The legacy `/fsentry` command remains an alias. Recording deaths and warning abo
 
 Detection is limited to available client sources; this is not a whole-map radar. Range may be an estimate. A killer is recorded only when a public recap of your own open-world death provides sufficient verified evidence. Unsupported, incomplete or unknown data produces no tag. Target selection is not proof of an attack. Automatic blacklist collection remains disabled, and Gankmark never changes your target automatically.
 
-Development uses simulated tests. User screenshots of 0.13.1 show the roster, alerts, settings and journal, and helped identify layout defects. **The 0.13.2 fixes still need in-game verification.** Screenshots do not establish correct combat clicks, saved-data loading or death-recap behavior. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
+Development uses simulated tests. User screenshots of 0.13.1 show the roster, alerts, settings and journal, and helped identify layout defects. **Version 0.14.0 still needs in-game verification.** Screenshots do not establish correct combat clicks, saved-data loading or death-recap behavior. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
 
 Your data is stored locally in `GankmarkDB`. No automatic chat or external-service transmission is performed. Manual copy/export is available. Notes, memories, favorites and relationships are independent of optional observation-history clearing. Draft edits last only until reload or logout.
 

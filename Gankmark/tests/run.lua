@@ -235,7 +235,7 @@ local savedStartupRecap=C_DeathRecap
 local startupRecapReads=0
 C_DeathRecap={GetRecapEvents=function() startupRecapReads=startupRecapReads+1;return {} end}
 local S={}
-for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","Core.lua"}) do
+for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","Minimap.lua","Core.lua"}) do
     assert(loadfile(base .. "/" .. name))("Gankmark",S)
 end
 local eventFrame=S.TestHooks.eventFrame
@@ -2029,6 +2029,34 @@ do
     check(primaryCount()==1 and P.settings:IsShown() and not P.diagnosisWindow:IsShown(),"settings toggle replaces diagnostics")
     check(not S.Click.failed and targetBefore~=nil and click(1)==targetBefore,"reading-window navigation never mutates the protected roster target")
     P.settings:Hide();B:Hide();combat=false;event("PLAYER_REGEN_ENABLED")
+end
+
+-- Minimap commands change presentation without resetting observation or notes.
+do
+    local negative=S.Settings({minimap=false,minimapAngle=-450,minimapRadius=99})
+    check(not negative.minimap and negative.minimapAngle==270 and negative.minimapRadius==40,"minimap settings preserve visibility, wrap angles and bound offset")
+    local invalid=S.Settings({minimap="off",minimapAngle=0/0,minimapRadius=math.huge})
+    check(invalid.minimap and invalid.minimapAngle==225 and invalid.minimapRadius==10,"invalid minimap values recover to finite defaults")
+    local oldBackground,oldEnabled=S.db.background,S.db.enabled
+    local note=S.db.notes["Ожидание Окна"]
+    S.db.minimap=false;S.Panels.settings:Show()
+    S.Command("minimize")
+    check(S.db.background and S.db.minimap and not S.Panels.settings:IsShown(),"minimize restores the icon and closes settings into background mode")
+    check(S.db.enabled==oldEnabled and S.db.notes["Ожидание Окна"]==note,"minimize preserves observation state and authored notes")
+    S.Command("minimap off")
+    check(not S.db.minimap and S.db.background and S.db.enabled==oldEnabled,"hiding the icon is independent from observing and background mode")
+    S.Command("minimapgap 25")
+    check(S.db.minimapRadius==25 and S.Panels.minimapGapControl.committed==25,"icon offset command synchronizes its settings control")
+    S.Command("minimapgap nan")
+    check(S.db.minimapRadius==25,"invalid offset input leaves the previous setting intact")
+    S.db.minimapAngle=310;local x,y=S.db.x,S.db.y
+    S.Command("minimap reset")
+    check(S.db.minimap and S.db.minimapAngle==225 and S.db.minimapRadius==10 and S.db.x==x and S.db.y==y,"reset icon restores only its own placement and visibility")
+    S.Command("background off")
+    check(not S.db.background and S.db.enabled==oldEnabled,"returning the roster does not enable disabled observation implicitly")
+    S.Command("off");S.Command("minimize")
+    check(not S.db.enabled and S.db.background and S.db.minimap,"minimizing while observation is disabled preserves the explicit off choice")
+    S.Command(oldEnabled and "on" or "off");S.Command(oldBackground and "background on" or "background off")
 end
 
 -- Fail closed when a future client rejects the geometry technique.

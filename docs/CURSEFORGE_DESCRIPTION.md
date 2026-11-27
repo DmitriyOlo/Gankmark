@@ -4,7 +4,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · Russian in-game interface · 0.13.2 Beta**
+**WoW Forever 1.60.1 · Russian in-game interface · 0.14.0 Beta**
 
 *Русское описание — ниже.*
 
@@ -14,6 +14,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 - **Put a story to a name.** Keep encounters, personal notes, favorites, relationship tags and dated memories in a player's dossier. Save helpful players and familiar rivals, too.
 - **See who is around.** View available names, classes, levels, health and estimated range in a live opponent list. Lost observations remain as clearly marked snapshots for **60 seconds by default**.
 - **Keep the screen clear.** Use the compact empty panel, screen-edge positioning and **60–160% scale**, within screen limits. Inactive snapshots do not keep the ordinary combat window expanded.
+- **Minimize to the minimap.** The icon is shown by default. Drag it around the minimap; its position is saved. Left-click switches between background mode and the ordinary roster, right-click opens settings, and Shift + left-click opens the journal. Minimizing keeps enabled observation and journal recording running.
 - **Choose what deserves attention.** Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill when that warning is enabled. Ordinary meetings and friendly tags do not trigger danger warnings on their own.
 
 ## Installation and ordinary updates
@@ -35,8 +36,13 @@ Only to intentionally erase history and settings: close the game, back up any re
 | `/gankmark person` | Save the targeted player and open their dossier |
 | `/gankmark favorites` | Open favorites |
 | `/gankmark background on` / `off` | Background mode / ordinary list |
+| `/gankmark minimize` | Show the minimap icon and enter background mode |
+| `/gankmark minimap on` / `off` / `reset` | Show / hide the icon / reset its position |
+| `/gankmark minimapgap 0` | Extra distance from the minimap edge: 0–40 pixels |
 | `/gankmark scale 100` | Set panel scale; 60–160% supported |
 | `/gankmark knownkillers on` / `off` | Toggle past-killer reminders without deleting history |
+
+The **minus button** shows the minimap icon and enters background mode. Restore the ordinary list with a left-click on the icon or `/gankmark background off`. Icon visibility, edge offset, reset position and minimize are available in **Окно и бой → Миникарта** (Window and combat → Minimap).
 
 Left-click an active row to select its player when the client permits it. **Alt + right-click:** dossier. **Shift + right-click:** note. **Right-click:** toggle the manual watch list. The old `/fsentry` command still works.
 
@@ -52,7 +58,7 @@ Left-click an active row to select its player when the client permits it. **Alt 
 
 ## Beta and feedback
 
-User screenshots show the roster, alerts, settings and journal in 0.13.1. They also exposed layout defects addressed in 0.13.2. **Development uses simulated tests; 0.13.2 still needs in-game verification.** Screenshots do not validate combat selection, saved-data loading or death evidence. An unavailable combat layout change may wait until combat ends.
+User screenshots show the roster, alerts, settings and journal in 0.13.1. They also exposed layout defects addressed in 0.13.2. **Development uses simulated tests; 0.14.0 still needs in-game verification.** Screenshots do not validate combat selection, saved-data loading or death evidence. An unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -64,7 +70,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Интерфейс на русском · 0.13.2 Beta**
+**WoW Forever 1.60.1 · Интерфейс на русском · 0.14.0 Beta**
 
 ## Что умеет Gankmark
 
@@ -72,6 +78,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 - **Сохранить историю за именем.** В досье собраны встречи, личные пометки, избранное, отношения и отдельные воспоминания. Запоминай не только соперников, но и тех, кто помог тебе.
 - **Показать, кто рядом.** Доступные имя, класс, уровень, здоровье и оценка расстояния — в одном списке. Снимок пропавшего игрока хранится **60 секунд по умолчанию** и явно помечается как устаревший.
 - **Оставить место для игры.** Пустая панель сворачивается; её можно поставить у края экрана и масштабировать в пределах **60–160%** с учётом размера экрана. Старые снимки не удерживают обычное боевое окно раскрытым.
+- **Свернуть к миникарте.** Значок включён по умолчанию. Перетаскивай его вокруг миникарты: положение сохраняется. ЛКМ переключает фон и обычный список, ПКМ открывает настройки, Shift + ЛКМ — журнал. Сворачивание не отключает включённые наблюдение и запись встреч.
 - **Показывать важное в фоне.** В этом режиме появляются наблюдаемые сейчас игроки, выбравшие тебя целью, отмеченные для ручного наблюдения или подтверждённо убивавшие тебя, если предупреждение включено. Обычные встречи и дружеские метки сами по себе тревогу не вызывают.
 
 ## Установка и обычное обновление
@@ -93,8 +100,13 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 | `/gankmark person` | Сохранить выбранного игрока и открыть досье |
 | `/gankmark favorites` | Избранное |
 | `/gankmark background on` / `off` | Фон / обычный список |
+| `/gankmark minimize` | Показать значок у миникарты и перейти в фон |
+| `/gankmark minimap on` / `off` / `reset` | Показать / скрыть значок / сбросить его положение |
+| `/gankmark minimapgap 0` | Дополнительный отступ от края миникарты: 0–40 пикселей |
 | `/gankmark scale 100` | Масштаб панели; доступно 60–160% |
 | `/gankmark knownkillers on` / `off` | Напоминания о прежних убийцах; история сохраняется |
+
+Кнопка **«–»** показывает значок у миникарты и включает фон. Вернуть обычный список можно ЛКМ по значку или командой `/gankmark background off`. Показ значка, отступ от края, сброс положения и сворачивание доступны в **Окно и бой → Миникарта**.
 
 ЛКМ по активной строке выбирает игрока, когда это разрешает клиент. **Alt + ПКМ:** досье. **Shift + ПКМ:** пометка. **ПКМ:** переключение ручного наблюдения. Привычная команда `/fsentry` тоже работает.
 
@@ -110,7 +122,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Бета и обратная связь
 
-На пользовательских скриншотах 0.13.1 видны список, тревоги, настройки и журнал. По ним также найдены дефекты расположения, исправленные в 0.13.2. **При разработке используются модельные проверки; 0.13.2 ещё нужно проверить в игре.** Скриншоты не подтверждают корректность боевого клика, загрузки сохранений или сведений о смерти. Недоступное изменение окна в бою может ждать его окончания.
+На пользовательских скриншотах 0.13.1 видны список, тревоги, настройки и журнал. По ним также найдены дефекты расположения, исправленные в 0.13.2. **При разработке используются модельные проверки; 0.14.0 ещё нужно проверить в игре.** Скриншоты не подтверждают корректность боевого клика, загрузки сохранений или сведений о смерти. Недоступное изменение окна в бою может ждать его окончания.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

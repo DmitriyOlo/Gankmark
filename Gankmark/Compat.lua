@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.13.2"
+S.VERSION = "0.14.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -112,7 +112,8 @@ function S.Print(message)
 end
 
 S.defaults = { enabled = true, sound = true, locked = false, width = 380, rows = 6, x = -370, y = 170, range = 60, rangeMode = "max", managePlates = true, schema = 11, autoHeight = true, anchorMode = "topleft", opacity = 0.94, compact = false, profile = "all", filter = "", retention = 60,
-    quietBG=true, combatRows=3, combatCompact=true, scale=1, tooltips=true, banners=true, rememberJournal=true, rememberDeaths=true, soundChannel="Master", soundGap=3, autoBlacklist=true, background=false, warnKnownKillers=true }
+    quietBG=true, combatRows=3, combatCompact=true, scale=1, tooltips=true, banners=true, rememberJournal=true, rememberDeaths=true, soundChannel="Master", soundGap=3, autoBlacklist=true, background=false, warnKnownKillers=true,
+    minimap=true, minimapAngle=225, minimapRadius=10 }
 
 function S.Settings(input)
     local result = {}
@@ -147,6 +148,8 @@ function S.Settings(input)
     result.schema = 11
     result.combatRows=math.max(3,math.min(S.MAX_ROWS,math.floor(S.Number(result.combatRows) or 3)))
     result.scale=math.max(0.6,math.min(1.6,S.Number(result.scale) or 1))
+    result.minimapAngle=(S.Number(result.minimapAngle) or S.defaults.minimapAngle)%360
+    result.minimapRadius=math.max(0,math.min(40,S.Number(result.minimapRadius) or S.defaults.minimapRadius))
     result.soundGap=math.max(1.5,math.min(15,S.Number(result.soundGap) or 3))
     if result.soundChannel~="SFX" and result.soundChannel~="Master" then result.soundChannel="Master" end
     result.watchlist = {}
