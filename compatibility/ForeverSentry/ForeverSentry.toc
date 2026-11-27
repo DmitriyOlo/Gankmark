@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Gankmark - data migration
+## Title-ruRU: Gankmark - перенос старых данных
+## Notes: Loads legacy saved data for Gankmark. Install both folders for the first launch. This helper has no UI or gameplay behavior.
+## Notes-ruRU: Gankmark - перенос старых данных. Включи вместе с Gankmark при первом запуске; интерфейса и игровых действий нет.
+## Author: cybersecurity
+## Version: 0.13.0
+## SavedVariables: ForeverSentryDB
+
+MigrationBridge.lua

@@ -1,0 +1,862 @@
+local _,S=...
+local M={MAX_PEOPLE=300,MAX_EVENTS=600,MAX_ZONES=12,MAX_RECOLLECTIONS=200,GAP=120,TTL=30*86400,revision=0,liveRevision=0,recollectionRevision=0,runtime={},live={}}
+S.Memory=M
+
+local classes={WARRIOR=true,ROGUE=true,MAGE=true,WARLOCK=true,PRIEST=true,DRUID=true,HUNTER=true,SHAMAN=true,PALADIN=true}
+local kinds={encounter=true,target=true,note=true,watch=true,unwatch=true,attack=true}
+local attackEvents={SWING_DAMAGE=true,RANGE_DAMAGE=true,SPELL_DAMAGE=true,SPELL_PERIODIC_DAMAGE=true,
+    DAMAGE_SHIELD=true,DAMAGE_SPLIT=true,SWING_MISSED=true,RANGE_MISSED=true,SPELL_MISSED=true,
+    DAMAGE_SHIELD_MISSED=true,SPELL_AURA_APPLIED=true,SPELL_AURA_REFRESH=true,SPELL_INTERRUPT=true}
+local function public(value) return S.Public(value) end
+local function object(value) value=public(value);return type(value)=="table" and value or nil end
+local function field(t,key) if t then return public(t[key]) end end
+-- Saved arrays may contain gaps after a partial import or manual repair. Read
+-- their existing numeric entries in order; ipairs alone silently drops every
+-- later entry, including the user's writing, after the first missing index.
+local function arrayItems(value)
+    value=object(value) or {}
+    local keys,items={},{}
+    for key in pairs(value) do
+        local index=S.Number(key)
+        if index and index>=1 and index==math.floor(index) then keys[#keys+1]=index end
+    end
+    table.sort(keys)
+    for _,key in ipairs(keys) do items[#items+1]=value[key] end
+    return items
+end
+local function clean(value,limit)
+    value=S.Text(value)
+    if not value then return nil end
+    value=S.CleanText(value,limit)
+    return value~="" and value or nil
+end
+local function cleanNote(value)
+    value=S.Text(value)
+    if not value then return nil end
+    value=S.CleanNote and S.CleanNote(value) or S.CleanText(value,1600)
+    return value~="" and value or nil
+end
+local function count(value,limit)
+    value=S.Number(value)
+    return value and math.max(0,math.min(limit or 100000000,math.floor(value))) or 0
+end
+local function epoch(value)
+    value=S.Number(value)
+    if value and value>=946684800 and value<=4102444800 then return math.floor(value) end
+end
+local function wallNow()
+    return epoch(S.Read(GetServerTime)) or epoch(S.Read(time))
+end
+M.WallNow=wallNow
+local function stamp(at)
+    return at and clean(S.Read(date,"%d.%m.%Y %H:%M",at),32) or "Время не записано"
+end
+local function exact(at)
+    at=epoch(at)
+    if not at then return "время не записано" end
+    return clean(S.Read(date,"%d.%m.%Y %H:%M:%S",at),32) or "дата недоступна"
+end
+
+-- Authored memories are separate from the disposable observation archive.
+-- Never silently evict somebody's writing to make room for a new entry.
+local MAX_ID=2147483647
+local function recollectionID(value)
+    value=S.Number(value)
+    return value and value>=1 and value<=MAX_ID and value==math.floor(value) and value or nil
+end
+local function recollectionCopy(entry)
+    return {id=entry.id,name=entry.name,text=entry.text,at=entry.at,zone=entry.zone,
+        editedAt=entry.editedAt,provenance="Записано тобой"}
+end
+local function recollectionOrder(a,b)
+    if (a.at or 0)~=(b.at or 0) then return (a.at or 0)>(b.at or 0) end
+    return a.id>b.id
+end
+function M.SanitizeRecollections(input)
+    input=object(input) or {}
+    local out={serial=count(field(input,"serial"),MAX_ID),entries={}}
+    local used={}
+    for _,raw in ipairs(arrayItems(field(input,"entries"))) do
+        raw=object(raw)
+        local name=raw and S.Text(field(raw,"name"))
+        local text=raw and cleanNote(field(raw,"text"))
+        if name and S.ValidName(name) and text then
+            local id=recollectionID(field(raw,"id"))
+            if id and used[id] then id=nil end
+            if id then used[id]=true;out.serial=math.max(out.serial,id) end
+            out.entries[#out.entries+1]={id=id,name=name,text=text,at=epoch(field(raw,"at")),
+                zone=clean(field(raw,"zone"),100),editedAt=epoch(field(raw,"editedAt"))}
+        end
+    end
+    -- A malformed duplicate ID must not overwrite another person's writing.
+    local free=1
+    for _,entry in ipairs(out.entries) do
+        if not entry.id then
+            local id=out.serial<MAX_ID and out.serial+1 or nil
+            if not id then while used[free] do free=free+1 end;id=free end
+            entry.id=id;used[id]=true;out.serial=math.max(out.serial,id)
+        end
+    end
+    table.sort(out.entries,recollectionOrder)
+    -- Imported valid overflow is retained and exposed as overLimit. Only
+    -- explicit new writes obey the admission cap; loading is not deletion.
+    return out
+end
+
+local recollectionCache
+local function recollectionIndex(preferences)
+    local db=object(preferences) or object(S.db) or {}
+    local source=object(field(db,"recollections"))
+    local entries=source and object(field(source,"entries"))
+    local serial=source and field(source,"serial")
+    if recollectionCache and recollectionCache.source==source and recollectionCache.entries==entries
+        and recollectionCache.serial==serial and recollectionCache.revision==M.recollectionRevision then return recollectionCache end
+    local index={source=source,entries=entries,serial=serial,revision=M.recollectionRevision,all={},byName={},text={}}
+    for _,raw in ipairs(arrayItems(entries)) do
+        raw=object(raw)
+        local name=raw and S.Text(field(raw,"name"));local text=raw and cleanNote(field(raw,"text"))
+        local id=raw and recollectionID(field(raw,"id"))
+        if name and S.ValidName(name) and text and id then
+            local entry=recollectionCopy({id=id,name=name,text=text,at=epoch(field(raw,"at")),zone=clean(field(raw,"zone"),100),editedAt=epoch(field(raw,"editedAt"))})
+            index.all[#index.all+1]=entry
+        end
+    end
+    table.sort(index.all,recollectionOrder)
+    for _,entry in ipairs(index.all) do
+        local list=index.byName[entry.name] or {};index.byName[entry.name]=list
+        list[#list+1]=entry
+        index.text[entry.name]=(index.text[entry.name] or "").."\n"..entry.text
+    end
+    recollectionCache=index
+    return index
+end
+-- Read-model arrays are cached snapshots, not SavedVariables. Readers must
+-- treat them as read-only; save/delete APIs invalidate them on every change.
+function M.Recollections(name)
+    local specified=type(name)~="nil";name=S.Text(name)
+    if specified and not S.ValidName(name) then return {} end
+    local index=recollectionIndex()
+    return name and (index.byName[name] or {}) or index.all
+end
+function M.RecollectionStats()
+    local n=#recollectionIndex().all
+    return {count=n,max=M.MAX_RECOLLECTIONS,full=n>=M.MAX_RECOLLECTIONS,overLimit=math.max(0,n-M.MAX_RECOLLECTIONS)}
+end
+local authoredSource
+local function authoredStore()
+    local db=object(S.db)
+    if not db then return nil end
+    if authoredSource~=field(db,"recollections") or not authoredSource then
+        db.recollections=M.SanitizeRecollections(db.recollections)
+        authoredSource=db.recollections
+    end
+    return db.recollections
+end
+function M.SaveRecollection(name,text,id)
+    if not S.ValidName(name) then return nil,"Не удалось определить имя игрока." end
+    text=S.Text(text)
+    if not text or not cleanNote(text) then return nil,"Напиши воспоминание перед сохранением." end
+    if S.NoteLength and S.NoteLength(text)>(S.NOTE_LIMIT or 400) then return nil,"В воспоминании можно сохранить до 400 символов." end
+    text=cleanNote(text)
+    local store=authoredStore()
+    if not store then return nil,"Дневник пока не готов. Открой его после загрузки." end
+    local editing=type(id)~="nil"
+    if editing then
+        id=recollectionID(id)
+        if not id then return nil,"Не удалось найти эту запись. Открой её заново." end
+        for _,entry in ipairs(store.entries) do
+            if entry.id==id then
+                if entry.name~=name then return nil,"Эта запись относится к другому игроку." end
+                if entry.text~=text then
+                    entry.text=text;entry.editedAt=wallNow()
+                    M.recollectionRevision=M.recollectionRevision+1;M.revision=M.revision+1
+                end
+                return recollectionCopy(entry)
+            end
+        end
+        return nil,"Запись уже удалена. Создай новое воспоминание, если хочешь сохранить текст."
+    end
+    if #store.entries>=M.MAX_RECOLLECTIONS then
+        return nil,"Сохранено "..#store.entries.." воспоминаний. Лимит — "..M.MAX_RECOLLECTIONS..". Удали ненужную запись, чтобы добавить новую."
+    end
+    local serial=count(store.serial,MAX_ID)
+    for _,entry in ipairs(store.entries) do serial=math.max(serial,recollectionID(entry.id) or 0) end
+    if serial>=MAX_ID then return nil,"Не удалось создать номер записи. Существующие воспоминания сохранены." end
+    local entry={id=serial+1,name=name,text=text,at=wallNow(),zone=clean(S.Read(GetRealZoneText),100)}
+    store.serial=entry.id;store.entries[#store.entries+1]=entry
+    table.sort(store.entries,recollectionOrder)
+    M.recollectionRevision=M.recollectionRevision+1;M.revision=M.revision+1
+    return recollectionCopy(entry)
+end
+function M.DeleteRecollection(id)
+    id=recollectionID(id)
+    if not id then return false end
+    local store=authoredStore()
+    if not store then return false end
+    for i,entry in ipairs(store.entries) do
+        if entry.id==id then
+            table.remove(store.entries,i)
+            M.recollectionRevision=M.recollectionRevision+1;M.revision=M.revision+1
+            return true
+        end
+    end
+    return false
+end
+local function protectedName(name,preferences)
+    local db=object(preferences) or object(S.db) or {}
+    local watched,notes=object(field(db,"watchlist")),object(field(db,"notes"))
+    return field(watched,name)==true or cleanNote(field(notes,name))~=nil or recollectionIndex(db).byName[name]~=nil
+        or (S.Relations and S.Relations.HasAny(name,db)) or false
+end
+local function normalizeClass(value)
+    value=S.Text(value)
+    return value and classes[value] and value or nil
+end
+local function attackEvent(value)
+    value=S.Text(value)
+    return value and attackEvents[value] and value or nil
+end
+local function profile(name,raw)
+    local first,last=epoch(field(raw,"firstSeen")),epoch(field(raw,"lastSeen"))
+    -- Do not turn a corrupt reversed date interval into a fictitious chronology.
+    if first and last and first>last then first=nil end
+    local p={name=name,class=normalizeClass(field(raw,"class")),className=clean(field(raw,"className"),48),
+        level=S.Number(field(raw,"level")),guild=clean(field(raw,"guild"),100),firstSeen=first,lastSeen=last,
+        firstZone=clean(field(raw,"firstZone"),100),lastZone=clean(field(raw,"lastZone"),100),
+        encounters=count(field(raw,"encounters")),targets=count(field(raw,"targets")),zones={},
+        encounterStart=epoch(field(raw,"encounterStart")),encounterTargeted=field(raw,"encounterTargeted")==true,
+        encounterKnown=field(raw,"encounterKnown")==true,lastSeq=count(field(raw,"lastSeq"))}
+    if not p.level or p.level<1 or p.level>255 then p.level=nil else p.level=math.floor(p.level) end
+    p.targets=math.min(p.targets,p.encounters)
+    local zones=object(field(raw,"zones"));local seen={}
+    if zones then
+        for _,rawZone in ipairs(arrayItems(zones)) do
+            local name=clean(rawZone,100)
+            if name and not seen[name] then p.zones[#p.zones+1]=name;seen[name]=true end
+            if #p.zones>=M.MAX_ZONES then break end
+        end
+    end
+    return p
+end
+local function recencyLess(a,b,preferences)
+    if protectedName(a.name,preferences)~=protectedName(b.name,preferences) then return protectedName(a.name,preferences) end
+    if (a.lastSeen or 0)~=(b.lastSeen or 0) then return (a.lastSeen or 0)>(b.lastSeen or 0) end
+    if (a.lastSeq or 0)~=(b.lastSeq or 0) then return (a.lastSeq or 0)>(b.lastSeq or 0) end
+    return a.name<b.name
+end
+local function trim(db,now,preferences)
+    local all={};local changed=false
+    for name,p in pairs(db.people) do
+        if now and p.lastSeen and now>=p.lastSeen and now-p.lastSeen>M.TTL and not protectedName(name,preferences) then
+            db.people[name]=nil;changed=true
+        else all[#all+1]=p end
+    end
+    if #all>M.MAX_PEOPLE then
+        table.sort(all,function(a,b) return recencyLess(a,b,preferences) end)
+        for i=M.MAX_PEOPLE+1,#all do db.people[all[i].name]=nil;changed=true end
+    end
+    local kept={}
+    for _,e in ipairs(db.events) do
+        if db.people[e.name] and #kept<M.MAX_EVENTS
+            and (not now or not e.at or now<e.at or now-e.at<=M.TTL or protectedName(e.name,preferences)) then kept[#kept+1]=e
+        else changed=true end
+    end
+    db.events=kept
+    return changed
+end
+
+function M.Sanitize(input,preferences)
+    input=object(input) or {}
+    local out={schema=1,people={},events={},serial=count(field(input,"serial"))}
+    local rawPeople=object(field(input,"people"))
+    if rawPeople then
+        for name,raw in pairs(rawPeople) do
+            name=S.Text(name);raw=object(raw)
+            if name and S.ValidName(name) and raw then out.people[name]=profile(name,raw) end
+        end
+    end
+    local rawEvents=object(field(input,"events"))
+    if rawEvents then
+        for _,raw in ipairs(arrayItems(rawEvents)) do
+            raw=object(raw)
+            local name=raw and S.Text(field(raw,"name"));local kind=raw and S.Text(field(raw,"kind"))
+            local attack=kind=="attack" and attackEvent(field(raw,"event")) or nil
+            if name and S.ValidName(name) and out.people[name] and kind and kinds[kind] and (kind~="attack" or attack) then
+                local at=epoch(field(raw,"at"));local seq=count(field(raw,"seq"));local level=S.Number(field(raw,"level"))
+                if not level or level<1 or level>255 then level=nil else level=math.floor(level) end
+                local action
+                if kind=="note" then
+                    action=S.Text(field(raw,"action"))
+                    if action~="updated" and action~="removed" then action=cleanNote(field(raw,"text")) and "updated" or "removed" end
+                end
+                -- Notes are private current annotations, not a hidden version
+                -- history. Discard legacy note bodies even on migration.
+                out.events[#out.events+1]={seq=seq,kind=kind,name=name,at=at,zone=clean(field(raw,"zone"),100),
+                    stamp=at and stamp(at) or "Время не записано",class=normalizeClass(field(raw,"class")),
+                    className=clean(field(raw,"className"),48),level=level,action=action,
+                    event=attack,spell=attack and clean(field(raw,"spell"),100) or nil}
+                out.serial=math.max(out.serial,seq)
+            end
+        end
+        table.sort(out.events,function(a,b)
+            if a.seq~=b.seq then return a.seq>b.seq end
+            if (a.at or 0)~=(b.at or 0) then return (a.at or 0)>(b.at or 0) end
+            return a.name<b.name
+        end)
+    end
+    trim(out,wallNow(),preferences)
+    return out
+end
+
+function M.Initialize()
+    authoredSource=nil;authoredStore();M.recollectionRevision=M.recollectionRevision+1
+    M.db=M.Sanitize(S.db.rememberJournal~=false and S.db.memory or nil)
+    M.data=M.db;S.db.memory=S.db.rememberJournal~=false and M.db or {}
+    M.runtime={};M.live={};M.liveRevision=M.liveRevision+1;M.revision=M.revision+1;M.nextPrune=0
+end
+local function ensure()
+    if not M.db then M.Initialize() end
+    return M.db
+end
+local function getOrCreate(name)
+    local db=ensure();local p=db.people[name]
+    if not p then p=profile(name,{});db.people[name]=p end
+    return p
+end
+local function addEvent(kind,p,at,zone,action)
+    local db=ensure();db.serial=db.serial+1
+    local e={seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action}
+    p.lastSeq=e.seq
+    table.insert(db.events,1,e)
+    while #db.events>M.MAX_EVENTS do table.remove(db.events) end
+    return e
+end
+
+-- Presence is a disposable public snapshot. Never attach it to M.db or copy
+-- the source Model object: it may contain health, GUIDs and private unit handles.
+local function updatePresence(records,mono)
+    local live={}
+    for _,raw in ipairs(records) do
+        local r=object(raw);local name=r and S.Text(field(r,"name"))
+        local active=r and field(r,"active")
+        if name and S.ValidName(name) and field(r,"demo")~=true and (active==true or active==false) then
+            local state=active and "live" or "stale"
+            local prior=live[name]
+            if not prior or (state=="live" and prior.state~="live") then
+                local lostAt=not active and S.Number(field(r,"lostAt")) or nil
+                local remaining=not active and S.Number(field(r,"remaining")) or nil
+                local retention=S.Number(S.db.retention) or (S.defaults and S.Number(S.defaults.retention)) or 60
+                if lostAt then lostAt=math.min(mono,lostAt) end
+                if remaining then remaining=math.max(0,math.min(120,remaining)) end
+                if not active and not lostAt and remaining then lostAt=mono-math.max(0,retention-remaining) end
+                live[name]={state=state,lostAt=lostAt,
+                    expiresAt=not active and ((remaining and mono+remaining) or (lostAt and lostAt+retention)) or nil,
+                    source=clean(field(r,"source"),32),targetsMe=active and field(r,"targetsMe")==true or false}
+            elseif prior.state=="live" and active then
+                prior.targetsMe=prior.targetsMe or field(r,"targetsMe")==true
+            end
+        end
+    end
+    local changed=false
+    for name,p in pairs(live) do
+        local previous=M.live[name]
+        if not previous or previous.state~=p.state or previous.source~=p.source or previous.targetsMe~=p.targetsMe then changed=true;break end
+    end
+    if not changed then for name in pairs(M.live) do if not live[name] then changed=true;break end end end
+    M.live=live
+    if changed then M.liveRevision=M.liveRevision+1 end
+end
+
+function M.Presence(name)
+    if not S.ValidName(name) then return {state="archive",targetsMe=false} end
+    local p=M.live[name]
+    if not p then return {state="archive",targetsMe=false} end
+    local result={state=p.state,targetsMe=p.targetsMe,source=p.source}
+    if p.state=="stale" then
+        local now=S.Now()
+        if p.expiresAt and now>=p.expiresAt then return {state="archive",targetsMe=false} end
+        result.age=p.lostAt and math.max(0,math.floor(now-p.lostAt)) or nil
+        result.remaining=p.expiresAt and math.max(0,math.ceil(p.expiresAt-now)) or nil
+    end
+    return result
+end
+local function rememberZone(p,zone)
+    if not zone then return false end
+    local changed=p.lastZone~=zone
+    p.lastZone=zone
+    for i,known in ipairs(p.zones) do
+        if known==zone then
+            if i>1 then table.remove(p.zones,i);table.insert(p.zones,1,zone) end
+            return changed
+        end
+    end
+    table.insert(p.zones,1,zone)
+    while #p.zones>M.MAX_ZONES do table.remove(p.zones) end
+    return true
+end
+
+function M.Update(records)
+    local db=ensure();records=object(records) or {}
+    local now,mono=wallNow(),S.Now();local changed=false
+    updatePresence(records,mono)
+    local zone=clean(S.Read(GetRealZoneText),100)
+    local seen,activeNames={},{}
+    local size=0;for _ in pairs(db.people) do size=size+1 end
+    for _,r in ipairs(records) do
+        r=object(r);local name=r and S.Text(field(r,"name"))
+        if name and S.ValidName(name) and field(r,"active")==true and field(r,"demo")~=true then activeNames[name]=true end
+    end
+    for name,rt in pairs(M.runtime) do
+        if not activeNames[name] then rt.missing=true end
+    end
+    local function admit(name)
+        if db.people[name] then return db.people[name] end
+        if size>=M.MAX_PEOPLE then
+            local victim
+            for old,p in pairs(db.people) do
+                if not protectedName(old) and (not activeNames[old] or protectedName(name)) then
+                    if not victim or recencyLess(victim,p) then victim=p end
+                end
+            end
+            if not victim then return nil end
+            db.people[victim.name]=nil;M.runtime[victim.name]=nil;size=size-1;changed=true
+        end
+        size=size+1
+        return getOrCreate(name)
+    end
+    for _,r in ipairs(records) do
+        r=object(r)
+        local name=r and S.Text(field(r,"name"))
+        if name and S.ValidName(name) and field(r,"active")==true and field(r,"demo")~=true and not seen[name] then
+            seen[name]=true
+            local p=admit(name)
+            if not p then
+                r.familiar=false;r.encounters=0;r.memoryFull=true
+            else
+            r.memoryFull=nil;r.previousEncounterAt=nil;r.previousEncounterZone=nil
+            local priorCount=p.encounters
+            local rt=M.runtime[name]
+            local gap
+            -- A paused scan is not proof that a continuously visible player left.
+            if rt and rt.missing and mono>=rt.lastMono then gap=mono-rt.lastMono
+            elseif not rt and now and p.lastSeen and now>=p.lastSeen then gap=now-p.lastSeen end
+            local isNew=priorCount==0 or (gap and gap>=M.GAP) or false
+            local oldZone,oldSeen=p.lastZone,p.lastSeen
+            local class=normalizeClass(field(r,"class"));local className=clean(field(r,"className"),48)
+            local guild=clean(field(r,"guild"),100);local level=S.Number(field(r,"level"))
+            if class and class~=p.class then p.class=class;changed=true end
+            if className and className~=p.className then p.className=className;changed=true end
+            if guild and guild~=p.guild then p.guild=guild;changed=true end
+            if level and level>=1 and level<=255 and math.floor(level)~=p.level then p.level=math.floor(level);changed=true end
+            if isNew then
+                p.encounters=p.encounters+1;p.encounterKnown=priorCount>0;p.encounterTargeted=false;p.encounterStart=now
+                if priorCount==0 then p.firstSeen=now;p.firstZone=zone end
+                r.previousEncounterAt=oldSeen;r.previousEncounterZone=oldZone
+                addEvent("encounter",p,now,zone);changed=true
+            end
+            if now then p.lastSeen=math.max(p.lastSeen or now,now) end
+            if rememberZone(p,zone) then changed=true end
+            if field(r,"targetsMe")==true and not p.encounterTargeted then
+                p.encounterTargeted=true;p.targets=math.min(p.encounters,p.targets+1)
+                addEvent("target",p,now,zone);changed=true
+            end
+            r.familiar=p.encounterKnown;r.encounters=p.encounters
+            M.runtime[name]={lastMono=mono}
+            end
+        end
+    end
+    -- Bound transient identity tracking too; expiry never touches notes or marks.
+    for name,rt in pairs(M.runtime) do
+        if not db.people[name] then M.runtime[name]=nil end
+    end
+    local peopleCount=0;for _ in pairs(db.people) do peopleCount=peopleCount+1 end
+    if changed or mono>=M.nextPrune or peopleCount>M.MAX_PEOPLE then
+        if trim(db,now) then changed=true end
+        M.nextPrune=mono+60
+        for name in pairs(M.runtime) do if not db.people[name] then M.runtime[name]=nil end end
+    end
+    if changed then M.revision=M.revision+1 end
+end
+
+local function presentProfile(name,p)
+    local metadata=S.Relations and S.Relations.Profile(name)
+    if not metadata then return p end
+    local merged
+    for _,key in ipairs({"class","className","guild","level"}) do
+        if p[key]==nil and metadata[key]~=nil then
+            if not merged then merged={};for field,value in pairs(p) do merged[field]=value end end
+            merged[key]=metadata[key]
+        end
+    end
+    return merged or p
+end
+function M.Get(name)
+    if not S.ValidName(name) then return nil end
+    local p=ensure().people[name] or (protectedName(name) and profile(name,{}) or nil)
+    return p and presentProfile(name,p) or nil
+end
+function M.People(query,watchedOnly)
+    local db=ensure();local list={};query=clean(query,96) or ""
+    local fold=S.Features and S.Features.Fold or string.lower
+    query=fold(query)
+    local people={}
+    for name,p in pairs(db.people) do people[name]=p end
+    for name in pairs(S.db.watchlist or {}) do
+        if S.ValidName(name) and protectedName(name) and not people[name] then people[name]=profile(name,{}) end
+    end
+    for name in pairs(S.db.notes or {}) do
+        if S.ValidName(name) and protectedName(name) and not people[name] then people[name]=profile(name,{}) end
+    end
+    local authored=recollectionIndex()
+    for name in pairs(authored.byName) do if not people[name] then people[name]=profile(name,{}) end end
+    if S.Relations then
+        for _,name in ipairs(S.Relations.Names()) do
+            if not people[name] then people[name]=profile(name,S.Relations.Profile(name) or {}) end
+        end
+    end
+    for name,p in pairs(people) do
+        p=presentProfile(name,p)
+        local matches=not watchedOnly or (S.db.watchlist and S.db.watchlist[name]==true)
+        local haystack=name.." "..(p.className or "").." "..(p.guild or "").." "..(p.lastZone or "")
+            .." "..(cleanNote(field(object(S.db.notes),name)) or "").." "..(authored.text[name] or "")
+        if query~="" and S.Relations then haystack=haystack.." "..S.Relations.Text(name) end
+        if matches and (query=="" or fold(haystack):find(query,1,true)) then list[#list+1]=p end
+    end
+    table.sort(list,function(a,b)
+        if (a.lastSeen or 0)~=(b.lastSeen or 0) then return (a.lastSeen or 0)>(b.lastSeen or 0) end
+        return a.name<b.name
+    end)
+    return list
+end
+function M.StorageStats()
+    -- Count stored profiles, not the virtual names supplied by notes/marks.
+    -- This is deliberately read-only, including before Initialize().
+    local db=object(M.db)
+    local people=db and object(field(db,"people")) or {}
+    local events=db and object(field(db,"events")) or {}
+    local stats={people=0,events=#events,maxPeople=M.MAX_PEOPLE,maxEvents=M.MAX_EVENTS,unsavedActive=0}
+    for name,p in pairs(people) do
+        if S.ValidName(name) and object(p) then stats.people=stats.people+1 end
+    end
+    for name,p in pairs(M.live or {}) do
+        if S.ValidName(name) and field(object(p),"state")=="live" and not object(field(people,name)) then
+            stats.unsavedActive=stats.unsavedActive+1
+        end
+    end
+    stats.full=stats.people>=stats.maxPeople or stats.events>=stats.maxEvents
+    local authored=M.RecollectionStats()
+    stats.recollections=authored.count;stats.maxRecollections=authored.max;stats.recollectionsOverLimit=authored.overLimit
+    return stats
+end
+function M.SetPersistence(enabled)
+    ensure();S.db.rememberJournal=enabled==true
+    S.db.memory=S.db.rememberJournal and M.db or {}
+    M.revision=M.revision+1
+end
+function M.Clear()
+    M.db={schema=1,people={},events={},serial=0};M.data=M.db;M.runtime={};M.live={};M.liveRevision=M.liveRevision+1
+    S.db.memory=S.db.rememberJournal~=false and M.db or {}
+    M.nextPrune=0;M.revision=M.revision+1
+end
+function M.Timeline(name)
+    local list={}
+    for _,e in ipairs(ensure().events) do if not name or e.name==name then list[#list+1]=e end end
+    return list
+end
+function M.Mark(kind,name)
+    kind=S.Text(kind)
+    if not kind or (kind~="note" and kind~="watch" and kind~="unwatch") or not S.ValidName(name) then return false end
+    local p=getOrCreate(name)
+    local action=kind=="note" and (cleanNote(field(object(S.db.notes),name)) and "updated" or "removed") or nil
+    addEvent(kind,p,wallNow(),clean(S.Read(GetRealZoneText),100),action)
+    trim(M.db,wallNow());M.revision=M.revision+1
+    return true
+end
+function M.Attack(name,evidence)
+    -- Blacklist validates the hostile action and groups combat-log repetitions
+    -- before calling this API. An attack is not a live-unit sighting, a kill,
+    -- or proof of who initiated the fight.
+    if not S.ValidName(name) then return false end
+    evidence=object(evidence)
+    local event=evidence and attackEvent(field(evidence,"event"))
+    if not event then return false end
+    local db=ensure();local p=db.people[name]
+    if not p then
+        local size=0;for _ in pairs(db.people) do size=size+1 end
+        if size>=M.MAX_PEOPLE then
+            local victim
+            for old,candidate in pairs(db.people) do
+                local presence=M.live[old]
+                if not protectedName(old) and (not presence or presence.state~="live") then
+                    if not victim or recencyLess(victim,candidate) then victim=candidate end
+                end
+            end
+            -- Retain all important/current dossiers. The independently saved
+            -- blacklist metadata remains useful when the history is full.
+            if not victim then return false end
+            db.people[victim.name]=nil;M.runtime[victim.name]=nil
+        end
+        p=getOrCreate(name)
+    end
+    local e=addEvent("attack",p,epoch(field(evidence,"at")),clean(field(evidence,"zone"),100))
+    e.event=event;e.spell=clean(field(evidence,"spell"),100)
+    trim(db,wallNow());M.revision=M.revision+1
+    return true
+end
+function M.Age(at)
+    at=epoch(at)
+    if not at then return "время не записано" end
+    local now=wallNow()
+    if not now or at>now then return clean(S.Read(date,"%d.%m.%Y",at),32) or "дата недоступна" end
+    local seconds=now-at
+    if seconds<60 then return "только что" end
+    if seconds<3600 then return math.floor(seconds/60).." мин назад" end
+    if seconds<86400 then return math.floor(seconds/3600).." ч назад" end
+    if seconds<172800 then return "день назад" end
+    if seconds<7*86400 then return math.floor(seconds/86400).." дн назад" end
+    return clean(S.Read(date,"%d.%m.%Y",at),32) or "более недели назад"
+end
+function M.DescribeEvent(e)
+    e=object(e)
+    if not e then return "" end
+    local kind=S.Text(field(e,"kind"));local zone=clean(field(e,"zone"),100)
+    if kind=="encounter" then return "Встреча"..(zone and (": "..zone) or " в неизвестной зоне") end
+    if kind=="target" then return "Выбрал тебя целью" end
+    if kind=="watch" then return "Ты пометил игрока как опасного" end
+    if kind=="unwatch" then return "Ты снял метку опасности" end
+    if kind=="note" then return field(e,"action")=="removed" and "Ты удалил заметку" or "Ты обновил заметку" end
+    if kind=="attack" then
+        local spell=clean(field(e,"spell"),100)
+        return "Атака по тебе в открытом мире"..(spell and (": "..spell) or "")
+    end
+    if kind=="death" then
+        local victim=clean(field(e,"victimName"),64)
+        return "Подтверждённая смерть"..(victim and (": "..victim) or " твоего персонажа")
+    end
+    return "Запись о встрече"
+end
+function M.EventProvenance(e)
+    local kind=S.Text(field(object(e),"kind"))
+    if kind=="attack" then return "Сохранённое подтверждение атаки" end
+    if kind=="death" then return "Подтверждённый источник смерти" end
+    if kind=="note" or kind=="watch" or kind=="unwatch" then return "Твоё действие" end
+    if kind=="encounter" or kind=="target" then return "Наблюдение клиента" end
+    return "Сохранённая запись"
+end
+
+local episodeCache
+local function episodesIndex()
+    local db=ensure()
+    if episodeCache and episodeCache.source==db and episodeCache.events==db.events and episodeCache.revision==M.revision then return episodeCache end
+    local index={source=db,events=db.events,revision=M.revision,all={},byName={},attacks={}}
+    local active,ids={},{}
+    local function start(e)
+        local base=e.name..":"..e.seq
+        ids[base]=(ids[base] or 0)+1
+        local episode={id=base..(ids[base]>1 and (":"..ids[base]) or ""),kind="episode",name=e.name,
+            seq=e.seq,at=e.at,startedAt=e.at,zone=e.zone,events={},count=0,origin=e.kind,provenance=M.EventProvenance(e)}
+        index.all[#index.all+1]=episode
+        return episode
+    end
+    -- Archive sequence is the observation order, even after a clock rollback.
+    -- A target belongs to the latest recorded encounter, never creates one.
+    -- Each attack already represents a separately classified attack episode;
+    -- neither it nor a user's edit can merge two actual encounters.
+    for i=#db.events,1,-1 do
+        local e=db.events[i]
+        local copy={seq=e.seq,name=e.name,kind=e.kind,at=e.at,zone=e.zone,stamp=e.stamp,
+            class=e.class,className=e.className,level=e.level,action=e.action,event=e.event,spell=e.spell}
+        copy.provenance=M.EventProvenance(copy)
+        local episode
+        if e.kind=="encounter" then
+            episode=start(e);active[e.name]=episode
+        elseif e.kind=="target" and active[e.name] then
+            episode=active[e.name]
+        else episode=start(e) end
+        if e.kind=="attack" then index.attacks[e.name]=true end
+        table.insert(episode.events,1,copy);episode.count=episode.count+1
+        episode.seq=e.seq;episode.at=e.at;episode.zone=e.zone or episode.zone
+    end
+    if S.Relations then
+        for _,name in ipairs(S.Relations.Names()) do
+            for _,d in ipairs(S.Relations.Deaths(name)) do
+                local e={kind="death",name=name,at=d.at,zone=d.zone,victimName=d.victimName,spell=d.spell,source=d.source,
+                    seq=0,provenance="Подтверждённый источник смерти"}
+                index.all[#index.all+1]={id="death:"..d.id,kind="episode",origin="death",name=name,seq=0,at=d.at,startedAt=d.at,
+                    zone=d.zone,events={e},count=1,provenance=e.provenance}
+            end
+        end
+    end
+    for _,episode in ipairs(index.all) do
+        if episode.origin=="encounter" then
+            episode.title="Встреча"..(episode.zone and (" / "..episode.zone) or "")
+            episode.summary=episode.count>1 and "Во время этой встречи выбрал тебя целью. Выбор цели не подтверждает атаку."
+                or "Записано наблюдение игрока. Подробности доступны при раскрытии."
+        else
+            episode.title=M.DescribeEvent(episode.events[1])
+            if episode.origin=="target" then episode.summary="Выбор тебя целью. Начало встречи не сохранилось; это не подтверждение атаки."
+            elseif episode.origin=="attack" then episode.summary="Сохранено действие против тебя. Кто начал бой и чем он закончился, эта запись не устанавливает."
+            elseif episode.origin=="death" then
+                local e=episode.events[1]
+                episode.summary=(e.source=="party_kill" and "Точное событие убийства" or "Подтверждённый отчёт о смерти")
+                    ..(e.spell and (" / "..e.spell) or "")..". Кто начал бой, не установлено."
+            else episode.summary="Личное действие в досье. Оно не добавляет наблюдений или встреч." end
+        end
+    end
+    table.sort(index.all,function(a,b)
+        -- Death confirmations live outside the optional observation archive;
+        -- their IDs and epochs cannot be compared with its local sequence.
+        if (a.at or 0)~=(b.at or 0) then return (a.at or 0)>(b.at or 0) end
+        if a.seq~=b.seq then return a.seq>b.seq end
+        return a.id<b.id
+    end)
+    for _,episode in ipairs(index.all) do
+        local list=index.byName[episode.name] or {};index.byName[episode.name]=list
+        list[#list+1]=episode
+    end
+    episodeCache=index
+    return index
+end
+function M.Episodes(name)
+    local specified=type(name)~="nil";name=S.Text(name)
+    if specified and not S.ValidName(name) then return {} end
+    local index=episodesIndex()
+    return name and (index.byName[name] or {}) or index.all
+end
+local function hasAttack(name)
+    local automatic=object(field(object(S.db.blacklist),name))
+    if automatic and attackEvent(field(automatic,"event")) and count(field(automatic,"count"))>0 then return true end
+    return episodesIndex().attacks[name]==true
+end
+function M.SummaryText(name)
+    local p=M.Get(name)
+    if not p then return "Истории встреч пока нет. Она начнётся, когда игрок появится рядом." end
+    if p.encounters==0 then
+        if hasAttack(name) then return "Зафиксирована атака по тебе в открытом мире. Встреч в живом списке пока не записано." end
+        if S.Relations and S.Relations.Has(name,"killed") then return "Есть подтверждённая запись о смерти твоего персонажа. Встреч в живом списке пока не записано." end
+        return "Ты сохранил этого игрока. Подтверждённых наблюдений пока нет."
+    end
+    local parts={}
+    if p.firstZone then parts[#parts+1]="Первая встреча: "..p.firstZone..(p.firstSeen and (", "..M.Age(p.firstSeen)) or "").."."
+    else parts[#parts+1]="Место первой встречи не записано." end
+    parts[#parts+1]="Встреч в дневнике: "..p.encounters.."."
+    if p.lastZone then parts[#parts+1]="Последний раз: "..p.lastZone..", "..M.Age(p.lastSeen).."." end
+    if p.targets>0 then parts[#parts+1]="Выбирал тебя целью во время встреч: "..p.targets.."." end
+    return table.concat(parts," ")
+end
+
+local summaryCache={}
+local summaryRevision
+function M.Summary(name)
+    local p=M.Get(name)
+    if not p then return {headline="Истории встреч пока нет",lines={"Сохранённых фактов об этом игроке нет."},provenance="Нет сохранённых данных"} end
+    if summaryRevision~=M.revision then summaryCache={};summaryRevision=M.revision end
+    local note=cleanNote(field(object(S.db.notes),name))
+    local watched=field(object(S.db.watchlist),name)==true
+    local automatic=object(field(object(S.db.blacklist),name))
+    local automaticRevision=S.Blacklist and S.Blacklist.revision
+    local relationText=S.Relations and S.Relations.Text(name)
+    local cached=summaryCache[name]
+    if cached and cached.note==note and cached.watched==watched and cached.automatic==automatic
+        and cached.automaticRevision==automaticRevision and cached.recollections==M.recollectionRevision and cached.relations==relationText then return cached.result end
+    local authored=M.Recollections(name)
+    local attack=hasAttack(name)
+    local death=S.Relations and S.Relations.Has(name,"killed")
+    local result={lines={},provenance="Наблюдение клиента",relations=relationText}
+    if attack then result.headline="Зафиксирована атака по тебе"
+    elseif p.encounters>1 then result.headline="Знакомый игрок / встреч: "..p.encounters
+    elseif p.encounters==1 then result.headline="Одна записанная встреча"
+    elseif death then result.headline="Сохранён подтверждённый факт"
+    elseif #authored>0 then result.headline="Личное воспоминание об игроке"
+    else result.headline="Ты сохранил этого игрока" end
+    if watched then
+        result.reason=S.Blacklist and clean(S.Read(S.Blacklist.Summary,name),1200)
+        if not result.reason then result.reason="Твоя метка в чёрном списке. Сама метка не подтверждает нападение." end
+    end
+    if note then result.lines[#result.lines+1]="Твоя заметка: "..note end
+    if p.encounters>0 then
+        result.lines[#result.lines+1]="Первая встреча: "..(p.firstZone or "место не записано")
+            ..(p.firstSeen and (" / "..stamp(p.firstSeen)) or " / время не записано").."."
+        if p.encounters>1 then
+            result.lines[#result.lines+1]="Последнее место наблюдения: "..(p.lastZone or "не записано").."."
+        elseif p.targets>0 then
+            result.lines[#result.lines+1]="Выбирал тебя целью. Это не подтверждение атаки."
+        end
+    else
+        result.lines[#result.lines+1]=(attack or death) and "Встреч в живом списке пока не записано." or "Подтверждённых наблюдений пока нет."
+    end
+    if #authored>0 and #result.lines<3 then
+        result.lines[#result.lines+1]="Твоих воспоминаний: "..#authored..". Последнее: "..stamp(authored[1].at).."."
+    end
+    if #result.lines==0 then result.lines[1]="Подтверждённых наблюдений пока нет." end
+    if attack then result.provenance="Сохранённое подтверждение атаки" end
+    if death then result.provenance="Подтверждённая смерть твоего персонажа" end
+    if p.encounters==0 and not attack and not death and S.Relations and S.Relations.HasAny(name) then result.provenance="Твоя отметка" end
+    if note or #authored>0 or watched then
+        result.provenance=(p.encounters>0 or attack or death) and (result.provenance.." / Записано тобой") or "Записано тобой"
+    end
+    summaryCache[name]={note=note,watched=watched,automatic=automatic,automaticRevision=automaticRevision,
+        recollections=M.recollectionRevision,relations=relationText,result=result}
+    return result
+end
+
+function M.Export(name)
+    local p=M.Get(name)
+    if not p then return nil end
+    local lines={"GANKMARK / ДОСЬЕ",p.name}
+    local identity={p.className or "Класс неизвестен"}
+    if p.level then identity[#identity+1]=p.level.." ур." end
+    if p.guild then identity[#identity+1]=p.guild end
+    lines[#lines+1]=table.concat(identity," / ")
+    local presence=M.Presence(name)
+    if presence.state=="live" then
+        lines[#lines+1]="Сейчас: есть свежие данные"..(presence.targetsMe and "; выбрал тебя целью" or "")
+    elseif presence.state=="stale" then
+        lines[#lines+1]="Сейчас: свежих данных нет"..(presence.age and ("; снимку "..presence.age.." с") or "")
+    else lines[#lines+1]="Сейчас: архив; свежего наблюдения нет" end
+    lines[#lines+1]="Чёрный список: "..(field(object(S.db.watchlist),name)==true and "да" or "нет")
+    local blacklist=S.Blacklist and clean(S.Read(S.Blacklist.Summary,name),1200)
+    if blacklist then lines[#lines+1]=blacklist end
+    local summary=M.Summary(name)
+    lines[#lines+1]="Кратко: "..summary.headline
+    lines[#lines+1]="Основание: "..summary.provenance
+    if S.Relations then
+        local tags=S.Relations.Tags(name)
+        if #tags>0 then
+            lines[#lines+1]="ОТНОШЕНИЯ И СОХРАНЁННЫЕ ФАКТЫ"
+            local origins={manual="Твоя отметка",observation="Наблюдение клиента",confirmed="Подтверждённый источник"}
+            for _,tag in ipairs(tags) do lines[#lines+1]=tag.label.." / "..(origins[tag.source] or "Сохранённые данные")..": "..tag.detail end
+        end
+    end
+    if p.encounters>0 then
+        lines[#lines+1]="Первая встреча: "..exact(p.firstSeen).." / "..(p.firstZone or "место не записано")
+        lines[#lines+1]="Последнее наблюдение: "..exact(p.lastSeen).." / "..(p.lastZone or "место не записано")
+        lines[#lines+1]="Всего встреч в досье: "..p.encounters
+        lines[#lines+1]="Встреч с выбором тебя целью: "..p.targets
+    elseif hasAttack(name) or (S.Relations and S.Relations.Has(name,"killed")) then lines[#lines+1]="Встреч в живом списке пока не записано."
+    else lines[#lines+1]="Подтверждённых наблюдений пока нет." end
+    lines[#lines+1]=""
+    lines[#lines+1]="ТЕКУЩАЯ ЗАМЕТКА"
+    lines[#lines+1]=cleanNote(field(object(S.db.notes),name)) or "Заметки нет."
+    lines[#lines+1]=""
+    local recollections=M.Recollections(name)
+    lines[#lines+1]="ЛИЧНЫЕ ВОСПОМИНАНИЯ / записей: "..#recollections
+    lines[#lines+1]="Записано тобой. Это авторский текст, а не автоматически подтверждённые события."
+    if #recollections==0 then lines[#lines+1]="Воспоминаний пока нет." end
+    for _,entry in ipairs(recollections) do
+        lines[#lines+1]=exact(entry.at).." / "..(entry.zone or "место не записано")
+        lines[#lines+1]=entry.text
+        if entry.editedAt then lines[#lines+1]="Отредактировано: "..exact(entry.editedAt) end
+        lines[#lines+1]=""
+    end
+    lines[#lines+1]=""
+    local timeline=M.Timeline(name)
+    lines[#lines+1]="СОХРАНЁННАЯ ХРОНИКА / записей: "..#timeline
+    if #timeline==0 then lines[#lines+1]="Записей пока нет." end
+    for _,e in ipairs(timeline) do
+        lines[#lines+1]=exact(e.at).." / "..M.DescribeEvent(e)..(e.kind~="encounter" and e.zone and (" / "..e.zone) or "").." / "..M.EventProvenance(e)
+    end
+    lines[#lines+1]=""
+    lines[#lines+1]="Даты по локальному времени клиента. Хроника ограничена сохранёнными наблюдениями; выбор цели не означает атаку или победу."
+    return table.concat(lines,"\n")
+end

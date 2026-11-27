@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+set -eu
+
+repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$repo_root"
+lua_bin=${LUA_BIN:-lua5.1}
+luac_bin=${LUAC_BIN:-luac5.1}
+
+command -v "$lua_bin" >/dev/null 2>&1 || { printf '%s\n' "Lua 5.1 is required (LUA_BIN=$lua_bin)." >&2; exit 1; }
+command -v "$luac_bin" >/dev/null 2>&1 || { printf '%s\n' "Lua 5.1 compiler is required (LUAC_BIN=$luac_bin)." >&2; exit 1; }
+"$lua_bin" -e 'assert(_VERSION == "Lua 5.1", "Tests require Lua 5.1, found " .. tostring(_VERSION))'
+case "$("$luac_bin" -v 2>&1)" in
+  "Lua 5.1"*) ;;
+  *) printf '%s\n' 'The compiler must also be Lua 5.1.' >&2; exit 1 ;;
+esac
+
+for path in Gankmark/*.lua Gankmark/tests/*.lua compatibility/ForeverSentry/*.lua; do
+  "$luac_bin" -p "$path"
+done
+for suite in run memory chronicle book notes alerts blacklist relations social_capture detection migration knownkillers; do
+  printf '\nRunning %s\n' "$suite"
+  "$lua_bin" "Gankmark/tests/$suite.lua" Gankmark
+done
+printf '\nAll 12 simulated Lua 5.1 suites passed. Live-client validation is separate.\n'

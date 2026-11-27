@@ -1,0 +1,315 @@
+local _,S=...
+local R={revision=0,MAX_PEOPLE=300,MAX_DEATHS=12,MAX_DEATH_IDS=600,MAX_VICTIMS=32}
+S.Relations=R
+local manual={favorite="Избранное",friend="Приятель",helpful="Помогал",rival="Соперник"}
+local order={"favorite","friend","helpful","rival"}
+local sources={party_kill="Событие убийства с точной жертвой",death_recap="Подтверждённый отчёт о смерти"}
+local attacks={SWING_DAMAGE=true,RANGE_DAMAGE=true,SPELL_DAMAGE=true,SPELL_PERIODIC_DAMAGE=true,DAMAGE_SHIELD=true,DAMAGE_SPLIT=true,
+    SWING_MISSED=true,RANGE_MISSED=true,SPELL_MISSED=true,DAMAGE_SHIELD_MISSED=true,SPELL_AURA_APPLIED=true,SPELL_AURA_REFRESH=true,SPELL_INTERRUPT=true}
+local classes={WARRIOR=true,ROGUE=true,MAGE=true,WARLOCK=true,PRIEST=true,DRUID=true,HUNTER=true,SHAMAN=true,PALADIN=true}
+local function obj(value) value=S.Public(value);return type(value)=="table" and value or nil end
+local function get(t,key) return t and S.Public(t[key]) or nil end
+local function arrayItems(value)
+    value=obj(value) or {}
+    local keys,items={},{}
+    for key in pairs(value) do
+        local index=S.Number(key)
+        if index and index>=1 and index==math.floor(index) then keys[#keys+1]=index end
+    end
+    table.sort(keys)
+    for _,key in ipairs(keys) do items[#items+1]=value[key] end
+    return items
+end
+local function text(value,limit)
+    value=S.Text(value);if not value then return nil end
+    value=S.CleanText(value,limit);return value~="" and value or nil
+end
+local function at(value)
+    value=S.Number(value)
+    return value and value>=946684800 and value<=4102444800 and math.floor(value) or nil
+end
+local function number(value) return math.max(0,math.min(100000000,math.floor(S.Number(value) or 0))) end
+local function guid(value)
+    value=S.Text(value)
+    return value and #value<=128 and value:match("^Player%-%w[%w%-]*$") and value or nil
+end
+local function deathID(value)
+    value=S.Public(value)
+    if type(value)=="number" then value=S.Number(value);value=value and value>=0 and value==math.floor(value) and tostring(value) or nil end
+    value=S.Text(value)
+    return value and #value<=160 and not value:find("[%c|]") and value or nil
+end
+local function stamp(value)
+    return value and text(S.Read(date,"%d.%m.%Y %H:%M",value),40) or "дата не записана"
+end
+local function metadata(into,raw)
+    local class=S.Text(get(raw,"class"));if class and classes[class] then into.class=class end
+    local level=S.Number(get(raw,"level"));if level and level>=1 and level<=255 then into.level=math.floor(level) end
+    for key,limit in pairs({className=48,guild=100}) do local value=text(get(raw,key),limit);if value then into[key]=value end end
+end
+local function anyTags(p)
+    local tags=obj(get(p,"tags"))
+    for _,key in ipairs(order) do if get(tags,key)==true then return true end end
+    return false
+end
+local function meaningful(p)
+    return p and (get(p,"remembered")==true or anyTags(p) or number(get(p,"deathCount"))>0)
+end
+local function recent(a,b)
+    if a.at~=b.at then return a.at>b.at end
+    return a.id>b.id
+end
+local function trimIDs(store)
+    table.sort(store.deathIds,recent)
+    while #store.deathIds>R.MAX_DEATH_IDS do
+        local gone=table.remove(store.deathIds)
+        store.prunedBefore=math.max(store.prunedBefore or 0,gone.at)
+    end
+end
+local function cleanDeath(raw)
+    raw=obj(raw);if not raw then return nil end
+    local id=deathID(get(raw,"id"));local time=at(get(raw,"at"));local victim=guid(get(raw,"victimGUID"))
+    local source=S.Text(get(raw,"source"))
+    if not id or not time or not victim or not source or not sources[source] then return nil end
+    local name=S.Text(get(raw,"victimName"));if not S.ValidName(name) then name=nil end
+    return {id=id,at=time,victimGUID=victim,victimName=name,zone=text(get(raw,"zone"),100),source=source,spell=text(get(raw,"spell"),100)}
+end
+local function cleanVictim(raw)
+    raw=obj(raw);if not raw then return nil end
+    local first,last=at(get(raw,"firstAt")),at(get(raw,"lastAt"))
+    local count=number(get(raw,"count"));local source=S.Text(get(raw,"source"))
+    if count<1 or not last or not source or not sources[source] then return nil end
+    if first and first>last then first=nil end
+    local name=S.Text(get(raw,"name"));if not S.ValidName(name) then name=nil end
+    return {name=name,count=count,firstAt=first,lastAt=last,lastZone=text(get(raw,"lastZone"),100),source=source}
+end
+function R.Sanitize(input)
+    input=obj(input) or {}
+    local out={people={},deathIds={},prunedBefore=at(get(input,"prunedBefore"))}
+    local ids={}
+    for _,raw in ipairs(arrayItems(get(input,"deathIds"))) do
+        raw=obj(raw);local id=raw and deathID(get(raw,"id"));local time=raw and at(get(raw,"at"))
+        if id and time and not ids[id] then ids[id]=true;out.deathIds[#out.deathIds+1]={id=id,at=time} end
+    end
+    for name,raw in pairs(obj(get(input,"people")) or {}) do
+        name=S.Text(name);raw=obj(raw)
+        if S.ValidName(name) and raw then
+            local p={tags={},deaths={},victims={},deathCount=0}
+            for _,key in ipairs(order) do if get(obj(get(raw,"tags")),key)==true then p.tags[key]=true end end
+            if get(raw,"remembered")==true then p.remembered=true;p.rememberedAt=at(get(raw,"rememberedAt")) end
+            metadata(p,raw)
+            local victims={}
+            for victim,v in pairs(obj(get(raw,"victims")) or {}) do
+                victim=guid(victim);v=cleanVictim(v)
+                if victim and v then victims[#victims+1]={guid=victim,value=v} end
+            end
+            table.sort(victims,function(a,b) if a.value.lastAt~=b.value.lastAt then return a.value.lastAt>b.value.lastAt end;return a.guid<b.guid end)
+            for i=1,math.min(#victims,R.MAX_VICTIMS) do local v=victims[i];p.victims[v.guid]=v.value end
+            local deathSeen,rawCounts={},{}
+            for _,d in ipairs(arrayItems(get(raw,"deaths"))) do
+                d=cleanDeath(d)
+                if d and not deathSeen[d.id] then
+                    deathSeen[d.id]=true;p.deaths[#p.deaths+1]=d
+                    rawCounts[d.victimGUID]=(rawCounts[d.victimGUID] or 0)+1
+                    if not ids[d.id] then ids[d.id]=true;out.deathIds[#out.deathIds+1]={id=d.id,at=d.at} end
+                    local v=p.victims[d.victimGUID]
+                    if not v then
+                        local size=0;for _ in pairs(p.victims) do size=size+1 end
+                        if size<R.MAX_VICTIMS then v={count=0};p.victims[d.victimGUID]=v end
+                    end
+                    if v then
+                        v.count=math.max(v.count,rawCounts[d.victimGUID]);v.firstAt=math.min(v.firstAt or d.at,d.at)
+                        if not v.lastAt or d.at>=v.lastAt then v.lastAt=d.at;v.lastZone=d.zone;v.source=d.source;v.name=d.victimName or v.name end
+                    end
+                end
+            end
+            table.sort(p.deaths,recent);while #p.deaths>R.MAX_DEATHS do table.remove(p.deaths) end
+            for _,v in pairs(p.victims) do p.deathCount=math.min(100000000,p.deathCount+v.count) end
+            if meaningful(p) then out.people[name]=p end
+        end
+    end
+    -- Preserve every explicit manual choice on import, even above admission
+    -- capacity. Automatically gathered evidence has a separate bounded tail.
+    local total,automatic=0,{}
+    for name,p in pairs(out.people) do
+        total=total+1
+        if not p.remembered and not anyTags(p) then
+            local latest=0;for _,v in pairs(p.victims) do latest=math.max(latest,v.lastAt) end
+            automatic[#automatic+1]={name=name,at=latest}
+        end
+    end
+    table.sort(automatic,function(a,b) if a.at~=b.at then return a.at<b.at end;return a.name<b.name end)
+    for _,p in ipairs(automatic) do if total<=R.MAX_PEOPLE then break end;out.people[p.name]=nil;total=total-1 end
+    trimIDs(out)
+    return out
+end
+local empty={people={},deathIds={}}
+local function store(preferences)
+    local db=obj(preferences) or obj(S.db)
+    return obj(get(db,"relations")) or empty
+end
+function R.HasAny(name,preferences)
+    if not S.ValidName(name) then return false end
+    return meaningful(obj(get(obj(get(store(preferences),"people")),name))) and true or false
+end
+function R.Profile(name)
+    if not S.ValidName(name) then return nil end
+    local p=obj(get(obj(get(store(),"people")),name))
+    if not meaningful(p) then return nil end
+    return {class=p.class,className=p.className,guild=p.guild,level=p.level}
+end
+function R.Names()
+    local names={}
+    for name,p in pairs(obj(get(store(),"people")) or {}) do if S.ValidName(name) and meaningful(obj(p)) then names[#names+1]=name end end
+    table.sort(names);return names
+end
+function R.StorageStats()
+    local count=#R.Names()
+    return {people=count,maxPeople=R.MAX_PEOPLE,full=count>=R.MAX_PEOPLE,overLimit=math.max(0,count-R.MAX_PEOPLE)}
+end
+local writtenSource
+local function writable()
+    if not S.db then return nil end
+    if writtenSource~=S.db.relations or not writtenSource then S.db.relations=R.Sanitize(S.db.relations);writtenSource=S.db.relations end
+    return writtenSource
+end
+local cache={}
+local function changed()
+    R.revision=R.revision+1;cache={}
+    if S.Memory then S.Memory.revision=S.Memory.revision+1 end
+end
+function R.Initialize() writtenSource=nil;writable();changed() end
+local function admit(db,name)
+    if db.people[name] then return db.people[name] end
+    local size=0;for _ in pairs(db.people) do size=size+1 end
+    if size>=R.MAX_PEOPLE then return nil,"Сохранено 300 контактов. Удали ненужные отношения, чтобы освободить место; личные записи останутся." end
+    local p={tags={},deaths={},victims={},deathCount=0};db.people[name]=p;return p
+end
+function R.Set(name,key,on)
+    key=S.Text(key);on=S.Public(on)
+    if not S.ValidName(name) or not key or not manual[key] or type(on)~="boolean" then return false,"Эту отметку нельзя изменить вручную." end
+    local db=writable();if not db then return false,"Контакты пока не загружены." end
+    local p=db.people[name]
+    if not p and not on then return true end
+    local err;if not p then p,err=admit(db,name) end;if not p then return false,err end
+    if (p.tags[key]==true)==on then return true end
+    p.tags[key]=on or nil
+    if not meaningful(p) then db.people[name]=nil end
+    changed();return true
+end
+function R.Toggle(name,key)
+    key=S.Text(key)
+    if not key or not manual[key] then return false,"Автоматическая отметка определяется сохранёнными фактами." end
+    local p=obj(get(obj(get(store(),"people")),S.Text(name) or ""))
+    return R.Set(name,key,get(obj(get(p,"tags")),key)~=true)
+end
+function R.Remember(name,info)
+    if not S.ValidName(name) then return false,"Не удалось определить полное имя игрока." end
+    local db=writable();if not db then return false,"Контакты пока не загружены." end
+    local p,err=admit(db,name);if not p then return false,err end
+    local before={p.class,p.className,p.guild,p.level};local was=p.remembered
+    p.remembered=true;p.rememberedAt=p.rememberedAt or at(S.Read(GetServerTime)) or at(S.Read(time))
+    metadata(p,obj(info))
+    if not was or p.class~=before[1] or p.className~=before[2] or p.guild~=before[3] or p.level~=before[4] then changed() end
+    return true
+end
+function R.Forget(name)
+    if not S.ValidName(name) then return false end
+    local db=writable();if not db or not db.people[name] then return false end
+    db.people[name]=nil;changed();return true
+end
+function R.RecordDeath(payload)
+    payload=obj(payload);if not payload then return false,"Нет подтверждённых сведений о смерти." end
+    local name=S.Text(get(payload,"name"));local source=guid(get(payload,"sourceGUID"));local victim=guid(get(payload,"victimGUID"))
+    local d=cleanDeath({id=get(payload,"id") or get(payload,"deathId"),at=get(payload,"at"),source=get(payload,"source"),
+        victimGUID=victim,victimName=get(payload,"victimName"),zone=get(payload,"zone"),spell=get(payload,"spell")})
+    if not S.ValidName(name) or not source or not victim or source==victim or not d then return false,"Личность убийцы, жертва или время смерти не подтверждены." end
+    local db=writable();if not db then return false,"Контакты пока не загружены." end
+    for _,known in ipairs(db.deathIds) do if known.id==d.id then return false,"duplicate" end end
+    if db.prunedBefore and d.at<=db.prunedBefore then return false,"Слишком старое подтверждение: повтор нельзя надёжно исключить." end
+    local p,err=admit(db,name);if not p then return false,err end
+    local v=p.victims[victim]
+    if not v then
+        local n=0;for _ in pairs(p.victims) do n=n+1 end
+        if n>=R.MAX_VICTIMS then return false,"Достигнут предел сохранённых персонажей для этого контакта." end
+        v={count=0};p.victims[victim]=v
+    end
+    v.count=math.min(100000000,v.count+1);v.firstAt=math.min(v.firstAt or d.at,d.at)
+    if not v.lastAt or d.at>=v.lastAt then v.lastAt=d.at;v.lastZone=d.zone;v.source=d.source;v.name=d.victimName or v.name end
+    p.deathCount=math.min(100000000,p.deathCount+1)
+    p.deaths[#p.deaths+1]=d;table.sort(p.deaths,recent);while #p.deaths>R.MAX_DEATHS do table.remove(p.deaths) end
+    db.deathIds[#db.deathIds+1]={id=d.id,at=d.at};trimIDs(db)
+    changed();return true,cleanDeath(d)
+end
+function R.Deaths(name)
+    if not S.ValidName(name) then return {} end
+    local p=obj(get(obj(get(store(),"people")),name));local result={}
+    for _,d in ipairs(p and p.deaths or {}) do result[#result+1]=cleanDeath(d) end
+    return result
+end
+function R.DeathText(name)
+    local lines={}
+    for _,d in ipairs(R.Deaths(name)) do
+        local when=text(S.Read(date,"%d.%m.%Y %H:%M:%S",d.at),40) or "дата недоступна"
+        lines[#lines+1]=when.." / Смерть персонажа "..(d.victimName or "на твоём аккаунте").." / "..(d.zone or "место не записано")
+            .."\n"..sources[d.source]..(d.spell and (" / "..d.spell) or "")
+    end
+    return table.concat(lines,"\n\n")
+end
+local function currentGUID() return guid(S.Read(UnitGUID,"player")) end
+function R.Tags(name)
+    if not S.ValidName(name) then return {} end
+    local db=store();local me=currentGUID();local memoryRevision=S.Memory and S.Memory.revision
+    local blackRevision=S.Blacklist and S.Blacklist.revision
+    local hit=cache[name]
+    if hit and hit.db==db and hit.revision==R.revision and hit.memory==memoryRevision and hit.black==blackRevision and hit.me==me then return hit.tags end
+    local p=obj(get(obj(get(db,"people")),name));local observed=S.Memory and S.Memory.Get(name)
+    local tags={}
+    local function add(key,label,source,detail,time) tags[#tags+1]={key=key,label=label,source=source,detail=detail,at=time} end
+    for _,key in ipairs(order) do if p and get(obj(get(p,"tags")),key)==true then add(key,manual[key],"manual","Твоя отметка. Она не означает чёрный список или подтверждённую атаку.") end end
+    if p and p.deathCount>0 then
+        local v=me and p.victims[me];local current=v~=nil
+        if not v then for _,candidate in pairs(p.victims) do if not v or candidate.lastAt>v.lastAt then v=candidate end end end
+        if v then
+            local detail=(current and "Подтверждённых смертей твоего текущего персонажа: " or "Подтверждённых смертей персонажа "..(v.name or "на твоём аккаунте")..": ")..v.count
+                ..". Последняя: "..stamp(v.lastAt)..(v.lastZone and (" / "..v.lastZone) or "")..". "..sources[v.source]..". Кто начал бой, не установлено."
+            local history=R.DeathText(name)
+            if history~="" then detail=detail.."\n\nСохранённые подтверждения:\n"..history end
+            add("killed",current and "Убивал тебя" or "Убивал твоего персонажа","confirmed",detail,v.lastAt)
+        end
+    end
+    local attack=obj(get(obj(get(S.db,"blacklist")),name))
+    local attacked=attack and attacks[S.Text(get(attack,"event")) or ""] and number(get(attack,"count"))>0
+    local attackedAt=attacked and at(get(attack,"lastAt")) or nil
+    -- A personal blacklist decision cannot erase a separately retained fact.
+    -- Read the validated raw evidence; never promote a target/watch event.
+    if not attacked and S.Memory and S.Memory.Timeline then
+        for _,raw in ipairs(S.Memory.Timeline(name)) do
+            raw=obj(raw)
+            if raw and S.Text(get(raw,"name"))==name and S.Text(get(raw,"kind"))=="attack"
+                and attacks[S.Text(get(raw,"event")) or ""] then
+                attacked=true;attackedAt=at(get(raw,"at"));break
+            end
+        end
+    end
+    if attacked then
+        add("attacked","Атаковал твоего персонажа","confirmed","В прежних данных записана атака по твоему персонажу в открытом мире. Имя жертвы не сохранено. Не устанавливает, кто начал бой и чем он закончился.",attackedAt)
+    end
+    local encounters=observed and number(observed.encounters) or 0
+    if encounters>=3 then add("familiar","Знакомое лицо","observation","В дневнике записано встреч: "..encounters..". Повторные сканы внутри встречи не увеличивают счётчик.")
+    elseif encounters>0 then add("seen","Встречались","observation","В дневнике записано встреч: "..encounters..". Это твои наблюдения, а не подтверждение взаимного знакомства.") end
+    if observed and number(observed.targets)>0 then add("targeted","Выбирал тебя целью","observation","Выбор тебя целью отмечен во время встреч: "..observed.targets..". Эти наблюдения относятся к игровым персонажам в этой базе; имя жертвы отдельно не сохранялось. Выбор цели не подтверждает атаку.") end
+    if p and p.remembered and encounters==0 then add("saved","Сохранён вручную","manual","Ты сохранил контакт. Автоматических наблюдений пока нет.",p.rememberedAt) end
+    cache[name]={db=db,revision=R.revision,memory=memoryRevision,black=blackRevision,me=me,tags=tags}
+    return tags
+end
+function R.Has(name,key)
+    key=S.Text(key)
+    if key=="seen" and S.ValidName(name) then local p=S.Memory and S.Memory.Get(name);return p and number(p.encounters)>0 or false end
+    for _,tag in ipairs(R.Tags(name)) do if tag.key==key then return true end end
+    return false
+end
+function R.Text(name)
+    local labels={};for _,tag in ipairs(R.Tags(name)) do labels[#labels+1]=tag.label end
+    return table.concat(labels," / ")
+end

@@ -1,2 +1,51 @@
 # Gankmark
-Remember who ganked you. Open-world PvP awareness and a personal encounter journal for WoW Forever.
+
+**Remember the name. Watch your back.**
+
+Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
+
+**Current version: 0.13.0 Beta. The in-game interface is Russian.**
+
+[Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
+
+## Features
+
+- A live opponent list with the identity, health, class, level and estimated range the client provides.
+- Warnings on a new sighting of a verified past killer of the current character, including in background mode.
+- Player dossiers, personal notes, favorites, relationship tags and dated memories.
+- A 60-second default memory of lost observations; stale snapshots do not keep the ordinary combat panel expanded.
+- Compact empty state, screen-edge positioning and adjustable 60–160% scale within screen limits.
+- Local records, manual watch-list choices and manual target selection.
+
+Detection and death evidence depend on the client. Gankmark is not a whole-map radar and cannot guarantee advance warning of every attack. A target selection is not proof of an attack; a past kill is not proof of a current attack.
+
+## Install
+
+Use the **Gankmark installation ZIP**, not GitHub's automatic source-code archive. The installation ZIP contains `Gankmark/` and the small `ForeverSentry/` data-migration helper. Place both in `Interface/AddOns` with the game closed and enable both for the first launch.
+
+When upgrading from ForeverSentry, back up SavedVariables and replace the entire old addon folder with the supplied helper; do not merge it with old runtime files. Existing Gankmark data is never overwritten by automatic import. See the [complete installation and migration instructions](Gankmark/README.md).
+
+## Development
+
+Requirements: Python 3 and **Lua 5.1**, including its `luac` compiler. Run from the repository root:
+
+```sh
+sh scripts/test.sh
+python3 scripts/build_release.py
+```
+
+For custom binary paths, set `LUA_BIN` and `LUAC_BIN`. The test runner checks the Lua version, compiles source and test files, and runs all 12 simulated suites.
+
+The builder writes `dist/Gankmark-X.Y.Z.zip`, `dist/manifest.json` and `dist/SHA256SUMS`. It uses an explicit file allowlist, verifies versions, preserves the two installation folders and fixes archive metadata for reproducible builds. Tests and development files are excluded from the installation ZIP. Reproducibility assumes the same Python/zlib toolchain.
+
+CI checks changes and builds an artifact. Explicit version tags create GitHub releases; CurseForge uploads remain a separate manual step until that integration is configured. See [release instructions](docs/RELEASING_RU.md). The editable CurseForge page text is in [docs/CURSEFORGE_DESCRIPTION.md](docs/CURSEFORGE_DESCRIPTION.md).
+
+## Beta and feedback
+
+Version 0.13.0 has 1,890 simulated assertions across 12 suites. **This version has not yet been validated in a live game client.** Secure combat interaction, rendering, native saved-data loading and death recap behavior need in-game verification.
+
+Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
+
+## License and credits
+
+Created by **cybersecurity**, under the [MIT License](LICENSE). The item-range lookup includes material from **Nedyar / NameplateDistance**; its original MIT notice is preserved in [THIRD_PARTY_NOTICES.txt](Gankmark/THIRD_PARTY_NOTICES.txt).

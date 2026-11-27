@@ -1,0 +1,41 @@
+name: Bug report / Ошибка
+description: Report a reproducible problem / Сообщить о воспроизводимой ошибке
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Russian reports are welcome. / Можно писать на русском или английском.
+        Include relevant error text; do not attach your full SavedVariables database.
+        Приложи текст ошибки; целиком отправлять свою базу SavedVariables не нужно.
+  - type: input
+    id: addon_version
+    attributes:
+      label: Gankmark version / Версия аддона
+      placeholder: 0.13.0
+    validations:
+      required: true
+  - type: input
+    id: game_version
+    attributes:
+      label: Game version / Версия игры
+      placeholder: WoW Forever 1.60.1
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Как повторить
+      description: Include whether you were in combat, background mode or upgrading from ForeverSentry.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / Ожидание и результат
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Error text, screenshots, other addons / Ошибка, скриншоты, другие аддоны
+

@@ -1,0 +1,59 @@
+# Gankmark 0.13.0 — Beta
+
+**Remember the name. Watch your back.**
+
+Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.1 / Interface 16001**, by **cybersecurity**. **The in-game interface is Russian.**
+
+## What Gankmark does
+
+- Lists observed opponents with the identity, health, class, level and range information the client makes available.
+- Can warn when a currently observed player has a verified past kill of your current character, including in background mode. This warning can be disabled separately; it never adds that player to the manual blacklist.
+- Keeps dossiers, encounter history, favorites, relationship tags, personal notes and dated memories. Friendly players can be saved manually.
+- Supports a compact empty strip, edge positioning, 60–160% scale within screen limits and optional background mode.
+- Retains clearly marked lost observations for 60 seconds by default. Inactive snapshots leave the ordinary combat view and do not hold its empty panel open.
+
+Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill of your current character when that warning is enabled. Ordinary history, friendship labels and personal notes do not by themselves trigger danger warnings. A past kill does not prove that the player is attacking now.
+
+## Fresh installation
+
+With the game closed, place the supplied `Gankmark` and `ForeverSentry` folders in `Interface/AddOns`. Their TOC files must be directly inside those folders. Enable both Gankmark and Gankmark - data migration and enter `/gankmark`. The small ForeverSentry compatibility helper is harmless when no old data exists.
+
+## Upgrading from ForeverSentry
+
+1. Close the game and back up the SavedVariables containing `ForeverSentryDB`.
+2. Replace the **entire old addon folder** `Interface/AddOns/ForeverSentry` with the supplied compatibility helper. Do not merge it with the old runtime files. Install `Gankmark` alongside it. Keep SavedVariables.
+3. Enable **Gankmark and Gankmark - data migration** (the helper folder is named `ForeverSentry`) for the first launch. The helper loads the old data; Gankmark copies it only if `GankmarkDB` does not already exist. An existing Gankmark database is never overwritten by automatic import.
+4. Open `/gankmark book` and check your notes, favorites and memories. Use `/reload` or log out normally so the new database is saved.
+5. After another login, verify that the data is still present. You may then disable or remove the helper. Retain your backup.
+
+If a Gankmark database already exists, automatic import will not replace it. Back up both databases before arranging a separate migration; do not delete either copy merely to force an import.
+
+## Commands and controls
+
+| Command or action | Result |
+| --- | --- |
+| `/gankmark` | Settings |
+| `/gankmark book` | Field journal |
+| `/gankmark person` | Save the current player target as a contact and open the dossier |
+| `/gankmark favorites` | Favorites |
+| `/gankmark background on` / `off` | Background mode / ordinary roster |
+| `/gankmark scale 100` | Requested window scale, from 60 to 160 percent |
+| `/gankmark deaths on` / `off` | Conditional collection of verified death records |
+| `/gankmark knownkillers on` / `off` | Toggle historical-killer warnings without deleting history |
+| `/gankmark diagnose` | Diagnostics |
+| Left-click an active row | Manually select the displayed player when permitted by the client |
+| Right-click | Toggle the manual watch list |
+| Shift + right-click / Alt + right-click | Personal note / dossier |
+| Minus button | Enter background mode |
+
+The legacy `/fsentry` command remains an alias. Recording deaths and warning about previously recorded killers are separate settings: disabling warnings does not erase the records.
+
+## Limits and data
+
+Detection is limited to available client sources; this is not a whole-map radar. Range may be an estimate. A killer is recorded only when a public recap of your own open-world death provides sufficient verified evidence. Unsupported, incomplete or unknown data produces no tag. Target selection is not proof of an attack. Automatic blacklist collection remains disabled, and Gankmark never changes your target automatically.
+
+The release is tested with simulations; **0.13.0 has not been validated in a live game client**. Combat clicks, combat layout changes, native rendering and death-recap behavior remain client-dependent. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
+
+Your data is stored locally in `GankmarkDB`. No automatic chat or external-service transmission is performed. Manual copy/export is available. Notes, memories, favorites and relationships are independent of optional observation-history clearing. Draft edits last only until reload or logout.
+
+See `CHANGELOG.md` for release changes and `README_RU.md` for Russian instructions. Gankmark uses the **MIT License**; the original Nedyar / NameplateDistance item-range notice is preserved separately in `THIRD_PARTY_NOTICES.txt`.

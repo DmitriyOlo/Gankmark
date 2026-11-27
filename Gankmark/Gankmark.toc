@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: Gankmark
+## Notes: Enemy roster, relationship tags, favorites, dossiers and encounter memories. /gankmark
+## Notes-ruRU: Противники рядом, отношения, избранное, досье, эпизоды встреч и личные записи. /gankmark
+## Author: cybersecurity
+## Version: 0.13.0
+## SavedVariables: GankmarkDB
+## OptionalDeps: ForeverSentry
+
+Compat.lua
+Migration.lua
+Health.lua
+Range.lua
+Detection.lua
+Model.lua
+Features.lua
+Context.lua
+Memory.lua
+Relations.lua
+SocialCapture.lua
+Blacklist.lua
+CombatClick.lua
+UI.lua
+Panels.lua
+Book.lua
+Core.lua

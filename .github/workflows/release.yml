@@ -1,0 +1,93 @@
+name: Publish GitHub release
+
+# Only an explicit version tag publishes a release. Ordinary commits run CI.
+# This workflow does not upload to CurseForge.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+      - name: Check Lua syntax and behavior
+        run: bash scripts/test.sh
+      - name: Validate version tag and build
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 scripts/build_release.py --tag "$RELEASE_TAG"
+      - name: Prepare release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          tag = os.environ['RELEASE_TAG']
+          match = re.fullmatch(r'v(\d+\.\d+\.\d+)(?:-beta\.[1-9]\d*)?', tag)
+          if not match:
+              raise SystemExit('Unsupported release tag')
+          version = match.group(1)
+          chunks = re.split(r'(?m)(?=^## )', Path('Gankmark/CHANGELOG.md').read_text())
+          notes = [chunk for chunk in chunks if re.match(r'^## ' + re.escape(version) + r'(?:\s|$)', chunk)]
+          if not notes:
+              raise SystemExit('Add release notes for this version before tagging')
+          if '-beta.' not in tag and any(re.search(r'(?i)\bBeta\b|бета', part.splitlines()[0]) for part in notes):
+              raise SystemExit('Stable tag conflicts with Beta release notes')
+          intro = 'Install both addon folders from the ZIP. / Установи обе папки аддонов из ZIP.\n\n'
+          Path('dist/RELEASE_NOTES.md').write_text(intro + '\n'.join(notes), encoding='utf-8')
+          PY
+      - name: Keep verified release package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-package
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      # No repository code is executed in the job holding release permissions.
+      - name: Download and verify the tested package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-package --dir dist
+          cd dist
+          sha256sum --check SHA256SUMS
+      - name: Publish the tagged version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          case "$RELEASE_TAG" in
+            *-beta.*) channel=(--prerelease --latest=false) ;;
+            *) channel=(--latest=true) ;;
+          esac
+          gh release create "$RELEASE_TAG" dist/Gankmark-*.zip dist/manifest.json dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Gankmark ${RELEASE_TAG#v}" \
+            --notes-file dist/RELEASE_NOTES.md "${channel[@]}"
+

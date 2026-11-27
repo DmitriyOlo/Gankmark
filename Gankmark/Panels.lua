@@ -1,0 +1,734 @@
+local _, S = ...
+local P={}; S.Panels=P
+local white="Interface\\Buttons\\WHITE8X8"
+local function label(parent,text,x,y,size,width)
+    local f=parent:CreateFontString(nil,"OVERLAY")
+    S.Font(f,math.max(11,size or 12))
+    f:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y); f:SetJustifyH("LEFT")
+    f:SetTextColor(0.25,0.19,0.12); f:SetText(text)
+    if width then f:SetWidth(width); f:SetWordWrap(true) end
+    return f
+end
+local function button(parent,caption,x,y,width,callback)
+    local b=CreateFrame("Button",nil,parent); b:SetSize(width,28); b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+    local bg=b:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(b); bg:SetColorTexture(0.79,0.72,0.57,1)
+    local t=label(b,caption,0,0,11); t:ClearAllPoints(); t:SetPoint("CENTER",b,"CENTER",0,0)
+    b.label=t; b.bg=bg; b:SetScript("OnClick",callback)
+    b.SetActive=function(self,on)
+        self.selected=on
+        if on then bg:SetColorTexture(0.35,0.25,0.14,1);t:SetTextColor(1,0.91,0.72)
+        else bg:SetColorTexture(0.79,0.72,0.57,1);t:SetTextColor(0.25,0.19,0.12) end
+    end
+    b:SetScript("OnEnter",function() if not b.selected then bg:SetColorTexture(0.90,0.82,0.65,1) end end)
+    b:SetScript("OnLeave",function() b:SetActive(b.selected) end)
+    return b
+end
+local function checkbox(parent,caption,x,y,width,callback)
+    local b=CreateFrame("Button",nil,parent);b:SetSize(width,24);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+    local box=b:CreateTexture(nil,"BACKGROUND");box:SetSize(18,18);box:SetPoint("LEFT",b,"LEFT",0,0);box:SetColorTexture(0.44,0.33,0.20,1)
+    local paper=b:CreateTexture(nil,"ARTWORK");paper:SetSize(14,14);paper:SetPoint("LEFT",b,"LEFT",2,0);paper:SetColorTexture(0.97,0.93,0.81,1)
+    local mark=label(b,"x",4,-4,12,12);b.mark=mark
+    b.label=label(b,caption,26,-5,11,width-26)
+    function b:SetChecked(on) self.checked=on==true;if self.checked then mark:Show() else mark:Hide() end end
+    function b:GetChecked() return self.checked==true end
+    b:SetScript("OnClick",callback)
+    return b
+end
+local function slider(parent,caption,x,y,width,minimum,maximum,command,suffix)
+    local c=CreateFrame("Frame",nil,parent);c:SetSize(width,40);c:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+    c.caption=label(c,caption,0,0,11,width-66)
+    c.value=label(c,"",0,0,12,64);c.value:ClearAllPoints();c.value:SetPoint("TOPRIGHT",c,"TOPRIGHT",0,0);c.value:SetJustifyH("RIGHT")
+    local bar=CreateFrame("Slider",nil,c);c.slider=bar
+    bar:SetOrientation("HORIZONTAL");bar:SetSize(width-12,18);bar:SetPoint("TOPLEFT",c,"TOPLEFT",6,-21)
+    bar:SetMinMaxValues(minimum,maximum);bar:SetValueStep(1)
+    if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+    local track=bar:CreateTexture(nil,"BACKGROUND");track:SetPoint("LEFT",bar,"LEFT",0,0);track:SetPoint("RIGHT",bar,"RIGHT",0,0);track:SetHeight(4);track:SetColorTexture(0.62,0.53,0.38,0.65)
+    local fill=bar:CreateTexture(nil,"ARTWORK");fill:SetPoint("LEFT",bar,"LEFT",0,0);fill:SetHeight(4);fill:SetColorTexture(0.48,0.33,0.16,1);c.fill=fill
+    local thumb=bar:CreateTexture(nil,"OVERLAY");thumb:SetSize(10,16);thumb:SetColorTexture(0.35,0.25,0.14,1);bar:SetThumbTexture(thumb);c.thumb=thumb
+    local function rounded(value) return math.max(minimum,math.min(maximum,math.floor((value or minimum)+0.5))) end
+    local function paint(value)
+        value=rounded(value);c.value:SetText(value..(suffix or ""));fill:SetWidth(math.max(1,(width-12)*(value-minimum)/(maximum-minimum)))
+    end
+    function c:Sync(value)
+        -- A periodic panel refresh must not steal the thumb during a drag.
+        if self.dragging then return end
+        self.committed=rounded(value);self.syncing=true;bar:SetValue(self.committed);paint(self.committed);self.syncing=false
+    end
+    function c:Commit()
+        local value=rounded(bar:GetValue());self.dragging=false
+        self.syncing=true;bar:SetValue(value);paint(value);self.syncing=false
+        if value~=self.committed then self.committed=value;S.Command(command.." "..value) end
+    end
+    -- Value changes only preview the number. One release produces one command,
+    -- including in combat, where LayoutValue exposes the deferred selection.
+    bar:SetScript("OnValueChanged",function(_,value) paint(value) end)
+    bar:SetScript("OnMouseDown",function(_,mouseButton) if mouseButton=="LeftButton" then c.dragging=true end end)
+    bar:SetScript("OnMouseUp",function(_,mouseButton) if mouseButton=="LeftButton" and c.dragging and not c.syncing then c:Commit() end end)
+    bar:SetScript("OnHide",function() c.dragging=false;if c.committed then c:Sync(c.committed) end end)
+    bar:SetScript("OnEnter",function() thumb:SetColorTexture(0.62,0.42,0.18,1) end)
+    bar:SetScript("OnLeave",function() thumb:SetColorTexture(0.35,0.25,0.14,1) end)
+    return c
+end
+function P:ScaleWindows()
+    local w=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
+    local h=S.Number(S.Read(UIParent.GetHeight,UIParent)) or 900
+    for _,f in ipairs(self.windows or {}) do
+        f:SetScale(math.max(0.1,math.min(1,(w-24)/f.panelWidth,(h-24)/f.panelHeight)))
+    end
+    if self.banner then self.banner:SetScale(math.max(0.1,math.min(1,(w-24)/420))) end
+end
+local function window(title,width,height)
+    P.windowSerial=(P.windowSerial or 0)+1
+    local name="GankmarkPanel"..P.windowSerial
+    local f=CreateFrame("Frame",name,UIParent,"BackdropTemplate")
+    if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,name) end
+    P.windows=P.windows or {};P.windows[#P.windows+1]=f;f.panelWidth=width;f.panelHeight=height
+    f:SetSize(width,height); f:SetPoint("CENTER",UIParent,"CENTER",70,20); f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true); f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart",function() f:StartMoving() end); f:SetScript("OnDragStop",function() f:StopMovingOrSizing() end)
+    f:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=2}); f:SetBackdropColor(0.89,0.84,0.71,1); f:SetBackdropBorderColor(0.37,0.25,0.12,1)
+    local rule=f:CreateTexture(nil,"ARTWORK");rule:SetPoint("TOPLEFT",f,"TOPLEFT",18,-69);rule:SetPoint("TOPRIGHT",f,"TOPRIGHT",-18,-69);rule:SetHeight(1);rule:SetColorTexture(0.49,0.34,0.18,0.45)
+    local widthAvailable=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
+    local heightAvailable=S.Number(S.Read(UIParent.GetHeight,UIParent)) or 900
+    f:SetScale(math.min(1,(widthAvailable-24)/width,(heightAvailable-24)/height))
+    label(f,title,18,-18,14)
+    button(f,"x",width-44,-10,30,function() f:Hide() end)
+    return f
+end
+function P:SelectTab(key)
+    self.activeTab=key
+    for id,tab in pairs(self.tabs) do
+        if id==key then tab:Show() else tab:Hide() end
+        local b=self.tabButtons[id]
+        b:SetActive(id==key)
+    end
+end
+function P:SelectWindowSection(key)
+    self.activeWindowSection=key
+    for id,section in pairs(self.windowSections or {}) do
+        if id==key then section:Show() else section:Hide() end
+        self.windowSectionButtons[id]:SetActive(id==key)
+    end
+end
+function P:BuildSettings()
+    if self.settings then return end
+    local w=window("GANKMARK  /  "..S.VERSION,604,552);self.settings=w
+    self.settingsStatus=label(w,"",18,-47,10,566)
+    self.tabs,self.tabButtons={},{}
+    local definitions={{"observe","Наблюдение"},{"window","Окно и бой"},{"alerts","Тревоги"},{"blacklist","Люди и метки"},{"data","Журнал и данные"}}
+    for i,def in ipairs(definitions) do
+        local key=def[1]
+        local tab=CreateFrame("Frame",nil,w);tab:SetSize(410,418);tab:SetPoint("TOPLEFT",w,"TOPLEFT",174,-84)
+        self.tabs[key]=tab
+        self.tabButtons[key]=button(w,def[2],18,-84-(i-1)*38,138,function() P:SelectTab(key) end)
+    end
+    label(w,"ЛКМ: цель\nПКМ: чёрный список\nShift+ПКМ: заметка\nAlt+ПКМ: досье\nКолесо: страницы",18,-270,11,138)
+    button(w,"Полевой журнал",18,-357,138,function() S.Command("journal") end)
+    button(w,"Пример журнала",18,-395,138,function() S.Command("booktest") end)
+    button(w,"Диагностика",18,-433,138,function() S.Command("diagnose") end)
+    label(w,"Настройки сохраняются сразу. Размеры в бою изменятся после его окончания.",18,-526,10,566)
+    local t=self.tabs.observe
+    label(t,"Доступные противники",0,0,15)
+    self.observation=button(t,"",248,4,156,function() S.Command(S.db.enabled and "off" or "on") end)
+    label(t,"Ближайшие сверху. Потерявшие данные остаются серыми внизу списка. Ничего не удаляется из-за неизвестной дальности.",0,-30,11,404)
+    button(t,"Применить MAX",0,-91,196,function() S.Command("range max") end)
+    button(t,"Вернуть пластины",208,-91,196,function() S.Command("plates restore") end)
+    self.rangeStatus=label(t,"",0,-133,10,404)
+    self.quietBG=button(t,"",0,-195,404,function() S.Command("bg") end)
+    label(t,"На поле боя окно скрыто, тревоги отключены. После выхода возвращаются прежние настройки. Встречи продолжают попадать в журнал.",0,-233,11,404)
+    label(t,"Поиск: имя, класс, заметка, метка",0,-295,12)
+    local e=CreateFrame("EditBox",nil,t,"BackdropTemplate");self.search=e
+    e:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1});e:SetBackdropColor(0.97,0.93,0.81,1);e:SetBackdropBorderColor(0.5,0.38,0.22,0.5);S.Font(e,12);e:SetTextColor(0.25,0.19,0.12);e:SetTextInsets(6,6,0,0)
+    e:SetSize(294,26);e:SetPoint("TOPLEFT",t,"TOPLEFT",6,-326);e:SetAutoFocus(false);e:SetMaxLetters(48)
+    e:SetScript("OnEscapePressed",function(box) box:ClearFocus() end)
+    e:SetScript("OnEnterPressed",function(box) box:ClearFocus() end)
+    e:SetScript("OnTextChanged",function(box,user) if user then S.Features.SetFilter(box:GetText()) end end)
+    button(t,"Очистить",312,-326,92,function() P.search:SetText("");S.Features.SetFilter("");P:Sync() end)
+    label(t,"Поиск меняет обычный список. В фоновом режиме он не скрывает опасности; текст поиска сохраняется.",0,-368,10,404)
+    t=self.tabs.window
+    label(t,"Масштаб, режим и бой",0,0,15)
+    self.windowSections,self.windowSectionButtons={},{}
+    for i,definition in ipairs({{"size","Размер и фон"},{"layout","Строки и бой"}}) do
+        local key=definition[1]
+        local section=CreateFrame("Frame",nil,t);section:SetSize(404,314);section:SetPoint("TOPLEFT",t,"TOPLEFT",0,-78)
+        self.windowSections[key]=section
+        self.windowSectionButtons[key]=button(t,definition[2],(i-1)*208,-30,196,function() P:SelectWindowSection(key) end)
+    end
+    self.layoutStatus=label(t,"",0,-404,11,404)
+    local section=self.windowSections.size
+    self.scaleControl=slider(section,"Масштаб окна",0,0,404,60,160,"scale"," %")
+    self.scale75=button(section,"75%",0,-46,128,function() S.Command("scale 75") end)
+    self.scale100=button(section,"100%",138,-46,128,function() S.Command("scale 100") end)
+    self.scale125=button(section,"125%",276,-46,128,function() S.Command("scale 125") end)
+    label(section,"Меньше — компактнее на экране; больше — легче читать. Ползунок даёт точный размер от 60 до 160%.",0,-86,11,404)
+    self.backgroundMode=button(section,"",0,-130,404,function() S.Command("background") end)
+    self.backgroundHelp=label(section,"В фоне видны игроки с опасной меткой и те, кто выбрал тебя целью. Обычные встречи сохраняются в журнале.",0,-168,11,404)
+    self.opacityControl=slider(section,"Плотность фона",0,-224,404,40,100,"opacity"," %")
+    self.lock=button(section,"",0,-278,196,function() S.Command("lock") end)
+    self.tooltips=button(section,"",208,-278,196,function() S.Command("tooltips") end)
+    section=self.windowSections.layout
+    self.presetBalanced=button(section,"Баланс",0,0,128,function() S.Command("preset balanced") end)
+    self.presetMinimal=button(section,"Минимум",138,0,128,function() S.Command("preset minimal") end)
+    self.presetLarge=button(section,"Обзор",276,0,128,function() S.Command("preset large") end)
+    self.rowsControl=slider(section,"Строки вне боя",0,-44,196,3,S.MAX_ROWS,"rows")
+    self.widthControl=slider(section,"Ширина окна",208,-44,196,340,520,"width"," px")
+    self.compact=button(section,"",0,-92,196,function() S.Command("compact") end)
+    self.autoHeight=button(section,"",208,-92,196,function() S.Command("autoheight") end)
+    local combatRule=section:CreateTexture(nil,"ARTWORK");combatRule:SetPoint("TOPLEFT",section,"TOPLEFT",0,-135);combatRule:SetSize(404,1);combatRule:SetColorTexture(0.49,0.34,0.18,0.3)
+    label(section,"При входе в бой",0,-148,12,196)
+    self.combatRowsControl=slider(section,"Строки в бою",208,-148,196,3,S.MAX_ROWS,"combatrows")
+    self.combatCompact=button(section,"",0,-170,196,function() S.Command("combatcompact") end)
+    self.combatStatus=label(section,"",0,-214,11,404)
+    button(section,"Вернуть положение и размер",0,-278,404,function() S.Command("reset") end)
+    self:SelectWindowSection("size")
+    t=self.tabs.alerts
+    label(t,"Только нужные предупреждения",0,0,15)
+    self.profileAll=button(t,"Все",0,-38,128,function() S.Command("profile all") end)
+    self.profileDanger=button(t,"Важные",138,-38,128,function() S.Command("profile danger") end)
+    self.profileSilent=button(t,"Без тревог",276,-38,128,function() S.Command("profile silent") end)
+    self.profileStatus=label(t,"",0,-76,11,404)
+    label(t,"Сначала выбор тебя целью; затем ручные метки и прежние убийцы. Краткие потери данных не тревожат.",0,-99,11,404)
+    self.sound=button(t,"",0,-150,196,function() S.Command("sound") end)
+    self.banners=button(t,"",208,-150,196,function() S.Command("banners") end)
+    self.channel=button(t,"",0,-190,196,function() S.Command("channel "..(S.db.soundChannel=="Master" and "SFX" or "Master")) end)
+    button(t,"Проверить звук",208,-190,196,function() S.Alert(true,"ПРОВЕРКА ТРЕВОГИ","Gankmark",1) end)
+    self.soundStatus=label(t,"",0,-233,11,404)
+    button(t,"Интервал -",0,-264,196,function() S.Command("soundgap "..(S.db.soundGap-1)) end)
+    button(t,"Интервал +",208,-264,196,function() S.Command("soundgap "..(S.db.soundGap+1)) end)
+    self.snooze=button(t,"Пауза на 5 минут",0,-307,196,function() S.Command("snooze 5") end)
+    button(t,"Продолжить тревоги",208,-307,196,function() S.Command("snooze 0") end)
+    self.warnKnownKillers=checkbox(t,"Предупреждать о прежних убийцах",0,-347,404,function()
+        S.db.warnKnownKillers=not S.db.warnKnownKillers
+        S.Refresh();P:Sync()
+    end)
+    label(t,"Пауза глушит звук, баннеры и мигание. Список работает; тихий БГ имеет приоритет.",0,-380,11,404)
+    t=self.tabs.blacklist
+    label(t,"Люди, которых ты запомнил",0,0,15)
+    label(t,"Виделись, часто встречаетесь, выбирал тебя целью — метки из истории. Приятель, помогал и соперник — твои отметки в досье.",0,-30,11,404)
+    self.openFavorites=button(t,"Избранное",0,-88,196,function() S.Command("favorites") end)
+    self.currentPerson=button(t,"Досье текущей цели",208,-88,196,function() S.OpenCurrentPerson() end)
+    button(t,"Все знакомые",0,-128,196,function() S.Book:Open() end)
+    button(t,"Заметка о цели",208,-128,196,function() S.Command("note") end)
+    self.rememberDeaths=button(t,"",0,-180,404,function() S.Command("deaths");P:Sync() end)
+    self.socialStatus=label(t,"",0,-222,12,404)
+    self.socialDetail=label(t,"",0,-249,11,404)
+    self.openBlacklist=button(t,"Ручной чёрный список",0,-330,404,function() S.Book:Open(nil,true) end)
+    label(t,"История смерти может напомнить о прежнем убийце. Это не новая атака и не ЧС. Настройка — в разделе «Тревоги».",0,-372,10,404)
+    t=self.tabs.data
+    label(t,"Встречи и личные заметки",0,0,15)
+    button(t,"Журнал встреч",0,-40,196,function() S.Book:Open() end)
+    button(t,"Избранное",208,-40,196,function() S.Command("favorites") end)
+    self.remember=button(t,"",0,-82,404,function() S.Command("remember") end)
+    label(t,"Наблюдения можно не сохранять. Личные записи, отношения, избранное и ручные метки сохраняются отдельно.",0,-125,11,404)
+    self.archiveStatus=label(t,"",0,-166,12,404)
+    self.archiveDetail=label(t,"",0,-186,11,404)
+    button(t,"Заметка о текущей цели",0,-224,404,function() S.Command("note") end)
+    self.recollectionStatus=label(t,"",0,-260,11,404)
+    self.retentionControl=slider(t,"Память снимка",0,-294,264,5,120,"retention"," с")
+    self.retentionStatus=self.retentionControl.value
+    self.retentionMinute=button(t,"1 минута",276,-306,128,function() S.Command("retention 60") end)
+    label(t,"Серая строка — последний снимок без свежих данных. Выбор цели отключён. Этот срок не удаляет досье из архива.",0,-350,11,404)
+    self:SelectTab("observe");w:Hide()
+end
+local function counted(n,one,few,many)
+    local last=n%100
+    if last>=11 and last<=14 then return n.." "..many end
+    last=n%10
+    return n.." "..(last==1 and one or (last>=2 and last<=4 and few or many))
+end
+function P:UpdateArchiveStatus()
+    if not self.archiveStatus then return end
+    local stats=S.Memory and S.Read(S.Memory.StorageStats)
+    if type(stats)~="table" then
+        self.archiveStatus:SetText("Архив готовится к наблюдению")
+        self.archiveDetail:SetText("");return
+    end
+    local people=math.max(0,math.floor(S.Number(stats.people) or 0))
+    local events=math.max(0,math.floor(S.Number(stats.events) or 0))
+    local unsaved=math.max(0,math.floor(S.Number(stats.unsavedActive) or 0))
+    self.archiveStatus:SetText("Архив: "..counted(people,"имя","имени","имён").." / "..counted(events,"запись","записи","записей"))
+    if unsaved>0 then
+        self.archiveDetail:SetText("Сейчас не помещаются в архив: "..unsaved..". Живой список показывает всех.")
+        self.archiveDetail:SetTextColor(0.52,0.25,0.12)
+    else
+        local maxPeople=math.max(0,math.floor(S.Number(stats.maxPeople) or 300))
+        local maxEvents=math.max(0,math.floor(S.Number(stats.maxEvents) or 600))
+        self.archiveDetail:SetText("Лимиты: "..counted(maxPeople,"имя","имени","имён").." и "..counted(maxEvents,"запись","записи","записей")..".")
+        self.archiveDetail:SetTextColor(0.42,0.35,0.25)
+    end
+end
+function P:UpdateSocialStatus()
+    if not self.rememberDeaths then return end
+    local enabled=S.db.rememberDeaths~=false
+    self.rememberDeaths.label:SetText("Запоминать, кто убивал тебя: "..(enabled and "вкл" or "выкл"))
+    self.rememberDeaths:SetActive(enabled)
+    local status,detail
+    if S.SocialCapture then status,detail=S.Read(S.SocialCapture.Status) end
+    self.socialStatus:SetText(S.Text(status) or "Память о PvP недоступна")
+    self.socialDetail:SetText(S.Text(detail) or "Метки встреч и личные отношения доступны. Для отметки смерти нужны подтверждённые данные клиента.")
+end
+function P:Sync()
+    if not self.settings then return end
+    local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
+    self.settingsStatus:SetText(S.Context:Status()..(S.Context.visibilityPending and " / видимость изменится после боя" or ""))
+    self.observation.label:SetText(S.db.enabled and "Наблюдение: вкл" or "Наблюдение: выкл")
+    self.observation:SetActive(S.db.enabled)
+    self.rangeStatus:SetText("Дальность: "..mode..". Реальный предел задаёт клиент. Видимая модель без доступного источника данных не попадёт в список автоматически.")
+    local profile=S.db.profile
+    self.profileAll.label:SetText("Все")
+    self.profileDanger.label:SetText("Важные")
+    self.profileSilent.label:SetText("Без тревог")
+    self.profileAll:SetActive(profile=="all");self.profileDanger:SetActive(profile=="danger");self.profileSilent:SetActive(profile=="silent")
+    self.profileStatus:SetText(profile=="silent" and "Активно: тихое наблюдение" or S.db.background and "Фон: только важные предупреждения" or profile=="all" and "Активно: все предупреждения" or (S.db.warnKnownKillers and "Активно: цели, ручные метки и прежние убийцы" or "Активно: чёрный список и те, кто целится в тебя"))
+    self.backgroundMode.label:SetText(S.db.background and "Фоновый режим: вкл / только угрозы" or "Фоновый режим: выкл / обычный список")
+    self.backgroundMode:SetActive(S.db.background)
+    self.backgroundHelp:SetText(S.db.warnKnownKillers and "В фоне видны ручные метки, те, кто выбрал тебя целью, и замеченные снова прежние убийцы. История не означает новую атаку." or "В фоне видны игроки с опасной меткой и те, кто выбрал тебя целью. Обычные встречи сохраняются в журнале.")
+    self.warnKnownKillers:SetChecked(S.db.warnKnownKillers==true)
+    self.sound.label:SetText(S.db.sound and "Звук: вкл" or "Звук: выкл")
+    self.compact.label:SetText(S.LayoutValue("compact") and "Вид: компактный" or "Вид: полный")
+    self.lock.label:SetText(S.db.locked and "Окно закреплено" or "Окно подвижно")
+    self.autoHeight.label:SetText(S.LayoutValue("autoHeight") and "Автовысота: вкл" or "Автовысота: выкл")
+    self.quietBG.label:SetText("Не мешать на БГ: "..(S.db.quietBG and "вкл" or "выкл"))
+    self.quietBG:SetActive(S.db.quietBG)
+    self.banners.label:SetText("Баннеры: "..(S.db.banners and "вкл" or "выкл"))
+    self.tooltips.label:SetText("Подсказки: "..(S.db.tooltips and "вкл" or "выкл"))
+    self.channel.label:SetText("Канал: "..(S.db.soundChannel=="Master" and "общий" or "эффекты"))
+    self.soundStatus:SetText("Пауза между звуками: "..S.db.soundGap.." с. Защита от частых повторений.")
+    self.remember.label:SetText("Сохранять наблюдения после выхода: "..(S.db.rememberJournal and "да" or "нет"))
+    local recollections=S.db.recollections and S.db.recollections.entries or {}
+    self.recollectionStatus:SetText("Твоих записей: "..#recollections..". Добавить: досье / Мои записи.")
+    self.retentionControl:Sync(S.db.retention or 60)
+    self.retentionMinute:SetActive(S.db.retention==60)
+    self:UpdateArchiveStatus()
+    self:UpdateSocialStatus()
+    self.combatCompact.label:SetText(S.LayoutValue("combatCompact") and "Бой: компактный" or "Бой: полный")
+    self.combatStatus:SetText("В бою показано строк: "..S.LayoutValue("combatRows")..". Резерв сохраняет клики по новым целям; остальные — на следующих страницах.")
+    -- Preserve a trailing space while typing a full name. The model uses a
+    -- trimmed query; writing it back every tick would join the two names.
+    if S.CleanText(self.search:GetText(),96)~=S.db.filter then self.search:SetText(S.db.filter) end
+    self.rowsControl:Sync(S.LayoutValue("rows"));self.widthControl:Sync(S.LayoutValue("width"))
+    self.scaleControl:Sync(S.LayoutValue("scale")*100);self.opacityControl:Sync(S.db.opacity*100)
+    local scale=S.LayoutValue("scale")
+    self.scale75:SetActive(math.abs(scale-0.75)<0.001);self.scale100:SetActive(math.abs(scale-1)<0.001);self.scale125:SetActive(math.abs(scale-1.25)<0.001)
+    self.combatRowsControl:Sync(S.LayoutValue("combatRows"))
+    local function preset(rows,width,compact,combatRows,combatCompact)
+        return S.LayoutValue("rows")==rows and S.LayoutValue("width")==width and S.LayoutValue("compact")==compact
+            and S.LayoutValue("combatRows")==combatRows and S.LayoutValue("combatCompact")==combatCompact and S.LayoutValue("autoHeight")
+    end
+    self.presetBalanced:SetActive(preset(6,380,false,3,true));self.presetMinimal:SetActive(preset(3,340,true,3,true));self.presetLarge:SetActive(preset(8,460,false,6,false))
+    self.layoutStatus:SetText(S.UI.pending and "Выбранный вид сохранён и применится после боя."
+        or (S.UI.appliedScale and S.UI.appliedScale<S.db.scale-0.005 and ("Под размер экрана: "..math.floor(S.UI.appliedScale*100+0.5).."% (выбрано "..math.floor(S.db.scale*100+0.5).."%).") or ""))
+end
+local function noteLength(value)
+    if S.NoteLength then return S.NoteLength(value) end
+    local _,n=(value or ""):gsub("[^\128-\191]","");return n
+end
+function P:CaptureNoteDraft()
+    if not self.noteTarget or not self.noteDraft or not self.noteEdit then return end
+    self.noteDraft.text=self.noteEdit:GetText() or ""
+    self.noteDraft.cursor=S.Number(S.Read(self.noteEdit.GetCursorPosition,self.noteEdit))
+    self.noteDrafts=self.noteDrafts or {}
+    local d=self.noteDraft
+    if d.text~=d.baseText or d.watched~=d.baseWatched or d.watchTouched then self.noteDrafts[self.noteTarget]=d
+    else self.noteDrafts[self.noteTarget]=nil end
+end
+function P:UpdateNoteStatus()
+    if not self.noteDraft then return end
+    self:CaptureNoteDraft()
+    local count=noteLength(self.noteEdit:GetText());local limit=S.NOTE_LIMIT or 400
+    local _,lines=(self.noteEdit:GetText() or ""):gsub("\n","")
+    local height=S.Number(S.Read(self.noteEdit.GetStringHeight,self.noteEdit))
+    self.noteEdit:SetHeight(math.max(130,height and height+8 or (lines+math.ceil(count/42)+1)*18))
+    self.noteCount:SetText(count.." / "..limit)
+    self.noteCount:SetTextColor(count>limit and 0.72 or 0.42,count>limit and 0.16 or 0.35,count>limit and 0.10 or 0.25)
+    local changed=self.noteDraft.text~=self.noteDraft.baseText or self.noteDraft.watched~=self.noteDraft.baseWatched or self.noteDraft.watchTouched
+    self.noteStatus:SetText(count>limit and ("Сократи на "..(count-limit).." знаков перед сохранением.") or (changed and "Есть несохранённые правки. Закрытие сохранит черновик до выхода из игры." or "Все правки сохранены. Enter — новая строка; Ctrl+Enter — сохранить."))
+    self:RefreshNoteMark()
+end
+function P:SaveNote()
+    if not self.noteDraft or not self.noteTarget then return end
+    self:CaptureNoteDraft()
+    if noteLength(self.noteDraft.text)>(S.NOTE_LIMIT or 400) then self:UpdateNoteStatus();return end
+    local name,d=self.noteTarget,self.noteDraft
+    -- Only fields edited here are applied. An unrelated live update or direct
+    -- mark change must not be reverted by saving an untouched editor.
+    if d.text~=d.baseText then S.Features.SetNote(name,d.text) end
+    if (d.watchTouched or d.watched~=d.baseWatched) and d.watched~=(S.db.watchlist[name]==true) then
+        -- Suppress the current automatic episode before ToggleWatch can refresh
+        -- the roster. Forget may also remove membership on some integrations.
+        if not d.watched and S.db.watchlist[name]==true and S.Blacklist and type(S.Blacklist.Forget)=="function" then S.Blacklist.Forget(name) end
+        if d.watched~=(S.db.watchlist[name]==true) then S.Features.ToggleWatch({name=name}) end
+    end
+    d.text=S.db.notes[name] or "";d.baseText=d.text;d.watched=S.db.watchlist[name]==true;d.baseWatched=d.watched;d.watchTouched=nil
+    self.noteDrafts[name]=nil;self.noteLoading=true;self.noteEdit:SetText(d.text);self.noteLoading=false
+    self.noteEdit:ClearFocus();self.noteWindow:Hide();if S.Refresh then S.Refresh() end
+end
+function P:DiscardNoteDraft()
+    if not self.noteTarget then return end
+    local name=self.noteTarget
+    self.noteDrafts[name]=nil
+    self.noteDraft={text=S.db.notes[name] or "",baseText=S.db.notes[name] or "",watched=S.db.watchlist[name]==true,baseWatched=S.db.watchlist[name]==true}
+    self.noteLoading=true;self.noteEdit:SetText(self.noteDraft.text);self.noteLoading=false
+    self:UpdateNoteStatus();self.noteEdit:ClearFocus();self.noteWindow:Hide()
+end
+function P:ShowNote(name)
+    if not S.ValidName(name) then return end
+    self.noteDrafts=self.noteDrafts or {}
+    self:CaptureNoteDraft()
+    if self.noteWindow and self.noteWindow:IsShown() and self.noteTarget==name then self:UpdateNoteStatus();if self.noteWindow.Raise then self.noteWindow:Raise() end;return end
+    if not self.noteWindow then
+        local w=window("GANKMARK / ЛИЧНАЯ ЗАМЕТКА",480,386);self.noteWindow=w
+        w:SetFrameStrata("FULLSCREEN_DIALOG")
+        self.noteName=label(w,"",18,-48,14,432)
+        label(w,"Что важно помнить об этом игроке",18,-83,12,432)
+        local paper=CreateFrame("Frame",nil,w,"BackdropTemplate");self.notePaper=paper
+        paper:SetSize(432,148);paper:SetPoint("TOPLEFT",w,"TOPLEFT",24,-108)
+        paper:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1});paper:SetBackdropColor(0.97,0.93,0.81,1);paper:SetBackdropBorderColor(0.5,0.38,0.22,0.5)
+        local scroll=CreateFrame("ScrollFrame",nil,paper,"UIPanelScrollFrameTemplate");self.noteScroll=scroll
+        scroll:SetSize(396,130);scroll:SetPoint("TOPLEFT",paper,"TOPLEFT",9,-9)
+        local e=CreateFrame("EditBox",nil,scroll);self.noteEdit=e
+        e:SetSize(390,130);e:SetAutoFocus(false);e:SetMultiLine(true);e:SetMaxLetters((S.NOTE_LIMIT or 400)*4)
+        S.Font(e,13);e:SetTextColor(0.25,0.19,0.12);e:SetTextInsets(2,2,2,2)
+        scroll:SetScrollChild(e)
+        e:SetScript("OnTextChanged",function(box)
+            if P.noteLoading then return end
+            P:UpdateNoteStatus()
+        end)
+        e:SetScript("OnCursorChanged",function(_,_,y,_,height)
+            if not scroll.GetVerticalScroll or not scroll.SetVerticalScroll then return end
+            y=S.Number(y);height=S.Number(height) or 16;if not y then return end
+            local top=-y;local viewTop=S.Number(S.Read(scroll.GetVerticalScroll,scroll)) or 0
+            local viewBottom=viewTop+scroll:GetHeight()
+            if top<viewTop then scroll:SetVerticalScroll(math.max(0,top))
+            elseif top+height>viewBottom then scroll:SetVerticalScroll(math.max(0,top+height-scroll:GetHeight())) end
+        end)
+        e:SetScript("OnEscapePressed",function() w:Hide() end)
+        e:SetScript("OnEnterPressed",function() if S.Read(IsControlKeyDown)==true then P:SaveNote() end end)
+        w:SetScript("OnHide",function() P:CaptureNoteDraft();e:ClearFocus() end)
+        self.noteCount=label(w,"",368,-264,11,88);self.noteCount:SetJustifyH("RIGHT")
+        self.noteStatus=label(w,"",24,-300,11,432)
+        self.noteWatch=button(w,"",24,-260,332,function()
+            P:RefreshNoteMark()
+            P.noteDraft.watchTouched=true;P.noteDraft.watched=not P.noteDraft.watched;P:UpdateNoteStatus()
+        end)
+        self.noteSave=button(w,"Сохранить",24,-348,206,function() P:SaveNote() end)
+        self.noteCancel=button(w,"Отменить правки",240,-348,216,function() P:DiscardNoteDraft() end)
+    end
+    local d=self.noteDrafts[name]
+    if not d then
+        d={text=S.db.notes[name] or "",baseText=S.db.notes[name] or "",watched=S.db.watchlist[name]==true,baseWatched=S.db.watchlist[name]==true}
+    end
+    self.noteTarget=name;self.noteDraft=d;self.noteName:SetText(name)
+    self.noteLoading=true;self.noteEdit:SetText(d.text);self.noteLoading=false
+    if self.noteScroll.SetVerticalScroll then self.noteScroll:SetVerticalScroll(0) end
+    if d.cursor and self.noteEdit.SetCursorPosition then self.noteEdit:SetCursorPosition(d.cursor) end
+    self:UpdateNoteStatus();self.noteWindow:Show()
+end
+function P:RefreshNoteMark()
+    if not self.noteWatch or not self.noteDraft then return end
+    -- An untouched field follows changes made directly in the roster. Once
+    -- staged here, its explicit choice survives unrelated outside updates.
+    local draft=self.noteDraft
+    if self.noteTarget and not draft.watchTouched and draft.watched==draft.baseWatched then
+        draft.watched=S.db.watchlist[self.noteTarget]==true
+        draft.baseWatched=draft.watched
+    end
+    self.noteWatch.label:SetText(self.noteDraft.watched and "После сохранения: в чёрном списке" or "После сохранения: вне чёрного списка")
+    self.noteWatch:SetActive(self.noteDraft.watched)
+end
+function P:FitCopyText()
+    if not self.copyText or not self.copyMeasure then return end
+    self.copyMeasure:SetText(self.copySnapshot or "")
+    local height=S.Number(S.Read(self.copyMeasure.GetStringHeight,self.copyMeasure))
+    if not height or height<=0 then
+        -- A missing font metric must still leave wrapped paragraphs reachable.
+        -- Estimate each explicit line separately instead of counting only '\n'.
+        local lines=0
+        for line in ((self.copySnapshot or "").."\n"):gmatch("([^\n]*)\n") do
+            lines=lines+math.max(1,math.ceil(noteLength(line)/32))
+        end
+        height=lines*18
+    end
+    self.copyText:SetHeight(math.max(258,height+24))
+end
+function P:ShowCopy(title,content)
+    if not self.copyWindow then
+        local w=window("GANKMARK / КОПИЯ ДОСЬЕ",580,440);self.copyWindow=w;w:SetFrameStrata("FULLSCREEN_DIALOG")
+        self.copyTitle=label(w,"",18,-48,13,538)
+        label(w,"Снимок для копирования. Ctrl+C — скопировать выделенный текст.",18,-82,11,538)
+        local scroll=CreateFrame("ScrollFrame",nil,w,"UIPanelScrollFrameTemplate");self.copyScroll=scroll
+        scroll:SetPoint("TOPLEFT",w,"TOPLEFT",24,-116);scroll:SetSize(510,258)
+        local e=CreateFrame("EditBox",nil,scroll);self.copyText=e
+        e:SetSize(502,258);e:SetMultiLine(true);e:SetAutoFocus(false);S.Font(e,12);e:SetTextColor(0.25,0.19,0.12);scroll:SetScrollChild(e)
+        -- EditBox does not expose FontString:GetStringHeight. Measure the same
+        -- width/font with a transparent font region, then size the scroll child.
+        local measure=w:CreateFontString(nil,"OVERLAY");self.copyMeasure=measure
+        S.Font(measure,12);measure:SetPoint("TOPLEFT",w,"TOPLEFT",24,-116);measure:SetWidth(502);measure:SetWordWrap(true);measure:SetAlpha(0)
+        e:SetScript("OnTextChanged",function(box,user)
+            if user and box:GetText()~=P.copySnapshot then box:SetText(P.copySnapshot) end
+            P:FitCopyText()
+        end)
+        e:SetScript("OnEscapePressed",function() w:Hide() end)
+        w:SetScript("OnHide",function() e:ClearFocus() end)
+        self.copySelect=button(w,"Выделить всё",24,-394,252,function()
+            if e.SetFocus then e:SetFocus() end;if e.HighlightText then e:HighlightText() end
+        end)
+        button(w,"Закрыть",288,-394,268,function() w:Hide() end)
+    end
+    self.copySnapshot=type(content)=="string" and content or ""
+    self.copyTitle:SetText(title or "Досье")
+    self.copyText:SetText(self.copySnapshot)
+    if self.copyScroll.SetVerticalScroll then self.copyScroll:SetVerticalScroll(0) end
+    self.copyWindow:Show()
+    self:FitCopyText()
+    if self.copyText.SetFocus then self.copyText:SetFocus() end
+    if self.copyText.HighlightText then self.copyText:HighlightText() end
+end
+function P:ToggleSettings()
+    self:BuildSettings(); self:Sync()
+    if self.settings:IsShown() then self.settings:Hide() else self.settings:Show() end
+end
+function P:ShowJournal(watchedOnly)
+    if not self.logWindow then
+        local w=window("GANKMARK  /  ЖУРНАЛ",620,430); self.logWindow=w
+        self.logInfo=label(w,"",18,-55,11,584)
+        local scroll=CreateFrame("ScrollFrame",nil,w,"UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT",w,"TOPLEFT",20,-86); scroll:SetSize(556,270)
+        local edit=CreateFrame("EditBox",nil,scroll)
+        edit:SetMultiLine(true); edit:SetAutoFocus(false); edit:SetSize(552,270)
+        S.Font(edit,11); edit:SetTextColor(0.25,0.19,0.12)
+        edit:SetScript("OnEscapePressed",function(box) box:ClearFocus() end)
+        edit:SetScript("OnEditFocusGained",function()
+            P.journalPaused=true
+            P.logInfo:SetText("Обновление приостановлено для копирования. Кнопка Обновить вернёт свежий журнал.")
+        end)
+        scroll:SetScrollChild(edit); self.logText=edit
+        button(w,"Встречи",18,-382,110,function() P:ShowJournal(false) end)
+        button(w,"Чёрный список",140,-382,110,function() P:ShowJournal(true) end)
+        button(w,"Очистить журнал",262,-382,160,function()
+            S.Features.ClearJournal(); P.journalDirty=true; P:RefreshJournal()
+        end)
+        button(w,"Обновить",434,-382,168,function()
+            P.journalPaused=false;P.logText:ClearFocus();P.journalDirty=true;P:RefreshJournal()
+        end)
+    end
+    self.journalPaused=false;self.watchedOnly=watchedOnly; self.logWindow:Show(); self.journalDirty=true; self:RefreshJournal()
+end
+function P:RefreshJournal()
+    if self.journalPaused or not self.journalDirty or not self.logWindow or not self.logWindow:IsShown() then return end
+    self.logInfo:SetText(self.watchedOnly and "Метки сохраняются после перезапуска. /gankmark watch Имя Фамилия - переключить." or "Последние события сверху. Сохранение между запусками настраивается в разделе Данные.")
+    local content=S.Features.JournalText(self.watchedOnly)
+    local _, lines=content:gsub("\n", "")
+    -- Long names can wrap. Grow the scroll child, otherwise only its first
+    -- fixed-height page would be reachable in the standard scroll template.
+    self.logText:SetHeight(math.max(270,(lines+1)*30+24))
+    self.logText:SetText(content); self.journalDirty=false
+end
+function P:BannerActionName()
+    local data=self.bannerContext
+    if not data or not S.ValidName(data.name) or not S.Book then return nil end
+    if not S.Memory or not S.Memory.Get(data.name) then return nil end
+    return data.name
+end
+function P:RefreshBannerAction()
+    if not self.bannerOpen then return end
+    local name=self:BannerActionName()
+    if name then
+        self.bannerOpen:Show()
+        local shifted=self.bannerPinnedName and self.bannerPinnedName~=name
+        self.bannerOpen.label:SetText(shifted and "Обновлено" or "Досье >")
+        self.bannerOpen:SetActive(not shifted)
+    else
+        self.bannerPinnedName=nil;self.bannerOpen:Hide()
+        if GameTooltip:GetOwner()==self.bannerOpen then GameTooltip:Hide() end
+    end
+end
+function P:BannerTooltip()
+    local data=self.bannerContext
+    if not data or not self.bannerOpen then return end
+    GameTooltip:SetOwner(self.bannerOpen,"ANCHOR_BOTTOM")
+    if self.bannerPinnedName and self.bannerPinnedName~=data.name then
+        GameTooltip:SetText("Предупреждение сменилось")
+        GameTooltip:AddLine("Уведи курсор и наведи снова, чтобы открыть досье нового игрока.",0.85,0.8,0.68,true)
+    else
+        GameTooltip:SetText(data.name or "Досье игрока",1,0.86,0.55)
+        GameTooltip:AddLine("Контекст в момент предупреждения",0.72,0.67,0.56,true)
+        local added={}
+        local function line(value)
+            value=S.Text(value)
+            if value and not added[value] then GameTooltip:AddLine(value,0.9,0.85,0.72,true);added[value]=true end
+        end
+        line(data.reason)
+        line(data.knownKillerText)
+        line(data.relationText)
+        if data.note then line("Твоя заметка: "..data.note) end
+        if data.recollectionText then line("Твоя запись: "..data.recollectionText) end
+        line(data.previousEncounterText)
+        if (data.cohortCount or 1)>1 then line("В предупреждении несколько игроков; кнопка откроет только "..data.name..".") end
+        line("ЛКМ: открыть личную историю. Текущая цель не изменится.")
+    end
+    GameTooltip:Show()
+end
+function P:OpenBannerDossier()
+    if not self.banner or not self.banner:IsShown() or S.Context:Muted() then return false end
+    local name=self:BannerActionName()
+    if not name or (self.bannerPinnedName and self.bannerPinnedName~=name) then return false end
+    self.banner:Hide()
+    S.Book:Open(name)
+    return true
+end
+function P:Banner(heading,name,priority,detail,context)
+    -- A dismissed/suppressed banner must not keep blocking lower priorities.
+    if self.banner and self.banner:IsShown() and self.bannerUntil and S.Now()<self.bannerUntil and priority<(self.bannerPriority or 0) then return end
+    if not self.banner then
+        local b=CreateFrame("Frame",nil,UIParent,"BackdropTemplate"); self.banner=b
+        b:SetSize(420,98); b:SetPoint("TOP",UIParent,"TOP",0,-140); b:SetFrameStrata("HIGH"); b:EnableMouse(false);b:SetClampedToScreen(true)
+        b:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1}); b:SetBackdropColor(0.09,0.07,0.045,0.96); b:SetBackdropBorderColor(0.68,0.48,0.22,1)
+        self.bannerTitle=label(b,"",12,-10,14,396); self.bannerName=label(b,"",12,-32,12,304); self.bannerName:SetWordWrap(false)
+        self.bannerName:SetTextColor(1,0.94,0.81)
+        self.bannerDetail=label(b,"",12,-55,11,396);self.bannerDetail:SetWordWrap(false);self.bannerDetail:SetTextColor(0.82,0.74,0.59)
+        self.bannerPrevious=label(b,"",12,-74,11,396);self.bannerPrevious:SetWordWrap(false);self.bannerPrevious:SetTextColor(0.66,0.64,0.55)
+        self.bannerOpen=button(b,"Досье >",324,-28,84,function() P:OpenBannerDossier() end)
+        self.bannerOpen:SetScript("OnEnter",function()
+            P.bannerPinnedName=P:BannerActionName();P:RefreshBannerAction();P:BannerTooltip()
+        end)
+        self.bannerOpen:SetScript("OnLeave",function()
+            P.bannerPinnedName=nil
+            if GameTooltip:GetOwner()==P.bannerOpen then GameTooltip:Hide() end
+            P:RefreshBannerAction()
+        end)
+        b:SetScript("OnHide",function()
+            P.bannerPinnedName=nil;P.bannerPriority=nil;P.bannerContext=nil
+            if GameTooltip:GetOwner()==P.bannerOpen then GameTooltip:Hide() end
+        end)
+    end
+    local data
+    context=S.Public(context)
+    if type(context)=="table" and S.ValidName(context.name) then
+        data={name=context.name,cohortCount=S.Number(context.cohortCount) or 1}
+        for _,key in ipairs({"reason","note","previousEncounterText","recollectionText","relationText","knownKillerText"}) do
+            local value=S.Text(context[key]);if value then data[key]=S.CleanText(value,1800,true) end
+        end
+        local recollection=S.Public(context.recollection)
+        if type(recollection)=="table" then
+            local value=S.Text(recollection.text)
+            if value and not data.recollectionText then data.recollectionText=S.CleanText(value,1600,true) end
+        end
+    end
+    self.bannerContext=data
+    self.bannerPriority=priority;self.bannerStarted=S.Now(); self.bannerUntil=self.bannerStarted+6
+    self.bannerTitle:SetText(heading); self.bannerTitle:SetTextColor(1,0.55,0.25); self.bannerName:SetText(name)
+    local text=S.CleanText(detail or "",420)
+    self.bannerDetail:SetText(text)
+    local previous=data and data.previousEncounterText
+    if previous==text then previous=nil end
+    self.bannerPrevious:SetText(previous or "")
+    self.banner:SetHeight(previous and 98 or (text~="" and 78 or 58))
+    self:RefreshBannerAction()
+    local width=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
+    self.banner:SetScale(math.max(0.1,math.min(1,(width-24)/420)))
+    self.banner:Show()
+    if GameTooltip:GetOwner()==self.bannerOpen and self.bannerPinnedName then self:BannerTooltip() end
+end
+function P:Tick()
+    if self.banner and self.banner:IsShown() then
+        local reading=self.bannerPinnedName and self.bannerOpen:IsMouseOver() and S.Now()<(self.bannerStarted or 0)+12
+        if S.Context:Muted() or not S.db.banners or S.db.profile=="silent" or (not reading and S.Now()>=(self.bannerUntil or 0)) then self.banner:Hide() end
+    end
+    if self.settings and self.settings:IsShown() then self:Sync() end
+    self:RefreshJournal()
+    self:UpdateDiagnosis(false)
+end
+
+function P:ShowDiagnosis(state)
+    self.diagnosisState=state or self.diagnosisState
+    if not self.diagnosisWindow then
+        local w=window("GANKMARK / ДИАГНОСТИКА",640,470); self.diagnosisWindow=w
+        self.diagnosisInfo=label(w,"",18,-52,11,602)
+        local scroll=CreateFrame("ScrollFrame",nil,w,"UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT",w,"TOPLEFT",20,-88); scroll:SetSize(578,306)
+        local e=CreateFrame("EditBox",nil,scroll); self.diagnosisText=e
+        e:SetSize(570,306); e:SetMultiLine(true); e:SetAutoFocus(false); S.Font(e,11)
+        e:SetTextColor(0.25,0.19,0.12)
+        e:SetScript("OnEscapePressed",function(box) box:ClearFocus() end)
+        e:SetScript("OnEditFocusGained",function() P.diagnosisPaused=true; P:DiagnosisStatus() end)
+        scroll:SetScrollChild(e)
+        button(w,"Обновить",18,-420,130,function() P:ShowDiagnosis() end)
+        self.diagnosisPause=button(w,"Пауза",160,-420,130,function()
+            P.diagnosisPaused=not P.diagnosisPaused
+            if not P.diagnosisPaused then P.diagnosisText:ClearFocus(); P:ShowDiagnosis() end
+            P:DiagnosisStatus()
+        end)
+        button(w,"Применить MAX",302,-420,160,function() S.Command("range max"); P:ShowDiagnosis() end)
+    end
+    self.diagnosisWindow:Show()
+    -- Refresh discovery and model before taking a manual snapshot. The automatic
+    -- path below only reads the model, so it cannot recurse into S.Refresh.
+    S.Detection.Discover()
+    S.Refresh()
+    self:UpdateDiagnosis(true)
+end
+
+function P:DiagnosisStatus()
+    if not self.diagnosisInfo then return end
+    local age=math.max(0,S.Now()-(self.diagnosisAt or S.Now()))
+    self.diagnosisInfo:SetText((self.diagnosisPaused and "ПАУЗА" or "АВТО: каждые 0,5 с").." / снимку "..string.format("%.1f",age).." с.\nНажмите на текст, чтобы остановить обновление и скопировать.")
+    self.diagnosisPause.label:SetText(self.diagnosisPaused and "Продолжить" or "Пауза")
+end
+
+function P:UpdateDiagnosis(force)
+    if not self.diagnosisWindow or not self.diagnosisWindow:IsShown() then return end
+    self:DiagnosisStatus()
+    local now=S.Now()
+    if not force and (self.diagnosisPaused or (self.diagnosisAt and now-self.diagnosisAt<0.5)) then return end
+    self.diagnosisAt=now
+    local stamp=S.Text(S.Read(date,"%H:%M:%S")) or string.format("%.1f с с запуска клиента",now)
+    local lines={"Gankmark "..S.VERSION,"Клиент: "..(S.clientVersion or "?").." / сборка "..(S.clientBuild or "?"),
+        "Режим: "..S.db.rangeMode.." / память: "..S.db.retention.." с / автовысота: "..tostring(S.db.autoHeight),
+        "Защищённый резерв строк: "..tostring(S.UI.driverReady or false).." / бой: "..S.db.combatRows,
+        "Контекст: "..S.Context:Status().." / скрытие отложено: "..tostring(S.Context.visibilityPending or false),
+        "Фоновый режим: "..tostring(S.db.background).." / масштаб: "..math.floor(S.db.scale*100+0.5).."%"}
+    lines[#lines+1]="Автосворачивание: "..(S.UI.collapseReady and (S.UI.collapsed and "свёрнуто" or "готово") or "обычное окно")
+    if S.UI.collapseFailure then lines[#lines+1]="Причина: "..S.UI.collapseFailure end
+    lines[#lines+1]="Фон: "..tostring(S.db.background).." / опасностей: "..tostring(S.UI.backgroundThreatCount or 0)
+    lines[#lines+1]="Масштаб: "..math.floor(S.db.scale*100+0.5).."% / на экране: "..math.floor((S.UI.appliedScale or S.db.scale)*100+0.5).."%"
+    lines[#lines+1]="Снимок: "..stamp.." / модель: "..string.format("%.1f",self.diagnosisState and self.diagnosisState.refreshedAt or now)
+    if S.SocialCapture then
+        local status,detail=S.Read(S.SocialCapture.Status)
+        lines[#lines+1]="Память PvP: "..(S.Text(status) or "данные недоступны")
+        if S.Text(detail) then lines[#lines+1]=detail end
+    end
+    if S.Blacklist then
+        local status,detail=S.Read(S.Blacklist.Status)
+        lines[#lines+1]="Старый адаптер ЧС: "..(S.Text(status) or "данные недоступны")
+        if S.Text(detail) then lines[#lines+1]=detail end
+    end
+    lines[#lines+1]="Последние блокировки Blizzard: "..#(S.blockedActions or {})
+    for _,r in ipairs(S.blockedActions or {}) do
+        local at=r.at and S.Text(S.Read(date,"%d.%m %H:%M:%S",r.at)) or "время неизвестно"
+        lines[#lines+1]=at.." / "..r.event.." / "..r.operation
+        lines[#lines+1]="  "..r.phase.." / сборка "..r.build
+    end
+    for _,name in ipairs({"nameplateShowEnemies","nameplateShowAll","nameplateMaxDistance","nameplatePlayerMaxDistance","nameplateCheckDistanceForTarget"}) do
+        lines[#lines+1]=name.." = "..tostring(S.Detection.CVar(name))
+    end
+    local count=0; for token in pairs(S.Detection.plates) do if S.Read(UnitExists,token)==true then count=count+1 end end
+    lines[#lines+1]="Доступные токены пластин (включая NPC): "..count
+    lines[#lines+1]=""
+    for _,token in ipairs({"target","focus","mouseover"}) do
+        lines[#lines+1]=token..": "..(S.FullName(token) or "нет имени").." / игрок="..tostring(S.Read(UnitIsPlayer,token)).." / доступен="..tostring(S.Read(UnitIsVisible,token))
+    end
+    lines[#lines+1]=""
+    for _,r in ipairs(self.diagnosisState and self.diagnosisState.list or {}) do
+        local sources={}; for key in pairs(r.sources or {}) do sources[#sources+1]=S.Detection.sourceLabels[key] or key end; table.sort(sources)
+        lines[#lines+1]=(r.name or "?").." / "..(r.active and "есть данные" or "память "..math.ceil(r.remaining or 0).."с").." / "..table.concat(sources,", ").." / "..S.Range.Text(r)
+        lines[#lines+1]=(r.active and "  Токены: " or "  Последние токены: ")..table.concat(r.tokens or {},", ").." / "..S.Range.Explain(r.rangeEvidence)
+    end
+    lines[#lines+1]=""
+    lines[#lines+1]="Если модель видна, но токена нет: аддон не может прочитать игрока."
+    lines[#lines+1]="Для проверки наведите курсор на модель без выбора цели."
+    lines[#lines+1]="Сохранённая дальность CVar не является измерением реального радиуса."
+    local wrapped=0
+    for _,line in ipairs(lines) do wrapped=wrapped+math.max(1,math.ceil(#line/45)) end
+    self.diagnosisText:SetHeight(math.max(306,wrapped*16+24)); self.diagnosisText:SetText(table.concat(lines,"\n")); self:DiagnosisStatus()
+end
