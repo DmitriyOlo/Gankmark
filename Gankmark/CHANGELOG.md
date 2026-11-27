@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.1 — Gankmark — Beta
+
+- **One-folder installation:** the installation ZIP contains only `Gankmark/`. Remove any old `Interface/AddOns/ForeverSentry` folder, including the 0.13.0 helper.
+- **Independent initialization:** the legacy-data helper and automatic ForeverSentry import are removed. A fresh Gankmark install starts with a new database; old saved files do not populate it.
+- **Existing Gankmark records stay:** ordinary updates preserve `GankmarkDB`, including history, notes and settings. Installing the new addon folder does not require deleting SavedVariables.
+- **Clear reset instructions:** English and Russian documentation distinguishes normal updates from an optional, deliberate reset of only the named Gankmark and ForeverSentry saved files while the game is closed.
+- **Updated packaging guidance:** release instructions now use one installation root and the two version declarations in `Gankmark.toc` and `Compat.lua`.
+
+Target: **WoW Forever 1.60.1 / Interface 16001**. Interface language: **Russian**. Simulated tests are part of development; **0.13.1 has not yet been validated in a live game client**.
+
+## 0.13.1 — Gankmark — бета
+
+- **Одна папка для установки:** в установочном ZIP только `Gankmark/`. Старую `Interface/AddOns/ForeverSentry`, включая помощник из 0.13.0, нужно удалить.
+- **Самостоятельный запуск:** удалены помощник и автоматический импорт ForeverSentry. Новая установка Gankmark начинает с чистой базы; старые сохранения не заполняют её.
+- **Существующие записи Gankmark сохраняются:** обычное обновление сохраняет `GankmarkDB`, включая историю, пометки и настройки. Для установки новой папки аддона удалять SavedVariables не нужно.
+- **Понятный порядок сброса:** русские и английские инструкции отделяют обычное обновление от добровольного удаления только указанных сохранений Gankmark и ForeverSentry при закрытой игре.
+- **Обновлены инструкции выпуска:** один корень в архиве, два объявления версии — в `Gankmark.toc` и `Compat.lua`.
+
+Целевая версия — **WoW Forever 1.60.1 / Interface 16001**, интерфейс — **русский**. При разработке используются модельные проверки; **версия 0.13.1 ещё не проверена в живом клиенте**.
+
 ## 0.13.0 — Gankmark — Beta
 
 - **New name and identity:** ForeverSentry becomes Gankmark. The main addon folder, saved database and primary command are now `Gankmark`, `GankmarkDB` and `/gankmark`. `/fsentry` remains a command alias.

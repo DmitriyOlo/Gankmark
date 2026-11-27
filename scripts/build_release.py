@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an allowlisted, reproducible two-folder Gankmark installation ZIP."""
+"""Build an allowlisted, reproducible single-folder Gankmark installation ZIP."""
 
 from __future__ import annotations
 
@@ -17,13 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE_VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 TAG_PATTERN = re.compile(rf"v(?P<version>{CORE_VERSION})(?P<beta>-beta\.[1-9][0-9]*)?")
 MAIN_RUNTIME = (
-    "Compat.lua", "Migration.lua", "Health.lua", "Range.lua", "Detection.lua",
+    "Compat.lua", "Health.lua", "Range.lua", "Detection.lua",
     "Model.lua", "Features.lua", "Context.lua", "Memory.lua", "Relations.lua",
     "SocialCapture.lua", "Blacklist.lua", "CombatClick.lua", "UI.lua",
     "Panels.lua", "Book.lua", "Core.lua",
 )
 PUBLIC_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "README_RU.md", "CHANGELOG.md")
-HELPER_RUNTIME = ("MigrationBridge.lua",)
 FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 
 
@@ -64,11 +63,12 @@ def read_toc(relative: str, expected_runtime: tuple[str, ...]) -> tuple[str, byt
 
 def collect_inputs(tag: str | None) -> tuple[str, str, dict[str, bytes]]:
     version, main_toc = read_toc("Gankmark/Gankmark.toc", MAIN_RUNTIME)
-    helper_version, helper_toc = read_toc("compatibility/ForeverSentry/ForeverSentry.toc", HELPER_RUNTIME)
     compat = read_source("Gankmark/Compat.lua")
     code_versions = re.findall(r'^S\.VERSION\s*=\s*"([^"\r\n]+)"\s*$', compat.decode("utf-8-sig"), re.MULTILINE)
-    if helper_version != version or code_versions != [version]:
-        raise ValueError("Version mismatch: both TOCs and Compat.lua must have the same version")
+    if code_versions != [version]:
+        raise ValueError("Version mismatch: Gankmark.toc and Compat.lua must have the same version")
+    if re.search(r"^##\s*(?:OptionalDeps|Dependencies|RequiredDeps)\s*:", main_toc.decode("utf-8-sig"), re.MULTILINE | re.IGNORECASE):
+        raise ValueError("Gankmark must install standalone, without addon dependencies")
     release_type = "development"
     if tag is not None:
         match = TAG_PATTERN.fullmatch(tag)
@@ -80,12 +80,9 @@ def collect_inputs(tag: str | None) -> tuple[str, str, dict[str, bytes]]:
 
     payload = {
         "Gankmark/Gankmark.toc": main_toc,
-        "ForeverSentry/ForeverSentry.toc": helper_toc,
     }
     for name in (*MAIN_RUNTIME, *PUBLIC_DOCUMENTS):
         payload[f"Gankmark/{name}"] = read_source(f"Gankmark/{name}")
-    for name in HELPER_RUNTIME:
-        payload[f"ForeverSentry/{name}"] = read_source(f"compatibility/ForeverSentry/{name}")
     return version, release_type, dict(sorted(payload.items()))
 
 

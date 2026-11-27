@@ -235,8 +235,7 @@ local savedStartupRecap=C_DeathRecap
 local startupRecapReads=0
 C_DeathRecap={GetRecapEvents=function() startupRecapReads=startupRecapReads+1;return {} end}
 local S={}
-GankmarkLegacyBridge=1
-for _, name in ipairs({"Compat.lua","Migration.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","Core.lua"}) do
+for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","Core.lua"}) do
     assert(loadfile(base .. "/" .. name))("Gankmark",S)
 end
 local eventFrame=S.TestHooks.eventFrame

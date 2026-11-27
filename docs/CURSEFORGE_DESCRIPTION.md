@@ -4,7 +4,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · Russian in-game interface · 0.13.0 Beta**
+**WoW Forever 1.60.1 · Russian in-game interface · 0.13.1 Beta**
 
 *Русское описание — ниже.*
 
@@ -16,11 +16,15 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 - **Keep the screen clear.** Use the compact empty panel, screen-edge positioning and **60–160% scale**, within screen limits. Inactive snapshots do not keep the ordinary combat window expanded.
 - **Choose what deserves attention.** Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill when that warning is enabled. Ordinary meetings and friendly tags do not trigger danger warnings on their own.
 
-## Installation
+## Installation and ordinary updates
 
-With the game closed, place **both supplied folders** — `Gankmark` and `ForeverSentry` — into `Interface/AddOns`. Enable **Gankmark** and **Gankmark - data migration** for the first launch, then enter `/gankmark`. The small second addon is a legacy-data helper; no separate dependency download is required.
+With the game closed, place the single supplied **Gankmark** folder in `Interface/AddOns`. Its TOC must be directly inside that folder. For an update, replace the existing addon folder and keep SavedVariables. Enable **Gankmark** and enter `/gankmark`.
 
-**Upgrading from ForeverSentry:** back up SavedVariables, then replace the entire old `ForeverSentry` addon folder with the supplied helper; do not merge it with old runtime files. Install `Gankmark` alongside it. Check your journal, use `/reload`, and check again after another login. Existing Gankmark data is never overwritten by automatic import. Detailed migration instructions are included in the README.
+Remove `Interface/AddOns/ForeverSentry` if present, including the migration helper from 0.13.0. Gankmark 0.13.1 needs no helper and does not import old ForeverSentry data. **Existing Gankmark records and settings are preserved during an ordinary update.** Old ForeverSentry saved files can remain unused on disk.
+
+### Optional: start over
+
+Only to intentionally erase history and settings: close the game, back up any records you want to keep, then remove only `Gankmark.lua`, `Gankmark.lua.bak`, `ForeverSentry.lua` and `ForeverSentry.lua.bak` from `WTF/Account/<account>/SavedVariables`. Never delete the whole `WTF` directory or other addons' data. **This reset is not required for installation or updates.**
 
 ## Commands and controls
 
@@ -48,7 +52,7 @@ Left-click an active row to select its player when the client permits it. **Alt 
 
 ## Beta and feedback
 
-**0.13.0 has simulated test coverage but has not yet been validated in a live game client.** Combat selection and layout changes depend on the client; an unavailable layout change may wait until combat ends.
+**The project uses simulated tests; 0.13.1 has not yet been validated in a live game client.** Combat selection and layout changes depend on the client; an unavailable layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -60,7 +64,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Интерфейс на русском · 0.13.0 Beta**
+**WoW Forever 1.60.1 · Интерфейс на русском · 0.13.1 Beta**
 
 ## Что умеет Gankmark
 
@@ -70,11 +74,15 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 - **Оставить место для игры.** Пустая панель сворачивается; её можно поставить у края экрана и масштабировать в пределах **60–160%** с учётом размера экрана. Старые снимки не удерживают обычное боевое окно раскрытым.
 - **Показывать важное в фоне.** В этом режиме появляются наблюдаемые сейчас игроки, выбравшие тебя целью, отмеченные для ручного наблюдения или подтверждённо убивавшие тебя, если предупреждение включено. Обычные встречи и дружеские метки сами по себе тревогу не вызывают.
 
-## Установка
+## Установка и обычное обновление
 
-При закрытой игре помести **обе папки из архива** — `Gankmark` и `ForeverSentry` — в `Interface/AddOns`. При первом входе включи **Gankmark** и **Gankmark - перенос старых данных**, затем введи `/gankmark`. Второй аддон — маленький помощник переноса; отдельно скачивать зависимости не нужно.
+При закрытой игре помести единственную папку **Gankmark** из архива в `Interface/AddOns`. TOC должен лежать непосредственно в этой папке. При обновлении замени прежнюю папку аддона и сохрани SavedVariables. Включи **Gankmark** и введи `/gankmark`.
 
-**Обновляешься с ForeverSentry?** Сохрани копию SavedVariables, затем целиком замени старую папку аддона `ForeverSentry` помощником из архива. Не смешивай его со старыми игровыми модулями. Рядом установи `Gankmark`. Проверь журнал, выполни `/reload` и проверь записи после повторного входа. Существующая база Gankmark при автоматическом переносе не перезаписывается. Подробная инструкция есть в README.
+Если есть `Interface/AddOns/ForeverSentry`, удали эту папку аддона, включая помощник переноса из 0.13.0. Gankmark 0.13.1 не требует помощника и не импортирует старые данные ForeverSentry. **При обычном обновлении существующие записи и настройки Gankmark сохраняются.** Старые сохранения ForeverSentry можно оставить на диске: они не используются.
+
+### Необязательно: начать с нуля
+
+Только для намеренного удаления истории и настроек: закрой игру, сохрани резервную копию нужных записей и удали только `Gankmark.lua`, `Gankmark.lua.bak`, `ForeverSentry.lua` и `ForeverSentry.lua.bak` из `WTF/Account/<account>/SavedVariables`. Не удаляй весь `WTF` или данные других аддонов. **При обычной установке и обновлении этот сброс не нужен.**
 
 ## Команды и управление
 
@@ -102,7 +110,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Бета и обратная связь
 
-**Версия 0.13.0 прошла модельные проверки, но ещё не проверена в живом игровом клиенте.** Боевой клик и изменение окна в бою зависят от клиента; недоступное изменение может ждать окончания боя.
+**Проект использует модельные проверки; версия 0.13.1 ещё не проверена в живом игровом клиенте.** Боевой клик и изменение окна в бою зависят от клиента; недоступное изменение может ждать окончания боя.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

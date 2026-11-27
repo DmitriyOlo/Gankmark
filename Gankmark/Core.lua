@@ -82,24 +82,17 @@ local function initialize()
         return
     end
     S.clientVersion, S.clientBuild, S.clientTOC = S.Text(version), S.Text(build), toc
-    local input,migration = S.Migration.Resolve(GankmarkDB,ForeverSentryDB,GankmarkLegacyBridge)
-    if not input then
-        if migration=="legacy_runtime" then
-            S.startupError="Установлена старая рабочая версия ForeverSentry. Замени её папкой переноса данных из архива Gankmark и перезапусти игру; база не изменена."
-        elseif migration=="invalid_current" then
-            S.startupError="Сохранённая база Gankmark повреждена. Автоматическая замена остановлена; сохрани резервную копию перед восстановлением."
-        else
-            S.startupError="Для первого запуска включи Gankmark - перенос старых данных в списке аддонов и перезапусти игру. Установи обе папки из архива; сохранения пока не изменены."
-        end
+    -- A fresh installation owns only GankmarkDB. Missing data uses defaults;
+    -- an existing database is sanitized rather than reset on startup.
+    local input = GankmarkDB
+    if input~=nil and type(input)~="table" then
+        S.startupError="Сохранённая база Gankmark повреждена. Наблюдение не запущено, база не заменена; сохрани резервную копию перед восстановлением."
         S.Print(S.startupError)
         return
     end
     S.startupError=nil
     S.db = S.Settings(input)
     GankmarkDB = S.db
-    if migration=="imported" then
-        S.Print("Старая база перенесена в Gankmark: пометки, отношения и настройки сохранены. Исходная база оставлена без изменений.")
-    end
     for i=#S.blockedActions,1,-1 do table.insert(S.db.blockedActions,1,S.blockedActions[i]) end
     while #S.db.blockedActions>8 do table.remove(S.db.blockedActions) end
     S.blockedActions=S.db.blockedActions

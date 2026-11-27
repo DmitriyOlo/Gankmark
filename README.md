@@ -4,7 +4,7 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.13.0 Beta. The in-game interface is Russian.**
+**Current version: 0.13.1 Beta. The in-game interface is Russian.**
 
 [Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
@@ -19,11 +19,15 @@ Open-world PvP alerts, a live opponent list and a personal encounter journal for
 
 Detection and death evidence depend on the client. Gankmark is not a whole-map radar and cannot guarantee advance warning of every attack. A target selection is not proof of an attack; a past kill is not proof of a current attack.
 
-## Install
+## Install or update
 
-Use the **Gankmark installation ZIP**, not GitHub's automatic source-code archive. The installation ZIP contains `Gankmark/` and the small `ForeverSentry/` data-migration helper. Place both in `Interface/AddOns` with the game closed and enable both for the first launch.
+Use the **Gankmark installation ZIP**, not GitHub's automatic source-code archive. With the game closed, place its single `Gankmark/` folder in `Interface/AddOns`. For an update, replace the existing addon folder; keep SavedVariables. Enable **Gankmark** and enter `/gankmark`.
 
-When upgrading from ForeverSentry, back up SavedVariables and replace the entire old addon folder with the supplied helper; do not merge it with old runtime files. Existing Gankmark data is never overwritten by automatic import. See the [complete installation and migration instructions](Gankmark/README.md).
+Remove `Interface/AddOns/ForeverSentry` if it is present, including any migration helper from 0.13.0. Gankmark 0.13.1 does not import ForeverSentry data or require a helper. Existing `GankmarkDB` records and settings survive an ordinary update. Old ForeverSentry saved files may remain on disk unused.
+
+### Optional: start over
+
+Only if you intentionally want to erase history and settings, close the game, back up any records you want to keep, then remove only `Gankmark.lua`, `Gankmark.lua.bak`, `ForeverSentry.lua` and `ForeverSentry.lua.bak` from `WTF/Account/<account>/SavedVariables`. Do not delete the whole `WTF` directory or other addons' data. **This reset is not part of a normal installation or update.** See [full installation instructions](Gankmark/README.md).
 
 ## Development
 
@@ -36,13 +40,13 @@ python3 scripts/build_release.py
 
 For custom binary paths, set `LUA_BIN` and `LUAC_BIN`. The test runner checks the Lua version, compiles source and test files, and runs all 12 simulated suites.
 
-The builder writes `dist/Gankmark-X.Y.Z.zip`, `dist/manifest.json` and `dist/SHA256SUMS`. It uses an explicit file allowlist, verifies versions, preserves the two installation folders and fixes archive metadata for reproducible builds. Tests and development files are excluded from the installation ZIP. Reproducibility assumes the same Python/zlib toolchain.
+The builder writes `dist/Gankmark-X.Y.Z.zip`, `dist/manifest.json` and `dist/SHA256SUMS`. It uses an explicit file allowlist, verifies versions, includes only the single `Gankmark/` installation folder and fixes archive metadata for reproducible builds. Tests and development files are excluded from the installation ZIP. Reproducibility assumes the same Python/zlib toolchain.
 
 CI checks changes and builds an artifact. Explicit version tags create GitHub releases; CurseForge uploads remain a separate manual step until that integration is configured. See [release instructions](docs/RELEASING_RU.md). The editable CurseForge page text is in [docs/CURSEFORGE_DESCRIPTION.md](docs/CURSEFORGE_DESCRIPTION.md).
 
 ## Beta and feedback
 
-Version 0.13.0 has 1,890 simulated assertions across 12 suites. **This version has not yet been validated in a live game client.** Secure combat interaction, rendering, native saved-data loading and death recap behavior need in-game verification.
+The repository includes 12 simulated Lua 5.1 test suites. **Version 0.13.1 has not yet been validated in a live game client.** Secure combat interaction, rendering, native saved-data loading and death recap behavior need in-game verification.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

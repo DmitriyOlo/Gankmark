@@ -50,7 +50,7 @@ jobs:
               raise SystemExit('Add release notes for this version before tagging')
           if '-beta.' not in tag and any(re.search(r'(?i)\bBeta\b|бета', part.splitlines()[0]) for part in notes):
               raise SystemExit('Stable tag conflicts with Beta release notes')
-          intro = 'Install both addon folders from the ZIP. / Установи обе папки аддонов из ZIP.\n\n'
+          intro = 'Install the Gankmark folder from the ZIP into Interface/AddOns. / Установи единственную папку Gankmark из ZIP в Interface/AddOns.\n\n'
           Path('dist/RELEASE_NOTES.md').write_text(intro + '\n'.join(notes), encoding='utf-8')
           PY
       - name: Keep verified release package

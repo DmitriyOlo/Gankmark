@@ -14,10 +14,10 @@ case "$("$luac_bin" -v 2>&1)" in
   *) printf '%s\n' 'The compiler must also be Lua 5.1.' >&2; exit 1 ;;
 esac
 
-for path in Gankmark/*.lua Gankmark/tests/*.lua compatibility/ForeverSentry/*.lua; do
+for path in Gankmark/*.lua Gankmark/tests/*.lua; do
   "$luac_bin" -p "$path"
 done
-for suite in run memory chronicle book notes alerts blacklist relations social_capture detection migration knownkillers; do
+for suite in run memory chronicle book notes alerts blacklist relations social_capture detection startup knownkillers; do
   printf '\nRunning %s\n' "$suite"
   "$lua_bin" "Gankmark/tests/$suite.lua" Gankmark
 done

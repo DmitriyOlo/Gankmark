@@ -1,21 +1,22 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.13.0 Beta for WoW Forever 1.60.1 / Interface 16001, with a Russian in-game interface. Read the current README, TOCs and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.13.1 Beta for WoW Forever 1.60.1 / Interface 16001, with a Russian in-game interface. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
 - `Gankmark/`: the main addon. `Gankmark.toc` defines the runtime load order.
 - `Gankmark/tests/`: twelve simulated Lua 5.1 suites.
-- `compatibility/ForeverSentry/`: the bundled legacy-data migration helper, not a second gameplay addon.
 - `scripts/`: portable validation and deterministic release packaging.
 - `docs/CURSEFORGE_DESCRIPTION.md`: editable English/Russian project-page copy; changing it does not automatically update CurseForge.
 - `docs/RELEASING_RU.md`: the release process. `.github/workflows/` defines CI and GitHub releases.
 
 ## Preserve user data and identity
 
-The main folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility alias. Keep intentionally old names in the migration helper: the `ForeverSentry` folder and TOC are needed to select the legacy `ForeverSentryDB` saved file.
+The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-The helper must remain free of UI and gameplay behavior. Migration copies legacy data only when the new database does not exist; it must not overwrite an existing Gankmark database or mutate the rollback copy. Preserve the guards against a missing helper on first initialization and against running both old and new gameplay addons. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+
+Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
 ## Runtime boundaries
 
@@ -37,6 +38,6 @@ python3 scripts/build_release.py
 
 `test.sh` requires Lua 5.1 and its compiler; `LUA_BIN` and `LUAC_BIN` can specify alternate paths. Add meaningful regression coverage for changed behavior. A passing simulation does not validate native rendering, saved-variable loading, taint, protected clicks, performance or death-recap availability in the game client.
 
-The release builder uses an explicit allowlist. Update it deliberately when adding runtime modules. Keep the two installation roots, `Gankmark/` and `ForeverSentry/`; exclude tests, development documents, repository metadata and personal saved data from the install ZIP. Version changes must agree across the two TOCs, `Gankmark/Compat.lua`, release notes and release tags.
+The release builder uses an explicit allowlist. Update it deliberately when adding runtime modules. Keep a single installation root, `Gankmark/`; exclude migration helpers, tests, development documents, repository metadata and personal saved data from the install ZIP. The two source version declarations are `Gankmark/Gankmark.toc` (`## Version`) and `Gankmark/Compat.lua` (`S.VERSION`); keep them aligned with release notes and release tags.
 
 Ordinary pushes run CI. An explicit version tag creates a GitHub release. CurseForge uploads remain a separate step until a publishing integration is explicitly configured. Avoid duplicate uploads of the already submitted baseline. Never commit credentials, API tokens, personal SavedVariables or unrelated reference code. Keep test and release claims aligned with the checks actually performed.
