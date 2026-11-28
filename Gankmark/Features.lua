@@ -251,8 +251,7 @@ function F.Consume(events, alerts, archiveReady)
         local delay=e.kind=="target" and 8 or (important and 8 or 20)
         local returned=e.kind=="return" and e.absent+0.000001>=(important and 2 or 8)
         if (e.kind=="target" or returned) and (not last or now-last>=delay) then
-            candidates[#candidates+1]={kind=e.kind,record=r,priority=e.kind=="target" and 5 or (important and 4 or 3)}
-            F.cooldown[key]=now
+            candidates[#candidates+1]={kind=e.kind,record=r,cooldownKey=key,priority=e.kind=="target" and 5 or (important and 4 or 3)}
         end
     end
     for key,at in pairs(F.cooldown) do if now-at>120 then F.cooldown[key]=nil end end
@@ -281,8 +280,15 @@ function F.Consume(events, alerts, archiveReady)
         local detail,context=F.AlertContext(r,best.kind,archiveReady)
         context.cohortCount=count
         local name=(r.name or L("Имя скрыто"))..(count>1 and (L(" / ещё ")..(count-1)) or "")
-        S.Alert(false,heading,name,best.priority,detail,context)
-        if best.recallKey then F.cooldown[best.recallKey]=now end
+        local delivered=S.Alert(false,heading,name,best.priority,detail,context)
+        -- A stronger visible warning can reject this one. Only an accepted
+        -- selected warning consumes its delivery gaps; factual history above
+        -- remains unchanged. Nothing is queued: another attempt requires a
+        -- fresh model transition, never a timer replay at a later place.
+        if delivered~=false then
+            if best.cooldownKey then F.cooldown[best.cooldownKey]=now end
+            if best.recallKey then F.cooldown[best.recallKey]=now end
+        end
     end
 end
 function F.JournalText(watchedOnly)

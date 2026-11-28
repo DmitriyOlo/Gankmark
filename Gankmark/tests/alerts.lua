@@ -321,19 +321,34 @@ GameTooltip={SetText=function(_,value) tooltipLines={value} end,
 S.UI.PositionTooltip=function() end
 S.Detection={sourceLabels={plate="Пластина"}}
 S.Range={Text=function() return "5-10" end}
-a=player("tooltip","Игрок Из Памяти");a.source="plate"
+a=player("tooltip","Игрок Из Памяти");a.source="plate";a.targetsMe=true
+local previousShift=IsShiftKeyDown
+IsShiftKeyDown=function() return false end
+local knownKiller=F.IsKnownKiller
+F.IsKnownKiller=function(record) return record==a and record.active==true end
+S.Memory={Get=function() return {encounters=4} end,Age=function() return "вчера" end,
+    Recollections=function() return {{text="Личная запись о мосте",at=1800000000}} end}
 S.Relations={Tags=function() return {
     {key="favorite",label="Избранное",source="manual",detail="Ты отметил этого игрока."},
     {key="killed",label="Убивал тебя",source="confirmed",detail="Сохранённая смерть, 01.01.2026."}}
 end}
 S.UI:DrawTooltip({record=a,ready=true})
 local tooltip=table.concat(tooltipLines,"\n")
-check(tooltip:find("Твои метки: Избранное",1,true) and tooltip:find("В истории: Убивал тебя",1,true),
-    "roster hover keeps personal and historical labels in separate compact lines")
+check(tooltip:find("Твои метки: Избранное",1,true) and not tooltip:find("В истории: Убивал тебя",1,true),
+    "compact roster hover retains manual tags and keeps generic history behind expansion")
+check(tooltip:find("Выбрал тебя целью",1,true) and tooltip:find("Раньше убивал тебя",1,true)
+    and tooltip:find("Это история, не новая атака.",1,true),"compact hover preserves current targeting and separately verified past-killer context")
+check(not tooltip:find("Источник:",1,true) and not tooltip:find("Личная запись о мосте",1,true)
+    and tooltip:find("Зажми Shift",1,true),"compact hover exposes expansion without verbose source or recollection metadata")
 check(not tooltip:find("Сохранённая смерть, 01.01.2026",1,true) and tooltip:find("Alt+ПКМ",1,true),
     "roster hover avoids detailed evidence paragraphs and exposes the full dossier action")
 check(not tooltip:find("Чёрный список:",1,true) and a.name=="Игрок Из Памяти",
     "social tooltip does not invent blacklist membership or decorate the actual identity")
+IsShiftKeyDown=function() return true end
+S.UI:DrawTooltip({record=a,ready=true});tooltip=table.concat(tooltipLines,"\n")
+check(tooltip:find("В истории: Убивал тебя",1,true) and tooltip:find("Источник: Пластина",1,true)
+    and tooltip:find("Личная запись о мосте",1,true),"Shift expansion restores historical label, source and personal recollection")
+IsShiftKeyDown=previousShift;F.IsKnownKiller=knownKiller
 a.active=false;a.lostAt=now-5;a.remaining=55
 S.UI:DrawTooltip({record=a,ready=false})
 tooltip=table.concat(tooltipLines,"\n")
@@ -363,4 +378,30 @@ for i=1,10 do
     now=now+1;wall=wall+1;S.Memory.Update({player("integration",a.name)})
     check(not consume({},{}),"continuous scans of the remembered player remain quiet")
 end
+-- Delivery can decline a valid observation while a stronger banner is visible.
+-- Logging is independent, and only a new transition may try again later.
+reset()
+local captureAlert=S.Alert
+local deliveryAttempts=0
+S.Alert=function(...) deliveryAttempts=deliveryAttempts+1;captureAlert(...);return false,"priority" end
+a=player("declined","Отклонённое Предупреждение");S.db.watchlist[a.name]=true
+consume({returned(a,3)}, {})
+check(deliveryAttempts==1 and F.cooldown["return:declined"]==nil,"declined delivery does not consume the selected return cooldown")
+check(#F.journal==1 and F.journal[1].kind=="return","declined warning still logs the factual return")
+now=101;consume({}, {})
+check(deliveryAttempts==1,"empty scans never replay a declined warning")
+S.Alert=captureAlert
+one=consume({returned(a,3)}, {})
+check(one and F.cooldown["return:declined"]==101,"a fresh return can deliver after the stronger warning ends")
+now=102;check(not consume({returned(a,3)}, {}),"accepted return still starts the original eight-second throttle")
+reset("silent");a=player("muted-target","Тихая Цель");a.targetsMe=true
+consume({targeting(a)}, {})
+check(F.cooldown["target:muted-target"]==nil,"silent profile does not consume an unrequested target warning")
+S.db.profile="all";now=101
+check(consume({targeting(a)}, {})~=nil,"a new targeting transition after unmuting remains eligible")
+reset();a=player("secondary","Не Показанная Цель");a.targetsMe=true
+b=player("primary","Показанная Цель");b.targetsMe=true
+consume({targeting(b),targeting(a)}, {})
+check(F.cooldown["target:primary"]==100 and F.cooldown["target:secondary"]==nil,
+    "cohort count does not consume another identity's unshown target warning")
 print("PASS alerts: "..checks.." assertions; Lua 5.1.")

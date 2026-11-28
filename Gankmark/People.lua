@@ -222,12 +222,17 @@ local function label(parent,text,x,y,width,size)
     f:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y);f:SetWidth(width);f:SetJustifyH("LEFT")
     f:SetTextColor(0.22,0.17,0.11);f:SetText(text);return f
 end
+local function paintButton(b,hover)
+    local c=b.selected and {0.30,0.23,0.13,1} or {0.54,0.42,0.23,hover and 0.55 or 0.32}
+    b.surface:SetColorTexture(unpack(c))
+    b.text:SetTextColor(unpack(b.selected and {0.97,0.91,0.77} or {0.22,0.17,0.11}))
+end
 local function button(parent,title,x,y,width,action)
     local b=CreateFrame("Button",nil,parent);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y);b:SetSize(width,32)
     local bg=b:CreateTexture(nil,"BACKGROUND");bg:SetAllPoints(b);bg:SetColorTexture(0.54,0.42,0.23,0.32)
-    b.text=label(b,title,10,8,width-20,12)
-    b:SetScript("OnClick",action);b:SetScript("OnEnter",function() bg:SetColorTexture(0.54,0.42,0.23,0.55) end)
-    b:SetScript("OnLeave",function() bg:SetColorTexture(0.54,0.42,0.23,0.32) end)
+    b.surface=bg;b.text=label(b,title,10,8,width-20,12)
+    b:SetScript("OnClick",action);b:SetScript("OnEnter",function() paintButton(b,true) end)
+    b:SetScript("OnLeave",function() paintButton(b,false) end)
     return b
 end
 local function displayName(name)
@@ -247,8 +252,19 @@ function P.RefreshPanel()
         or mode=="session" and L("Обычные уведомления: до перезагрузки UI")
         or L("Обычные уведомления: пауза, минут осталось ")..math.ceil((remaining or 0)/60) end
     P.status:SetText(status)
+    for key,b in pairs(P.muteButtons or {}) do b.selected=muted and mode==key;paintButton(b,false) end
+    if P.resume then P.resume.selected=not muted;paintButton(P.resume,false) end
     local pref=preference(P.name)
     P.reminder.text:SetText(pref and pref.remind and L("Напоминать о дружелюбном игроке: да") or L("Напоминать о дружелюбном игроке: нет"))
+    P.reminder.selected=pref and pref.remind==true;paintButton(P.reminder,false)
+    if P.reminderStatus then
+        local state=not (pref and pref.remind) and L("Включи, если хочешь узнавать этого игрока при новой встрече.")
+            or muted and L("Напоминание приостановлено паузой уведомлений этого игрока.")
+            or (S.Context and S.Context.Muted and S.Context:Muted() and S.Context.Status) and (L("Напоминание приостановлено: ")..S.Context:Status())
+            or notificationsOn() and L("Напоминание включено. Оно сработает при новой встрече с дружелюбным игроком.")
+            or L("Сейчас напоминание приостановлено общим режимом. Нужны «Все предупреждения», обычный список и включённое наблюдение.")
+        P.reminderStatus:SetText(state)
+    end
 end
 function P.Open(name)
     if not S.db then return false end
@@ -258,7 +274,9 @@ function P.Open(name)
     if not S.ValidName(name) then if S.Print then S.Print(L("Выбери игрока или открой его досье. Затем /gankmark player.")) end;return false end
     if not P.frame then
         local w=CreateFrame("Frame",addonName.."PeopleWindow",UIParent,BackdropTemplateMixin and "BackdropTemplate" or nil)
-        P.frame=w;w:Hide();w:SetSize(560,496);w:SetPoint("CENTER",UIParent,"CENTER");w:SetFrameStrata("DIALOG");w:SetClampedToScreen(true)
+        P.frame=w;w:Hide();w:SetSize(560,496);w:SetPoint("CENTER",UIParent,"CENTER");w:SetFrameStrata("DIALOG");w:SetClampedToScreen(true);w:EnableMouse(true);w:SetMovable(true)
+        local grip=CreateFrame("Frame",nil,w);grip:SetPoint("TOPLEFT",w,"TOPLEFT",0,0);grip:SetSize(500,42);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
+        grip:SetScript("OnDragStart",function() w:StartMoving() end);grip:SetScript("OnDragStop",function() w:StopMovingOrSizing() end)
         if w.SetBackdrop then w:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2});w:SetBackdropColor(0.91,0.85,0.68,1);w:SetBackdropBorderColor(0.58,0.43,0.22,1) end
         label(w,L("GANKMARK / ИГРОК"),22,18,460,16)
         P.nameLabel=label(w,"",22,50,510,16)
@@ -278,18 +296,21 @@ function P.Open(name)
         button(w,L("Метки игрока"),374,86,164,function() act(P.name,"marks") end)
         label(w,L("Пауза обычных уведомлений"),22,140,510,15)
         P.status=label(w,"",22,170,510,12)
+        P.muteButtons={}
         for i,item in ipairs({{"15m","15 минут"},{"session","До перезагрузки UI"},{"permanent","Постоянно"}}) do
             local mode=item[1]
-            button(w,L(item[2]),22+(i-1)*176,204,164,function()
+            P.muteButtons[mode]=button(w,L(item[2]),22+(i-1)*176,204,164,function()
                 local ok,err=P.SetMute(P.name,mode);if not ok and err and S.Print then S.Print(err) end
             end)
         end
-        button(w,L("Снова уведомлять"),22,248,516,function() P.SetMute(P.name,"off") end)
+        P.resume=button(w,L("Снова уведомлять"),22,248,516,function() P.SetMute(P.name,"off") end)
         label(w,L("Запись встреч продолжается. Выбор тебя целью, ручные опасные метки и подтверждённые убийцы не заглушаются."),22,290,516,12)
         P.reminder=button(w,"",22,348,516,function() local pref=preference(P.name);P.SetReminder(P.name,not (pref and pref.remind)) end)
-        label(w,L("Только по твоему выбору: напомнить о дружелюбном игроке при новой встрече или входе в группу, с твоей пометкой. Пауза между напоминаниями — 5 минут. В фоне и тихом режиме они не показываются."),22,394,516,12)
+        P.reminderStatus=label(w,"",22,392,516,12);P.reminderStatus:SetHeight(44)
+        label(w,L("Пауза между напоминаниями — 5 минут. История и личные пометки сохраняются."),22,446,516,11)
         w:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(w) end end)
         w:SetScript("OnHide",function()
+            w:StopMovingOrSizing()
             if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==P.nameHit then GameTooltip:Hide() end
         end)
         if S.Panels and S.Panels.RegisterPrimaryWindow then S.Panels:RegisterPrimaryWindow(w) end

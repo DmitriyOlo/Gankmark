@@ -491,9 +491,9 @@ click(B.tagsClose)
 episodeFeed={{kind="episode",id="far-favorite",name="Scout 17",at=wall,title="Встреча на дальней дороге",summary="",events={{seq=600,name="Scout 17",at=wall,kind="encounter"}},count=1},{kind="episode",id="other",name="Scout 2",at=wall-1,title="Другая встреча",summary="",events={{seq=599,name="Scout 2",at=wall-1,kind="encounter"}},count=1}}
 B:Open(nil,false);click(B.filterFavorite)
 check(B.relationFilter=="favorite" and not B.watchedOnly and B.peopleTitle.text=="ИЗБРАННОЕ" and B.page==1,"favorite catalog has its own meaning independent of the blacklist")
-check(B.rows[1].name.text:find("★ ",1,true) and not B.rows[1].meta.text:find("Избранное",1,true),"favorite marker belongs with the name and leaves class and age metadata readable")
+check(B.rows[1].name.text:find("* ",1,true) and not B.rows[1].name.text:find("★",1,true) and not B.rows[1].meta.text:find("Избранное",1,true),"favorite marker uses a font-safe character beside the name and leaves metadata readable")
 check(B.eventRows[1].item.name=="Scout 17" and not B.eventRows[2]:IsShown(),"favorite chronology includes matching identities beyond the seven visible index rows")
-check(B.overview.total==17 and B.overview.favorite==9 and B.meta.text:find("избранное: 9",1,true),"overview reports the whole circle separately from the current filtered page")
+check(B.overview.total==17 and B.overview.favorite==9 and B.summaryHit.tooltipBody:find("избранное: 9",1,true),"overview keeps whole-journal context separately from the matching episode totals")
 local savedTagView=B:SnapshotView();click(B.eventRows[1].openPerson);click(B.back)
 check(B.mode=="journal" and B.relationFilter==savedTagView.relationFilter and B.eventRows[1].item.id=="far-favorite","back restores relationship filtering and its episode context")
 B:Toggle();B:Toggle();check(B.relationFilter=="favorite","reopening preserves the favorite selection")
@@ -637,8 +637,40 @@ do
     check(#opened==2 and opened[2]=="Scout 2" and B.playerActions:IsShown(),"returning from demo restores actionable More for the newly selected real name")
     S.People=previous
 end
+-- Clear hierarchy and actions are tied to the currently displayed read model.
+do
+    local savedEpisodes=episodeFeed
+    local raw={}
+    for i=1,8 do raw[i]={seq=800+i,name="Scout 1",kind=i==1 and "target" or "encounter",at=wall-i,zone="Arathi"} end
+    episodeFeed={{kind="episode",id="ux:first",name="Scout 1",at=wall,title="Встреча",summary="Наблюдение цели",count=#raw,events=raw},
+        {kind="episode",id="ux:death",name="Scout 2",at=wall-30,title="Подтверждённая смерть",count=1,events={{kind="death",name="Scout 2",at=wall-30}}}}
+    B:ClearFilters();B:Open(nil,false)
+    check(B.feedSummary.episodes==2 and B.feedSummary.players==2 and B.meta.text:find("Эпизодов: 2",1,true),"journal heading counts matching episodes and distinct players instead of unrelated archive profiles")
+    check(B.eventRows[1].kindBadge.text=="Выбор цели" and B.eventRows[2].kindBadge.text=="Смерть","episode badges describe saved evidence without calling targeting an attack")
+    check(B.eventRows[1].stamp.w<B.eventRows[1].kindBadge.points.TOPLEFT.x,"date and location have their own space beside the factual event badge")
+    local selected=B.selected;local draft="Не потерять черновик";B.drafts["ux:keep"]=draft
+    click(B.eventRows[1])
+    check(B.feedSummary.episodes==2 and B.feedSummary.players==2 and B.collapseEpisodes:IsShown() and not B.eventRows[2].kindBadge:IsShown(),"expanding source records leaves summary totals stable and distinguishes raw rows")
+    B:StepEvents(1);check(B.eventRows[1].item.kind=="raw","expanded history can place the reading anchor inside an episode")
+    click(B.collapseEpisodes)
+    check(not next(B.expanded) and B.eventRows[1].item.id=="ux:first" and not B.collapseEpisodes:IsShown(),"collapse episodes keeps the parent of the currently read source row visible")
+    click(B.kindButtons.death)
+    check(B.feedSummary.episodes==1 and B.feedSummary.players==1 and B.summaryHit.tooltipBody:find("Тип: Смерть",1,true),"filtered totals and their explanation describe the visible death result")
+    B.search:SetText("no matching profile");B.search.scripts.OnTextChanged(B.search,true)
+    check(B.emptyAction:IsShown() and B.emptyRecovery=="filters" and B.emptyAction.label.text=="Сбросить фильтры","empty filtered history offers a direct named recovery action")
+    check(B.emptyPeople.text:find("нажми Сброс",1,true) and not B.emptyPeople.text:find("кнопкой x",1,true),"empty index guidance names the visible Reset control")
+    click(B.emptyAction)
+    check(B.query=="" and B.eventKind=="all" and B.feedSummary.episodes==2 and B.selected==selected and B.drafts["ux:keep"]==draft,"empty-state recovery clears restrictions without replacing selection or authored draft")
+    B:Open("Scout 1")
+    check(B.playerActions.label.text=="Действия" and B.playerActions.tooltipBody:find("Приглушить",1,true) and not B.summaryHit:IsShown(),"dossier action label exposes notification controls without leaving a hidden summary hit region")
+    local controls={B.favorite,B.editTags,B.editNote,B.copy,B.playerActions}
+    for i=2,#controls do check(controls[i-1].points.TOPLEFT.x+controls[i-1].w<controls[i].points.TOPLEFT.x,"dossier action buttons retain distinct readable hit areas") end
+    check(B.clearFilters.label.text=="Сброс" and B.tagFilterControl.points.TOPLEFT.x+B.tagFilterControl.w<B.clearFilters.points.TOPLEFT.x,"filter recovery uses a word instead of an ambiguous close icon")
+    episodeFeed=savedEpisodes;B.drafts["ux:keep"]=nil;B:ClearFilters()
+end
 people={};events={};episodeFeed={};B.selected=nil;B:Open(nil,false)
 check(B.emptyPeople.text~="" and B.timelineHelp.text~="" and not B.eventRows[1]:IsShown(),"empty archive has helpful states")
+check(B.emptyAction:IsShown() and B.emptyRecovery=="target","a fresh journal offers the explicit current-target contact action")
 B.mode="dossier";B:Render()
 check(not B.playerActions:IsShown() and B.selected==nil,"an empty dossier has no invisible or misleading More action")
 click(B.close);check(not B.root:IsShown(),"close control hides folio")

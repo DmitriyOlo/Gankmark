@@ -93,6 +93,12 @@ function M:Tooltip()
         tip:AddLine(L("Наблюдение и журнал продолжают работать."),0.75,0.71,0.62,true)
     end
     if S.db.enabled then
+        local profile=S.db.profile=="silent" and L("Тревоги выключены / журнал работает")
+            or (S.db.background or S.db.profile=="danger") and L("Тревоги: только важное") or L("Тревоги: все встречи")
+        tip:AddLine(profile,0.92,0.80,0.57,true)
+        if S.db.profile~="silent" then
+            tip:AddLine((S.db.sound and L("Звук включён") or L("Звук выключен")).." / "..(S.db.banners and L("баннеры включены") or L("баннеры выключены")),0.75,0.71,0.62,true)
+        end
         local summary=self:Summary()
         tip:AddLine(L("Сейчас наблюдаем: ")..summary.active..L(" / старых снимков: ")..summary.stale,0.92,0.87,0.75,true)
         tip:AddLine(L("Сейчас требуют внимания: ")..summary.important,summary.important>0 and 1 or 0.75,0.73,0.46,true)

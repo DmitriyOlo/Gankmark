@@ -1449,7 +1449,7 @@ do
     check(S.db.relations.people["Знакомый Соперник"].remembered,"explicitly saving an already observed person promotes it to a retained contact")
     S.Relations.Set("Знакомый Соперник","favorite",true);S.Relations.Set("Знакомый Соперник","rival",true);S.Refresh()
     local row=S.UI.rows[1]
-    check(row.record.name=="Знакомый Соперник" and row.name.text:find("★",1,true),"favorite star is presentation only; public identity stays exact")
+    check(row.record.name=="Знакомый Соперник" and row.name.text:find("* ",1,true),"font-safe favorite mark is presentation only; public identity stays exact")
     check(click(1)=="/targetexact Знакомый Соперник","social decoration never enters protected target command")
     S.db.profile="danger"
     check(not S.Features.Allows(row.record),"favorite and rival labels do not become current danger")
@@ -1503,7 +1503,7 @@ do
     local fullNote=S.CleanNote(string.rep("Важная пометка. ",20));local fullMemo=S.CleanNote(string.rep("Подробности встречи. ",17))
     S.Features.SetNote("Аудит Знакомый",fullNote);local savedMemo=S.Memory.SaveRecollection("Аудит Знакомый",fullMemo)
     S.Refresh();local row=S.UI.rows[1];hoverRow(row,row.hit)
-    check(GameTooltip.lines[1]=="Аудит Знакомый" and tipText():find("Приятель",1,true) and tipText():find("Выбирал тебя целью",1,true) and tipText():find("Alt+ПКМ",1,true),"live hover preserves identity and short personal/historical labels with a route to full details")
+    check(GameTooltip.lines[1]=="Аудит Знакомый" and tipText():find("Приятель",1,true) and tipText():find("Выбрал тебя целью",1,true) and tipText():find("Зажми Shift",1,true) and tipText():find("Alt+ПКМ",1,true),"compact live hover preserves identity, personal tags, current reason and route to full details")
     check(not tipText():find("Эти наблюдения относятся",1,true) and not tipText():find(fullNote,1,true) and #GameTooltip.lines<=16 and S.NoteLength(tipText())<1000,"live hover no longer expands full provenance and long personal paragraphs over combat")
     check(S.db.notes["Аудит Знакомый"]==fullNote and savedMemo and S.Memory.Recollections("Аудит Знакомый")[1].text==fullMemo,"compact live hover leaves complete personal writing intact")
     local function luminance(color)
@@ -2079,6 +2079,63 @@ do
     S.Command("minimize")
     check(not A.root:IsShown(),"minimize also closes the statistics reading panel")
     S.Command(background and "background on" or "background off")
+    combat=false;event("PLAYER_REGEN_ENABLED")
+end
+
+-- Real Core/model/runtime/roster sequence: a failed fresh scan cannot leave
+-- old data selectable or labelled live while the bounded retry is pending.
+do
+    assert(loadfile(base.."/Runtime.lua"))("Gankmark",S)
+    for unit in pairs(entities) do entities[unit]=nil end
+    for unit in pairs(S.Detection.plates) do S.Detection.plates[unit]=nil end
+    S.Model.Clear(S.TestHooks.state);S.UI.root.mouseOver=false
+    S.db.enabled=true;S.db.background=false;S.db.filter="";S.db.profile="all"
+    S.Context.snoozeUntil=nil;S.Context.quiet=false
+    entities.nameplate1=enemy("Player-BEFORE-ERROR","До","Ошибки")
+    event("NAME_PLATE_UNIT_ADDED","nameplate1")
+    check(S.UI.rows[1].record.name=="До Ошибки" and click(1)=="/targetexact До Ошибки","failure fixture starts with a selectable exact observed identity")
+    local memory,notes,relations=S.db.memory,S.db.notes,S.db.relations
+    local noteName="Заметка При Сбое";S.db.notes[noteName]="Не терять эту запись"
+    local alphaRegions={S.UI.rows[1].iconPlate,S.UI.rows[1].classFallback,S.UI.rows[1].bar,S.UI.rows[1].rail}
+    for _,region in ipairs(alphaRegions) do region.SetAlpha=function(self,value) self.observedAlpha=value end end
+    local modelRefresh,render=S.Model.Refresh,S.UI.Render
+    local attempts=0
+    S.Model.Refresh=function() attempts=attempts+1;error("injected model failure") end
+    combat=true;updateDrivers()
+    local messagesBefore=#messages
+    S.Refresh()
+    check(S.UI.observationUnavailable and S.Runtime.failures.model and attempts==1,"model error enters explicit transient roster degradation")
+    check(not S.UI.rows[1].record and not S.UI.rows[1].ready and click(1)==nil,"old observed identity is removed from presentation and existing shield blocks its click")
+    check(S.UI.rows[1].range.text=="" and S.UI.rows[1].hpText.text=="" and S.UI.rows[1].percent.text=="","failed scan leaves no old current range or health claim")
+    for _,region in ipairs(alphaRegions) do check(region.observedAlpha==0,"failure hides obsolete roster decoration") end
+    check(S.UI.collapseBar:IsShown() and S.UI.collapseLabel.text=="Сбой / Меню"
+        and S.UI.footer.text=="Повтор автоматически / Меню > Диагностика","collapsed and fallback roster surfaces explain failure and diagnostics")
+    check(S.Minimap:Summary().active==0 and not S.UI.threatChoice,"failure removes current certainty from minimap and hidden-threat shortcut")
+    for _=1,10 do S.Refresh() end
+    check(attempts==1 and #messages==messagesBefore+1 and click(1)==nil,"retry backoff keeps all clicks blocked without repeated probes or chat spam")
+    check(S.db.memory==memory and S.db.notes==notes and S.db.relations==relations and S.db.notes[noteName]=="Не терять эту запись","error degradation does not reset saved tables or authored data")
+    now=now+6;S.Refresh()
+    check(attempts==2 and S.UI.observationUnavailable and not S.Runtime.failures["roster-unavailable"],"bounded retry failure keeps existing combat-safe shielding without a degradation-stage fault")
+    S.Model.Refresh=modelRefresh
+    entities.nameplate1=enemy("Player-AFTER-ERROR","После","Восстановления")
+    S.UI.Render=function(...) render(...);error("injected render failure after rows updated") end
+    now=now+6;S.Refresh()
+    check(S.Runtime.failures.model.recovered and S.Runtime.failures.roster and S.UI.observationUnavailable and click(1)==nil,"model recovery alone cannot restore certainty when rendering then fails")
+    check(S.Minimap:Summary().active==1,"a roster-only failure preserves independent fresh minimap observations")
+    S.UI.Render=render;S.Refresh()
+    check(S.UI.observationUnavailable and click(1)==nil,"render retry backoff cannot clear the failure status early")
+    now=now+6;S.Refresh()
+    check(not S.UI.observationUnavailable and S.Runtime.failures.roster.recovered
+        and S.UI.rows[1].record.name=="После Восстановления" and click(1)=="/targetexact После Восстановления","fresh successful model plus render restores only the newly observed exact identity")
+    check(S.UI.collapseLabel.text~="Сбой / Меню" or not S.UI.collapseBar:IsShown(),"successful recovery removes the transient error strip")
+    check(S.UI.rangeHeader:IsShown(),"successful unfiltered recovery restores the range column heading")
+    for _,region in ipairs(alphaRegions) do
+        local nativeFallback=region==S.UI.rows[1].classFallback and S.UI.rows[1].nativeIcon
+        check(nativeFallback and region.observedAlpha==0 or (not nativeFallback and region.observedAlpha and region.observedAlpha>0),
+            "successful render restores live roster decoration alpha with native icon fallback policy")
+        region.SetAlpha=nil
+    end
+    check(not S.Click.failed and S.db.notes[noteName]=="Не терять эту запись","recovery preserves protected transport state and authored notes")
     combat=false;event("PLAYER_REGEN_ENABLED")
 end
 

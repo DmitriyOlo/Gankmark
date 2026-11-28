@@ -1,5 +1,11 @@
 local _,S=...
 S.RegisterLocale({
+    ["Напоминание приостановлено: "]="Reminder paused: ",
+    ["Напоминание приостановлено паузой уведомлений этого игрока."]="Reminder paused by this player’s notification pause.",
+    ["Включи, если хочешь узнавать этого игрока при новой встрече."]="Enable this to recognize this player when you meet again.",
+    ["Напоминание включено. Оно сработает при новой встрече с дружелюбным игроком."]="Reminder enabled for the next encounter with this friendly player.",
+    ["Сейчас напоминание приостановлено общим режимом. Нужны «Все предупреждения», обычный список и включённое наблюдение."]="Paused by the current mode. Requires All alerts, the regular roster and observation enabled.",
+    ["Пауза между напоминаниями — 5 минут. История и личные пометки сохраняются."]="Each name has a 5-minute cooldown. History and personal notes are kept.",
     ["Время клиента недоступно. Выбери «До перезагрузки UI»."]="Client time is unavailable. Choose Until UI reload.",
     ["В твоей группе"]="In your group",
     ["Дружелюбный игрок замечен"]="Friendly player observed",

@@ -4,7 +4,9 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · English / Russian interface · 0.19.1 Release**
+**WoW Forever 1.60.1 · English / Russian interface · 0.20.0 Release**
+
+In **0.20.0**, a new Home screen brings warning profiles, background mode and daily tools together. The journal has clear actions, filter-aware totals and event badges; roster tooltips are shorter, with details on Shift. Map and statistics navigation, player pause states and preview feedback are clearer. Rejected warnings no longer consume their own cooldown; failed observations visibly pause roster targeting until recovery.
 
 *Русское описание — ниже.*
 
@@ -103,7 +105,7 @@ Counts come from retained encounter events. Unique names are counted once per pe
 
 ## Release and feedback
 
-**0.19.1 retains the Release channel.** The gallery contains in-game captures from earlier versions: the Russian journal, dossiers and statistics, plus roster and alert screenshots. Those images do not validate the new 0.19.0 controls, sounds, map or stealth events. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
+**0.20.0 retains the Release channel.** The gallery contains in-game captures from earlier versions: the Russian journal, dossiers and statistics, plus roster and alert screenshots. Those images do not validate the new 0.19.0 controls, sounds, map or stealth events. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -115,7 +117,9 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Русский / English · 0.19.1 Release**
+**WoW Forever 1.60.1 · Русский / English · 0.20.0 Release**
+
+В **0.20.0** новый главный экран объединяет профили тревог, фоновый режим и основные инструменты. В журнале появились понятные действия, счётчики по фильтрам и подписи событий; подсказки списка стали короче, подробности доступны по Shift. Улучшены переходы в карте и статистике, отображение пауз игрока и обратная связь предпросмотра. Отклонённые тревоги больше не расходуют свой интервал; при сбое наблюдения список явно приостанавливает выбор цели до восстановления.
 
 ## Тревоги, напоминания и карта событий
 
@@ -212,7 +216,7 @@ Gankmark записывает доступные клиенту **примене
 
 ## Релиз и обратная связь
 
-**Версия 0.19.1 сохраняет канал Release.** В галерее — игровые кадры предыдущих версий: русский журнал, досье, статистика, список игроков и уведомления. Эти изображения не подтверждают работу новых настроек, звуков, карты или событий скрытности 0.19.0. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
+**Версия 0.20.0 сохраняет канал Release.** В галерее — игровые кадры предыдущих версий: русский журнал, досье, статистика, список игроков и уведомления. Эти изображения не подтверждают работу новых настроек, звуков, карты или событий скрытности 0.19.0. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

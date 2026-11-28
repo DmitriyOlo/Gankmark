@@ -71,6 +71,7 @@ function S.Refresh()
         return S.Model.Refresh(state,S.db.enabled and units() or {},S.Now())
     end)
     if S.Minimap and S.Minimap.Observe then stage("minimap-observe",S.Minimap.Observe,S.Minimap,ready and list or {}) end
+    local rendered=false
     if ready then
         if S.SocialCapture then
             stage("death-observe",S.SocialCapture.Observe,list)
@@ -81,7 +82,13 @@ function S.Refresh()
         -- Fresh targeting/visibility facts remain useful even if the archive
         -- stage failed. Skip only enrichment that depends on that write.
         stage("features",S.Features.Consume,transitions,alerts,recorded)
-        stage("roster",S.UI.Render,S.UI,list)
+        rendered=stage("roster",S.UI.Render,S.UI,list)
+    end
+    if ready and rendered then
+        -- Only a complete fresh model/render pair restores roster certainty.
+        S.UI.observationUnavailable=nil
+    elseif S.UI.DegradeObservation then
+        stage("roster-unavailable",S.UI.DegradeObservation,S.UI)
     end
     stage("visibility",S.Context.ApplyVisibility,S.Context)
     if S.People then stage("people",S.People.Tick) end

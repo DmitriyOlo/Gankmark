@@ -1,12 +1,12 @@
 # Gankmark
 
-In **0.19.1**, the map has readable numeric markers, a location picker and search over names and recorded places. History without coordinates uses a separate wide list grouped by zone and subzone. Selected-area totals are separate from the full period; explored map detail is added when the client provides it. Missing historical positions are never guessed.
+In **0.20.0**, a new Home screen brings warning profiles, background mode and daily tools together. The journal has clear actions, filter-aware totals and event badges; roster tooltips are shorter, with details on Shift. Map and statistics navigation, player pause states and preview feedback are clearer. Rejected warnings no longer consume their own cooldown; failed observations visibly pause roster targeting until recovery.
 
 **Remember the name. Watch your back.**
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.19.1 Release. English and Russian interfaces are included.**
+**Current version: 0.20.0 Release. English and Russian interfaces are included.**
 
 [Русское описание](README_RU.md) · [CurseForge project](https://www.curseforge.com/wow/addons/gankmark) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 

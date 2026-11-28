@@ -15,13 +15,27 @@ local function button(parent,caption,x,y,width,callback)
     local bg=b:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(b); bg:SetColorTexture(0.79,0.72,0.57,1)
     local t=label(b,caption,0,0,11); t:ClearAllPoints(); t:SetPoint("CENTER",b,"CENTER",0,0)
     b.label=t; b.bg=bg; b:SetScript("OnClick",callback)
+    t:SetWidth(width-14);t:SetHeight(18);t:SetWordWrap(false);t:SetJustifyH("CENTER")
+    local line=b:CreateTexture(nil,"ARTWORK");b.selectionLine=line;line:SetHeight(2)
+    line:SetPoint("BOTTOMLEFT",b,"BOTTOMLEFT",0,0);line:SetPoint("BOTTOMRIGHT",b,"BOTTOMRIGHT",0,0)
+    line:SetColorTexture(0.64,0.45,0.20,0.4)
+    function b:SetCaption(value) if self.caption~=value then self.caption=value;t:SetText(value) end end
+    b.caption=caption
     b.SetActive=function(self,on)
         self.selected=on
-        if on then bg:SetColorTexture(0.35,0.25,0.14,1);t:SetTextColor(1,0.91,0.72)
-        else bg:SetColorTexture(0.79,0.72,0.57,1);t:SetTextColor(0.25,0.19,0.12) end
+        if on then bg:SetColorTexture(0.35,0.25,0.14,1);t:SetTextColor(1,0.91,0.72);line:SetColorTexture(0.81,0.59,0.27,1)
+        else bg:SetColorTexture(0.79,0.72,0.57,1);t:SetTextColor(0.25,0.19,0.12);line:SetColorTexture(0.64,0.45,0.20,0.4) end
     end
-    b:SetScript("OnEnter",function() if not b.selected then bg:SetColorTexture(0.90,0.82,0.65,1) end end)
-    b:SetScript("OnLeave",function() b:SetActive(b.selected) end)
+    b:SetScript("OnEnter",function()
+        if not b.selected then bg:SetColorTexture(0.90,0.82,0.65,1) end
+        if b.helpBody and GameTooltip then
+            GameTooltip:SetOwner(b,"ANCHOR_RIGHT");GameTooltip:SetText(b.helpTitle or b.caption or "Gankmark")
+            GameTooltip:AddLine(b.helpBody,0.92,0.87,0.75,true);GameTooltip:Show()
+        end
+    end)
+    local function hideHelp() if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==b then GameTooltip:Hide() end end
+    b:SetScript("OnLeave",function() b:SetActive(b.selected);hideHelp() end)
+    b:SetScript("OnHide",hideHelp)
     return b
 end
 local function checkbox(parent,caption,x,y,width,callback)
@@ -110,11 +124,12 @@ end
 function P:SyncAlerts()
     if not self.alertScaleControl then return end
     self.alertScaleControl:Sync((S.Number(S.db.alertScale) or 1)*100)
-    self.alertLock.label:SetText(S.db.alertLocked~=false and L("Баннер закреплён") or L("Баннер можно двигать"))
+    self.alertLock:SetCaption(S.db.alertLocked~=false and L("Баннер закреплён") or L("Баннер можно двигать"))
     self.alertLock:SetActive(S.db.alertLocked~=false)
     for category,control in pairs(self.categorySounds or {}) do
-        control.label:SetText(S.Alerts and S.Alerts:SoundLabel(category) or L("Короткий"))
+        control:SetCaption((S.Alerts and S.Alerts:SoundLabel(category) or L("Короткий")).." >")
     end
+    if self.bannerFeedback then self.bannerFeedback:SetText(self:GetPreviewFeedback("banner") or L("Пример скрывается через 30 секунд. Настоящее предупреждение заменит его.")) end
 end
 local function window(title,width,height,overlay)
     P.windowSerial=(P.windowSerial or 0)+1
@@ -170,7 +185,7 @@ function P:ResetStorageDraft()
     self.storageSyncing=true
     for key,box in pairs(self.storageInputs) do box:SetText(tostring(limits[key]));box:ClearFocus() end
     self.storageSyncing=false;self.storageDirty=false;self.storageConfirmation=nil
-    self.storageApply.label:SetText(L("Применить лимиты"))
+    self.storageApply:SetCaption(L("Применить лимиты"))
     self.storageMessage:SetText(L("Изменения вступят в силу только после нажатия «Применить лимиты»."))
     self:SyncStorage()
 end
@@ -221,11 +236,11 @@ function P:ApplyStorageDraft()
     if preview.requiresConfirmation and not same then
         self.storageConfirmation={values=values,preview=preview}
         self.storageMessage:SetText(string.format(L("Будут удалены старые наблюдения: имён — %d, событий — %d, локаций — %d. Это необратимо. Подтверди или отмени правки."),preview.peopleRemoved or 0,preview.eventsRemoved or 0,preview.zonesRemoved or 0))
-        self.storageApply.label:SetText(L("Подтвердить удаление"));return
+        self.storageApply:SetCaption(L("Подтвердить удаление"));return
     end
     local ok,message=memory.ApplyStorageLimits(values,preview.requiresConfirmation==true)
     if not ok then
-        self.storageConfirmation=nil;self.storageApply.label:SetText(L("Применить лимиты"))
+        self.storageConfirmation=nil;self.storageApply:SetCaption(L("Применить лимиты"))
         self.storageMessage:SetText(message and L(message) or L("Не удалось применить лимиты. Данные не изменены."));return
     end
     self:ResetStorageDraft()
@@ -257,7 +272,7 @@ function P:BuildStorage()
         e:SetScript("OnTextChanged",function(_,user)
             if user and not P.storageSyncing then
                 P.storageDirty=true;P.storageConfirmation=nil
-                P.storageApply.label:SetText(L("Применить лимиты"))
+                P.storageApply:SetCaption(L("Применить лимиты"))
                 P.storageMessage:SetText(L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки."))
             end
         end)
@@ -274,29 +289,84 @@ end
 function P:ShowStorage()
     self:BuildStorage()
     -- Reopening needs a fresh preview before any destructive confirmation.
-    self.storageConfirmation=nil;self.storageApply.label:SetText(L("Применить лимиты"))
+    self.storageConfirmation=nil;self.storageApply:SetCaption(L("Применить лимиты"))
     if self.storageDirty then self.storageMessage:SetText(L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки.")) end
     self:SyncStorage();self:ActivatePrimaryWindow(self.storage);self.storage:Show()
+end
+function P:SyncHome()
+    if not self.homeProfiles or not S.db then return end
+    for profile,b in pairs(self.homeProfiles) do
+        local selected=S.db.profile==profile;b:SetActive(selected)
+        b.description:SetTextColor(selected and 0.96 or 0.36,selected and 0.88 or 0.29,selected and 0.72 or 0.21)
+    end
+    self.homeBackground:SetCaption(S.db.background and L("В фоне: только важное / вернуть список") or L("Обычный список / перейти в фон"))
+    self.homeBackground:SetActive(S.db.background)
+    self.homeBackgroundHelp:SetText(not S.db.enabled and L("Наблюдение выключено. Профиль и вид окна сохранятся, но новые встречи сейчас не записываются.")
+        or S.db.background and L("Обычные встречи скрыты с экрана. Важные игроки остаются в списке; тревоги зависят от выбранного профиля.")
+        or L("Список показывает доступных игроков. Фон оставляет на экране только важное и не прерывает наблюдение."))
+    self.homeObservation:SetCaption(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"));self.homeObservation:SetActive(S.db.enabled)
+end
+function P:SetPreviewFeedback(kind,value)
+    self.previewFeedback=self.previewFeedback or {};self.previewFeedback[kind]={text=value,untilAt=S.Now()+6}
+    if kind=="sound" and self.soundStatus then self.soundStatus:SetText(value)
+    elseif kind=="banner" and self.bannerFeedback then self.bannerFeedback:SetText(value) end
+end
+function P:GetPreviewFeedback(kind)
+    local entry=self.previewFeedback and self.previewFeedback[kind]
+    if entry and S.Now()<entry.untilAt then return entry.text end
+end
+function P:PreviewCategorySound(category)
+    local ok,reason
+    if S.Alerts then ok,reason=S.Alerts:PreviewSound(category) end
+    local message
+    if ok then message=L("Прослушивание: ")..(S.Alerts:CategoryLabel(category))
+    elseif reason=="off" then message=L("Для этого события выбран режим «Без звука».")
+    elseif not S.db.sound then message=L("Общий звук выключен. Включи его кнопкой выше.")
+    elseif S.Context and S.Context:Muted() then message=L("Прослушивание на паузе: ")..S.Context:Status()
+    else message=L("Звук недоступен. Проверь выбранный канал и громкость игры.") end
+    self:SetPreviewFeedback("sound",message)
 end
 function P:BuildSettings()
     if self.settings then return end
     local w=window("GANKMARK  /  "..S.VERSION,604,552);self.settings=w
     self.settingsStatus=label(w,"",18,-47,10,566)
     self.tabs,self.tabButtons={},{}
-    local definitions={{"observe",L("Наблюдение")},{"window",L("Окно и бой")},{"alerts",L("Тревоги")},{"blacklist",L("Люди и метки")},{"data",L("Журнал и данные")},{"language",L("Язык и новости")}}
+    local definitions={{"home",L("Главное")},{"observe",L("Наблюдение")},{"window",L("Окно и бой")},{"alerts",L("Тревоги")},{"blacklist",L("Люди и метки")},{"data",L("Журнал и данные")},{"language",L("Язык и новости")}}
     for i,def in ipairs(definitions) do
         local key=def[1]
         local tab=CreateFrame("Frame",nil,w);tab:SetSize(410,418);tab:SetPoint("TOPLEFT",w,"TOPLEFT",174,-84)
         self.tabs[key]=tab
         self.tabButtons[key]=button(w,def[2],18,-84-(i-1)*33,138,function() P:SelectTab(key) end)
     end
-    label(w,L("ЛКМ: цель\nПКМ: чёрный список\nShift+ПКМ: заметка\nAlt+ПКМ: досье\nКолесо: страницы"),18,-282,11,138)
-    button(w,L("Полевой журнал"),18,-357,138,function() S.Command("journal") end)
-    self.statisticsButton=button(w,L("Статистика"),18,-395,138,function() S.Command("stats") end)
-    button(w,L("Пример журнала"),18,-433,138,function() S.Command("booktest") end)
-    button(w,L("Диагностика"),18,-471,138,function() S.Command("diagnose") end)
+    self.controlsHelp=button(w,L("Управление списком"),18,-320,138,function()
+        if GameTooltip then GameTooltip:SetOwner(P.controlsHelp,"ANCHOR_RIGHT");GameTooltip:SetText(L("Управление списком"));GameTooltip:AddLine(P.controlsHelp.helpBody,0.92,0.87,0.75,true);GameTooltip:Show() end
+    end)
+    self.controlsHelp.helpBody=L("ЛКМ: выбрать цель\nПКМ: опасная метка\nShift+ПКМ: личная пометка\nAlt+ПКМ: досье\nCtrl+ПКМ: действия и уведомления\nКолесо: страницы списка")
+    self.journalShortcut=button(w,L("Полевой журнал"),18,-357,138,function() S.Command("journal") end)
+    self.mapShortcut=button(w,L("Карта встреч"),18,-395,138,function() S.Command("map") end)
+    self.statisticsButton=button(w,L("Статистика"),18,-433,138,function() S.Command("stats") end)
+    self.diagnoseShortcut=button(w,L("Диагностика"),18,-471,138,function() S.Command("diagnose") end)
     label(w,L("Настройки сохраняются сразу. Размеры в бою изменятся после его окончания."),18,-526,10,566)
-    local t=self.tabs.observe
+    local t=self.tabs.home
+    label(t,L("Предупреждения под твой стиль игры"),0,0,15,404)
+    label(t,L("Выбери профиль. Размер окна и хранение не меняются."),0,-29,11,404)
+    self.homeProfiles={}
+    for i,definition in ipairs({
+        {"all","Все предупреждения","Новые встречи, возвраты и важные события."},
+        {"danger","Только важное","Те, кто целится в тебя, опасные метки и важные события."},
+        {"silent","Тихий журнал","Без звука и баннеров. Запись работает по твоим настройкам."},
+    }) do
+        local profile=definition[1]
+        local b=button(t,L(definition[2]),0,-62-(i-1)*70,404,function() S.Command("profile "..profile);P:SyncHome() end)
+        b:SetHeight(60);b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",b,"TOPLEFT",12,-9);b.label:SetWidth(380);b.label:SetJustifyH("LEFT");S.Font(b.label,13)
+        b.description=label(b,L(definition[3]),12,-32,11,380);b.description:SetHeight(26)
+        self.homeProfiles[profile]=b
+    end
+    self.homeBackground=button(t,"",0,-286,404,function() S.Command("background");P:SyncHome() end)
+    self.homeBackgroundHelp=label(t,"",0,-326,11,404)
+    self.homeObservation=button(t,"",0,-381,196,function() S.Command(S.db.enabled and "off" or "on");P:SyncHome() end)
+    self.homeAlertSettings=button(t,L("Настроить тревоги >"),208,-381,196,function() P:SelectTab("alerts") end)
+    t=self.tabs.observe
     label(t,L("Доступные противники"),0,0,15)
     self.observation=button(t,"",248,4,156,function() S.Command(S.db.enabled and "off" or "on") end)
     label(t,L("Ближайшие сверху. Потерявшие данные остаются серыми внизу списка. Ничего не удаляется из-за неизвестной дальности."),0,-30,11,404)
@@ -304,7 +374,7 @@ function P:BuildSettings()
     button(t,L("Вернуть пластины"),208,-91,196,function() S.Command("plates restore") end)
     self.rangeStatus=label(t,"",0,-133,10,404)
     self.quietBG=button(t,"",0,-195,404,function() S.Command("bg") end)
-    label(t,L("На поле боя окно скрыто, тревоги отключены. После выхода возвращаются прежние настройки. Встречи продолжают попадать в журнал."),0,-233,11,404)
+    self.quietBGHelp=label(t,"",0,-233,11,404)
     label(t,L("Поиск: имя, класс, заметка, метка"),0,-295,12)
     local e=CreateFrame("EditBox",nil,t,"BackdropTemplate");self.search=e
     e:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1});e:SetBackdropColor(0.97,0.93,0.81,1);e:SetBackdropBorderColor(0.5,0.38,0.22,0.5);S.Font(e,12);e:SetTextColor(0.25,0.19,0.12);e:SetTextInsets(6,6,0,0)
@@ -383,7 +453,7 @@ function P:BuildSettings()
         S.db.warnStealth=not (S.db.warnStealth~=false);S.Refresh();P:Sync()
     end)
     self.snooze=button(section,L("Пауза на 5 минут"),0,-242,196,function() S.Command("snooze 5") end)
-    button(section,L("Продолжить тревоги"),208,-242,196,function() S.Command("snooze 0") end)
+    self.resumeAlerts=button(section,L("Продолжить тревоги"),208,-242,196,function() S.Command("snooze 0") end)
     label(section,L("Пауза глушит звук, баннеры и мигание. Список работает; тихий БГ имеет приоритет."),0,-286,11,404)
     section=self.alertSections.sounds
     self.sound=button(section,"",0,0,196,function() S.Command("sound") end)
@@ -392,12 +462,12 @@ function P:BuildSettings()
     for i,definition in ipairs({{"new","Новый противник"},{"return","Повторная встреча"},{"watch","Метка или прежний убийца"},{"target","Выбрал тебя целью"},{"stealth","Замечена скрытность"},{"friendly","Знакомый союзник"}}) do
         local category=definition[1];local y=-40-(i-1)*36
         label(section,L(definition[2]),0,y-6,11,172)
-        self.categorySounds[category]=button(section,"",180,y,126,function()
+        self.categorySounds[category]=button(section,"",180,y,134,function()
             if S.Alerts then S.Alerts:CycleSound(category);P:SyncAlerts() end
         end)
-        button(section,L("Слушать"),316,y,88,function()
-            if S.Alerts then local ok=S.Alerts:PreviewSound(category);if not ok then S.Print(L("Звук недоступен или отключён. Проверь канал, громкость и паузу тревог.")) end end
-        end)
+        self.categorySounds[category].helpBody=L("Нажимай для смены: короткий, предупреждение, тревожный или без звука. Кнопка «Слушать» проверяет выбранный сигнал.")
+        self.soundPreviews=self.soundPreviews or {}
+        self.soundPreviews[category]=button(section,L("Слушать"),324,y,80,function() P:PreviewCategorySound(category) end)
     end
     self.soundStatus=label(section,"",0,-258,11,404)
     button(section,L("Интервал -"),0,-291,196,function() S.Command("soundgap "..(S.db.soundGap-1)) end)
@@ -411,7 +481,10 @@ function P:BuildSettings()
         P:SyncAlerts()
     end)
     self.alertPreview=button(section,L("Показать пример"),0,-46,196,function()
-        if S.Alerts then local ok=S.Alerts:PreviewBanner();if not ok then S.Print(L("Пример недоступен во время паузы или действующего предупреждения.")) end end
+        if S.Alerts then
+            local ok=S.Alerts:PreviewBanner()
+            P:SetPreviewFeedback("banner",ok and L("Пример показан. Сними закрепление, чтобы переместить его.") or L("Пример недоступен во время паузы или действующего предупреждения."))
+        end
     end)
     self.alertReset=button(section,L("Сбросить баннер"),208,-46,196,function()
         if S.Alerts then S.Alerts:ResetPlacement();P:SyncAlerts() end
@@ -421,7 +494,7 @@ function P:BuildSettings()
     end,"%")
     label(section,L("Сними закрепление и перетащи пример за свободное место. Кнопка досье сохраняет своё действие."),0,-160,11,404)
     label(section,L("Положение и масштаб баннера независимы от списка противников."),0,-230,11,404)
-    label(section,L("Пример скрывается через 30 секунд. Настоящее предупреждение заменит его."),0,-288,11,404)
+    self.bannerFeedback=label(section,L("Пример скрывается через 30 секунд. Настоящее предупреждение заменит его."),0,-288,11,404)
     self:SelectAlertSection("rules")
     t=self.tabs.blacklist
     label(t,L("Люди, которых ты запомнил"),0,0,15)
@@ -444,7 +517,7 @@ function P:BuildSettings()
     label(t,L("Наблюдения можно не сохранять. Личные записи, отношения, избранное и ручные метки сохраняются отдельно."),0,-125,11,404)
     self.archiveStatus=label(t,"",0,-166,12,404)
     self.archiveDetail=label(t,"",0,-186,11,404)
-    button(t,L("Заметка о текущей цели"),0,-224,196,function() S.Command("note") end)
+    self.bookExample=button(t,L("Пример журнала"),0,-224,196,function() S.Command("booktest") end)
     self.openMap=button(t,L("Карта встреч"),208,-224,196,function() if S.MapUI then S.MapUI:Open() end end)
     self.recollectionStatus=label(t,"",0,-260,11,404)
     self.retentionControl=slider(t,L("Память снимка"),0,-294,264,5,120,"retention",L(" с"))
@@ -471,7 +544,7 @@ function P:BuildSettings()
         if S.WhatsNew then S.WhatsNew:Show();P:SyncLanguage() end
     end)
     label(t,L("Краткие изменения текущей версии. Новости открываются только по твоему нажатию."),0,-350,11,404)
-    self:SelectTab("observe");w:Hide()
+    self:SelectTab("home");self:SyncHome();w:Hide()
 end
 function P:SyncLanguage()
     if not self.languageButtons then return end
@@ -484,11 +557,11 @@ function P:SyncLanguage()
     else
         self.languageStatus:SetText(L("Сейчас: ")..(active=="ruRU" and "Русский" or "English"))
     end
-    self.languageReload.label:SetText(pending and (S.Combat() and L("Применение доступно после боя") or L("Применить и перезагрузить UI")) or L("Выбранный язык уже применён"))
+    self.languageReload:SetCaption(pending and (S.Combat() and L("Применение доступно после боя") or L("Применить и перезагрузить UI")) or L("Выбранный язык уже применён"))
     self.languageReload:SetActive(pending and not S.Combat())
     local unread=S.WhatsNew and S.WhatsNew:Unread()
-    self.whatsNew.label:SetText(unread and L("Что нового / новая версия") or L("Что нового"))
-    self.tabButtons.language.label:SetText(unread and L("Язык и новости *") or L("Язык и новости"))
+    self.whatsNew:SetCaption(unread and L("Что нового / новая версия") or L("Что нового"))
+    self.tabButtons.language:SetCaption(unread and L("Язык и новости *") or L("Язык и новости"))
 end
 local function counted(n,one,few,many)
     if S.Locale and S.Locale.active=="enUS" then return n.." "..(n==1 and one or many) end
@@ -520,7 +593,7 @@ end
 function P:UpdateSocialStatus()
     if not self.rememberDeaths then return end
     local enabled=S.db.rememberDeaths~=false
-    self.rememberDeaths.label:SetText(L("Запоминать, кто убивал тебя: ")..(enabled and L("вкл") or L("выкл")))
+    self.rememberDeaths:SetCaption(L("Запоминать, кто убивал тебя: ")..(enabled and L("вкл") or L("выкл")))
     self.rememberDeaths:SetActive(enabled)
     local status,detail
     if S.SocialCapture then status,detail=S.Read(S.SocialCapture.Status) end
@@ -530,47 +603,52 @@ end
 function P:Sync()
     if not self.settings then return end
     self:SyncLanguage()
+    self:SyncHome()
     self:SyncStorage()
     self:SyncAlerts()
     local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
     self.settingsStatus:SetText(S.Context:Status()..(S.Context.visibilityPending and L(" / видимость изменится после боя") or ""))
-    self.observation.label:SetText(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))
+    self.observation:SetCaption(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))
     self.observation:SetActive(S.db.enabled)
     self.rangeStatus:SetText(L("Дальность: ")..mode..L(". Реальный предел задаёт клиент. Видимая модель без доступного источника данных не попадёт в список автоматически."))
     local profile=S.db.profile
-    self.profileAll.label:SetText(L("Все"))
-    self.profileDanger.label:SetText(L("Важные"))
-    self.profileSilent.label:SetText(L("Без тревог"))
+    self.profileAll:SetCaption(L("Все"))
+    self.profileDanger:SetCaption(L("Важные"))
+    self.profileSilent:SetCaption(L("Без тревог"))
     self.profileAll:SetActive(profile=="all");self.profileDanger:SetActive(profile=="danger");self.profileSilent:SetActive(profile=="silent")
     self.profileStatus:SetText(profile=="silent" and L("Активно: тихое наблюдение") or S.db.background and L("Фон: только важные предупреждения") or profile=="all" and L("Активно: все предупреждения") or (S.db.warnKnownKillers and L("Активно: цели, ручные метки и прежние убийцы") or L("Активно: чёрный список и те, кто целится в тебя")))
-    self.backgroundMode.label:SetText(S.db.background and L("Фоновый режим: вкл / только угрозы") or L("Фоновый режим: выкл / обычный список"))
+    self.backgroundMode:SetCaption(S.db.background and L("Фоновый режим: вкл / только угрозы") or L("Фоновый режим: выкл / обычный список"))
     self.backgroundMode:SetActive(S.db.background)
-    self.minimapToggle.label:SetText(S.db.minimap and L("Значок у миникарты: вкл") or L("Значок у миникарты: выкл"))
+    self.minimapToggle:SetCaption(S.db.minimap and L("Значок у миникарты: вкл") or L("Значок у миникарты: выкл"))
     self.minimapToggle:SetActive(S.db.minimap)
     self.minimapGapControl:Sync(S.db.minimapRadius)
     self.backgroundHelp:SetText(S.db.warnKnownKillers and L("В фоне видны ручные метки, те, кто выбрал тебя целью, и замеченные снова прежние убийцы. История не означает новую атаку.") or L("В фоне видны игроки с опасной меткой и те, кто выбрал тебя целью. Обычные встречи сохраняются в журнале."))
+    self.snooze:SetActive(S.Context.snoozeUntil and S.Now()<S.Context.snoozeUntil or false)
     self.warnKnownKillers:SetChecked(S.db.warnKnownKillers==true)
     self.observeStealth:SetChecked(S.db.observeStealth~=false)
     self.warnStealth:SetChecked(S.db.warnStealth~=false)
-    self.sound.label:SetText(S.db.sound and L("Звук: вкл") or L("Звук: выкл"))
-    self.compact.label:SetText(S.LayoutValue("compact") and L("Вид: компактный") or L("Вид: полный"))
-    self.lock.label:SetText(S.db.locked and L("Окно закреплено") or L("Окно подвижно"))
-    self.autoHeight.label:SetText(S.LayoutValue("autoHeight") and L("Автовысота: вкл") or L("Автовысота: выкл"))
-    self.quietBG.label:SetText(L("Не мешать на БГ: ")..(S.db.quietBG and L("вкл") or L("выкл")))
+    self.sound:SetCaption(S.db.sound and L("Звук: вкл") or L("Звук: выкл"));self.sound:SetActive(S.db.sound==true)
+    self.compact:SetCaption(S.LayoutValue("compact") and L("Вид: компактный") or L("Вид: полный"));self.compact:SetActive(S.LayoutValue("compact"))
+    self.lock:SetCaption(S.db.locked and L("Окно закреплено") or L("Окно подвижно"));self.lock:SetActive(S.db.locked)
+    self.autoHeight:SetCaption(S.LayoutValue("autoHeight") and L("Автовысота: вкл") or L("Автовысота: выкл"));self.autoHeight:SetActive(S.LayoutValue("autoHeight"))
+    self.quietBG:SetCaption(L("Не мешать на БГ: ")..(S.db.quietBG and L("вкл") or L("выкл")))
     self.quietBG:SetActive(S.db.quietBG)
-    self.banners.label:SetText(L("Баннеры: ")..(S.db.banners and L("вкл") or L("выкл")))
-    self.tooltips.label:SetText(L("Подсказки: ")..(S.db.tooltips and L("вкл") or L("выкл")))
-    self.channel.label:SetText(L("Канал: ")..(S.db.soundChannel=="Master" and L("общий") or L("эффекты")))
-    self.soundStatus:SetText(L("Пауза между звуками: ")..S.db.soundGap..L(" с. Защита от частых повторений."))
-    self.remember.label:SetText(L("Сохранять наблюдения после выхода: ")..(S.db.rememberJournal and L("да") or L("нет")))
+    self.quietBGHelp:SetText(S.db.quietBG and L("На поле боя окно и тревоги скрыты. Встречи записываются, если наблюдение включено. После выхода вернётся обычный режим.")
+        or L("На поле боя действуют обычные настройки списка и тревог. Включи режим выше, чтобы аддон не отвлекал на БГ."))
+    self.banners:SetCaption(L("Баннеры: ")..(S.db.banners and L("вкл") or L("выкл")));self.banners:SetActive(S.db.banners)
+    self.tooltips:SetCaption(L("Подсказки: ")..(S.db.tooltips and L("вкл") or L("выкл")));self.tooltips:SetActive(S.db.tooltips)
+    self.channel:SetCaption(L("Канал: ")..(S.db.soundChannel=="Master" and L("общий") or L("эффекты")))
+    local feedback=self:GetPreviewFeedback("sound")
+    self.soundStatus:SetText(feedback or (L("Пауза между звуками: ")..S.db.soundGap..L(" с. Защита от частых повторений.")))
+    self.remember:SetCaption(L("Сохранять наблюдения после выхода: ")..(S.db.rememberJournal and L("да") or L("нет")));self.remember:SetActive(S.db.rememberJournal)
     local recollections=S.db.recollections and S.db.recollections.entries or {}
     self.recollectionStatus:SetText(L("Твоих записей: ")..#recollections..L(". Добавить: досье / Мои записи."))
     self.retentionControl:Sync(S.db.retention or 60)
     self.retentionMinute:SetActive(S.db.retention==60)
     self:UpdateArchiveStatus()
     self:UpdateSocialStatus()
-    self.combatCompact.label:SetText(S.LayoutValue("combatCompact") and L("Бой: компактный") or L("Бой: полный"))
-    self.combatStatus:SetText(L("В бою показано строк: ")..S.LayoutValue("combatRows")..L(". Резерв сохраняет клики по новым целям; остальные — на следующих страницах."))
+    self.combatCompact:SetCaption(S.LayoutValue("combatCompact") and L("Бой: компактный") or L("Бой: полный"));self.combatCompact:SetActive(S.LayoutValue("combatCompact"))
+    self.combatStatus:SetText(L("В бою показано строк: ")..S.LayoutValue("combatRows")..L(". Остальные игроки доступны на следующих страницах."))
     -- Preserve a trailing space while typing a full name. The model uses a
     -- trimmed query; writing it back every tick would join the two names.
     if S.CleanText(self.search:GetText(),96)~=S.db.filter then self.search:SetText(S.db.filter) end
@@ -701,7 +779,7 @@ function P:RefreshNoteMark()
         draft.watched=S.db.watchlist[self.noteTarget]==true
         draft.baseWatched=draft.watched
     end
-    self.noteWatch.label:SetText(self.noteDraft.watched and L("После сохранения: в чёрном списке") or L("После сохранения: вне чёрного списка"))
+    self.noteWatch:SetCaption(self.noteDraft.watched and L("После сохранения: в чёрном списке") or L("После сохранения: вне чёрного списка"))
     self.noteWatch:SetActive(self.noteDraft.watched)
 end
 function P:FitCopyText()
@@ -804,7 +882,7 @@ function P:RefreshBannerAction()
     if name then
         self.bannerOpen:Show()
         local shifted=self.bannerPinnedName and self.bannerPinnedName~=name
-        self.bannerOpen.label:SetText(shifted and L("Обновлено") or L("Досье >"))
+        self.bannerOpen:SetCaption(shifted and L("Обновлено") or L("Досье >"))
         self.bannerOpen:SetActive(not shifted)
     else
         self.bannerPinnedName=nil;self.bannerOpen:Hide()
@@ -959,7 +1037,7 @@ function P:DiagnosisStatus()
     if not self.diagnosisInfo then return end
     local age=math.max(0,S.Now()-(self.diagnosisAt or S.Now()))
     self.diagnosisInfo:SetText((self.diagnosisPaused and L("ПАУЗА") or L("АВТО: каждые 0,5 с"))..L(" / снимку ")..string.format("%.1f",age)..L(" с.\nНажмите на текст, чтобы остановить обновление и скопировать."))
-    self.diagnosisPause.label:SetText(self.diagnosisPaused and L("Продолжить") or L("Пауза"))
+    self.diagnosisPause:SetCaption(self.diagnosisPaused and L("Продолжить") or L("Пауза"))
 end
 
 function P:UpdateDiagnosis(force)

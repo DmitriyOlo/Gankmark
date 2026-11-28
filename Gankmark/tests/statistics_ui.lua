@@ -26,6 +26,11 @@ function methods:GetWidth() return self.w end
 function methods:GetHeight() return self.h end
 function methods:SetText(value) self.text=value or "";if self.kind=="GameTooltip" then self.lines={} end end
 function methods:GetText() return self.text end
+function methods:GetStringWidth()
+    local width=0
+    for char in (self.text or ""):gmatch("[^\128-\191][\128-\191]*") do width=width+(char=="W" and 0.95 or 0.55)*(self.fontSize or 12) end
+    return width
+end
 function methods:SetJustifyH(value) self.justifyH=value end
 function methods:SetJustifyV(value) self.justifyV=value end
 function methods:SetWordWrap(value) self.wrap=value end
@@ -101,8 +106,14 @@ T.repeatRows[1].scripts.OnEnter();local hoveredCalls=calls;now=104;T:Tick();chec
 T.repeatRows[1].scripts.OnLeave();check(not GameTooltip:IsShown(),"leaving hovered row closes owned tooltip")
 click(T.tabs.population);check(T.pages.population:IsShown() and not T.pages.overview:IsShown(),"population tab replaces overview")
 check(T.classRows[1].value.text=="7 / 44%" and T.classRows[10].record.key=="UNKNOWN","class percentages retain unknown category in denominator")
+check(T.populationHint:IsVisible() and T.populationHint.text:find("Нажми класс",1,true),"class and level drilldown is visible before hovering")
+check(T.classRows[2].tipBody:find("нет записанных имён",1,true) and not T.classRows[2].tipBody:find("Нажми",1,true),"empty class group does not promise a nonexistent drilldown")
 check(T.levelBars[9].caption.text=="Нет\nданных" and T.levelBars[9].record.count==4,"unknown levels stay explicit")
 click(T.classRows[1]);check(T.drawer:IsShown() and T.group.kind=="classes" and T.drawerRows[1].personName=="Игрок 01","class bar opens its exact names")
+check(T.drawerBack.label.text=="< К диаграммам" and T.drawerBack:IsVisible(),"names drawer offers a clearly labelled return action")
+local drawerPeriod,drawerTab=T.period,T.page;click(T.drawerBack)
+check(not T.drawer:IsShown() and T.period==drawerPeriod and T.page==drawerTab and T.cards[1].value.text=="16","return from names preserves selected chart, period and totals")
+click(T.classRows[1])
 check(T.drawer.frameLevel>T.root.frameLevel+1 and T.drawer.mouse,"names drawer has opaque higher-level mouse surface")
 click(T.drawerRows[1]);check(opened[#opened]=="Игрок 01" and not T.root:IsShown(),"drilldown opens exact dossier and closes atlas through panel policy")
 T:Open("locations");check(T.pages.locations:IsShown() and not T.drawer:IsShown(),"reopening atlas clears transient drawer")
@@ -146,8 +157,15 @@ check(T.cards[3].value.text=="0.3%","small nonzero proportions do not round to a
 T:Hide();before=calls;now=110;T:Tick();check(calls==before,"hidden atlas performs no data query")
 current=empty;T:Open();check(T.empty:IsShown() and not T.pages.activity:IsShown() and T.cards[1].value.text=="0","empty period hides charts rather than displaying fake sample data")
 check(T.emptyText.text:find("Наблюдай игроков",1,true),"fresh empty archive explains how observations are collected")
+check(not T.emptyAll:IsShown(),"fresh empty archive does not offer a pointless period reset")
 empty.coverage.archiveEvents=10;T:Render();check(T.emptyText.text:find("выбранном периоде",1,true),"empty filtered period is distinct from an empty archive")
+check(T.emptyAll:IsShown() and T.emptyTitle.text=="За выбранный период встреч нет","filtered empty state exposes a direct all-records action")
+local emptyPage=T.page;current=data;click(T.emptyAll)
+check(T.period=="all" and T.page==emptyPage and not T.empty:IsShown() and T.cards[2].value.text=="32","all-records action retains page and restores real archived totals")
+current=empty;T:SetPeriod("today")
 empty.clockAvailable=false;T:Render();check(T.emptyText.text:find("Клиент не предоставил",1,true),"missing calendar clock explains unavailable period filtering")
+check(T.emptyAll:IsShown() and T.emptyTitle.text=="Календарное время недоступно","clock absence presents the applicable recovery action")
+click(T.emptyAll);check(not T.emptyAll:IsShown() and T.emptyText.text:find("нет событий встреч",1,true),"all-records empty state explains non-encounter history without looping the action")
 empty.coverage.rememberJournal=false;T:Render();check(T.storageNote.text:find("текущего сеанса",1,true),"session-only observation mode is clearly labelled")
 current=data;T:SetPeriod("all");T:SelectPage("overview");check(T.overviewDays.bars[1].inPeriod and T.overviewDays.bars[14].inPeriod,"all-archive calendar does not exclude any of the fourteen shown days")
 T.footerHelp.scripts.OnEnter();check(GameTooltip.lines[1]:find("600 событий разных типов",1,true) and GameTooltip.lines[1]:find("30 дней",1,true),"method tooltip states mixed-event capacity and normal retention horizon")
@@ -158,5 +176,17 @@ check(not T.storageNote.text:find("ограничен",1,true),"unlimited archiv
 local other=make("Button","Other",UIParent);GameTooltip:SetOwner(other);GameTooltip:Show();T:HideTooltip();check(GameTooltip:IsShown(),"closing stats tooltip never hides another owner's tooltip")
 local restoreCalls=0;S.Book.Toggle=function() restoreCalls=restoreCalls+1;S.Panels:ActivatePrimaryWindow(nil) end;click(T.back);check(restoreCalls==1 and not T.root:IsShown(),"return to journal restores previous book view via toggle")
 T:Hide();T:Open();check(#created==createdOnce+1,"open and close cycles reuse every statistics widget")
+local nameBefore=data.people[1].name;local namesBefore=data.classes[1].names[1]
+local longName=string.rep("W",62);data.people[1].name=longName;data.classes[1].names[1]=longName
+T:SelectPage("overview")
+check(T.repeatRows[1].label.text:sub(-3)=="..." and T.repeatRows[1].label:GetStringWidth()<=228 and T.repeatRows[1].tipTitle==longName,"long repeated identity fits its column while tooltip preserves the full name")
+T:SelectPage("population");click(T.classRows[1])
+check(T.drawerRows[1].label.text:sub(-3)=="..." and T.drawerRows[1].label:GetStringWidth()<=350 and T.drawerRows[1].personName==longName,"drawer truncates display only and preserves exact action identity")
+click(T.drawerRows[1]);check(opened[#opened]==longName,"dossier navigation uses full identity rather than the visible ellipsis")
+data.people[1].name=nameBefore;data.classes[1].names[1]=namesBefore
+T:Open("locations");T:SetLocationMode("subzones");local originalLabel=data.subzones[1].label
+data.subzones[1].label=string.rep("W",150);click(T.zoneRows[1]);T:RenderDrawer()
+check(T.drawerTitle.text:sub(-3)=="..." and T.drawerTitle:GetStringWidth()<=642 and T.drawerTitleHover.tipBody:find(data.subzones[1].label,1,true),"long group heading fits beside navigation and retains complete saved place on hover")
+data.subzones[1].label=originalLabel;T:Open("overview")
 if STATISTICS_UI_CAPTURE then STATISTICS_UI_CAPTURE(T,created,data,S) end
 print("PASS statistics_ui: "..checks.." assertions (simulated Lua 5.1; native visuals untested)")

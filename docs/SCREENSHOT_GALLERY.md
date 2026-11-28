@@ -1,3 +1,9 @@
+## UX update: 0.20.0
+
+Russian and English widget-layout previews cover Home and advanced settings, journal filtering/expansion/dossiers, player actions, map groups/empty states and statistics drilldown. These are simulations, not native game screenshots. Retain the older in-game images as historical evidence only.
+
+Native follow-up: check Home profiles and background recovery, the smallest roster width, compact/Shift hover, notification-pause states, journal filters and Actions, map selection, statistics return controls, and the observation retry status. Check actual fonts, layers, mouse interception and protected clicks in and out of combat. Ordinary updating must keep SavedVariables. No native 0.20.0 evidence is yet available.
+
 ## Native map correction check: 0.19.1
 
 The supplied 0.19 map screenshot shows a loaded Stranglethorn base map, 127 period events, 2 positioned records and a grouped marker rendered as a pale square. Middle-dot separators appear as missing glyphs. This is evidence of those states and defects only.

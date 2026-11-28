@@ -29,6 +29,7 @@ S.UI.PositionTooltip=function() end
 S.db.notes["Мой Знакомый"]="Встретились у моста"
 local row={ready=true,record={name="Мой Знакомый",class="MAGE",className="Маг",level=48,
     guild="Моя Гильдия",active=true,source="plate",sources={plate=true},distance="40-100"}}
+IsShiftKeyDown=function() return true end
 S.UI:DrawTooltip(row)
 local function includes(fragment)
     for _,line in ipairs(lines) do if line:find(fragment,1,true) then return true end end
@@ -73,4 +74,19 @@ selected="ruRU";S.UI:DrawTooltip(row)
 check(includes("Нет данных 10 с / удаление через 50 с"),"Russian source rendering remains available")
 local russian=iconRow();S.UI:ClassIcon(russian,"ROGUE",true)
 check(russian.classFallback.text=="РЗ","Russian class badge remains available")
+selected="enUS";IsShiftKeyDown=function() return false end
+row.record.active=true;row.record.targetsMe=true;S.UI:DrawTooltip(row)
+check(includes("Targeted you") and includes("Hold Shift for details"),"compact hover retains live reason and explains expansion")
+check(not includes("Source:") and not includes("Saved encounters:") and not includes("Моя Гильдия"),"compact hover removes secondary metadata")
+check(includes("Note: Встретились у моста") and #lines<=9,"compact hover keeps personal note within a short summary")
+S.Features.IsKnownKiller=function() return true end;S.UI:DrawTooltip(row)
+check(includes("Killed you before") and includes("Past history, not a new attack."),"compact hover explains verified history without implying a current attack")
+IsShiftKeyDown=function() return true end;S.UI:DrawTooltip(row)
+check(includes("Source: Nameplate") and includes("Saved encounters: 2") and includes("Моя Гильдия"),"holding Shift reveals the original detail without altering records")
+S.db.enabled=true;S.db.profile="silent";S.Minimap:Tooltip()
+check(includes("Alerts off / journal active"),"minimap explains silent profile independently of roster visibility")
+S.db.profile="danger";S.db.sound=false;S.db.banners=false;S.Minimap:Tooltip()
+check(includes("important sightings only") and includes("Sound off / banners off"),"minimap exposes actual warning channels and profile")
+S.db.enabled=true;S.db.profile="all";S.db.background=true;S.Minimap:Tooltip()
+check(includes("Alerts: important sightings only") and not includes("Alerts: all encounters"),"background reports effective important-only alerts even with the All profile")
 print("PASS locale_roster: "..checks.." assertions; Lua ".._VERSION..".")

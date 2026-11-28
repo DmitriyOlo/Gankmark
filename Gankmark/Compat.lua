@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.19.1"
+S.VERSION = "0.20.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400

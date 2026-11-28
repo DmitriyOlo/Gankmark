@@ -1,5 +1,12 @@
 local _,S=...
 S.RegisterLocale({
+    ["Прослушивание: "]="Playing: ",
+    ["Для этого события выбран режим «Без звука»."]="This event is set to No sound.",
+    ["Общий звук выключен. Включи его кнопкой выше."]="Sound is off. Enable it using the button above.",
+    ["Прослушивание на паузе: "]="Preview paused: ",
+    ["Звук недоступен. Проверь выбранный канал и громкость игры."]="Sound unavailable. Check the selected channel and game volume.",
+    ["Нажимай для смены: короткий, предупреждение, тревожный или без звука. Кнопка «Слушать» проверяет выбранный сигнал."]="Click to cycle: Short, Warning, Alarm or No sound. Listen plays the selected signal.",
+    ["Пример показан. Сними закрепление, чтобы переместить его."]="Preview shown. Unlock it to move it.",
     ["Правила"]="Rules",["Звуки"]="Sounds",["Баннер"]="Banner",
     ["Без звука"]="No sound",["Короткий"]="Short",["Предупреждение"]="Warning",["Тревожный"]="Alarm",
     ["Новый противник"]="New opponent",["Повторная встреча"]="Repeat encounter",

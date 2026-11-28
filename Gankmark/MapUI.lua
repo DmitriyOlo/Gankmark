@@ -161,6 +161,7 @@ function V:Build()
     self.fallbackTitle=label(self.fallback,"",26,54,548,65,20,C.ink,true)
     self.fallbackText=label(self.fallback,"",26,134,548,145,13,C.muted,true)
     self.listTitle=label(root,"",654,204,314,18,12,C.ink)
+    self.listTitleHover=frame(root,654,204,314,18);self.listTitleHover:EnableMouse(true);hover(self.listTitleHover)
     self.listRows={}
     for i=1,self.ROWS do
         local b=CreateFrame("Button",nil,root);b:SetSize(314,53)
@@ -171,10 +172,11 @@ function V:Build()
         self.listRows[i]=b
     end
     self.listEmpty=label(root,"",654,238,314,140,14,C.muted,true)
+    self.emptyAction=button(root,"",666,396,228,function() V:RunEmptyAction() end);self.emptyAction:Hide()
     self.listPrev=button(root,"<",654,568,28,function() V.page=math.max(1,V.page-1);V:RenderList() end)
     self.listNext=button(root,">",940,568,28,function() V.page=V.page+1;V:RenderList() end)
     self.listPager=label(root,"",690,575,242,20,11,C.muted);self.listPager:SetJustifyH("CENTER")
-    self.clearCluster=button(root,L("Все точки карты"),654,608,314,function() V.cluster=nil;V.page=1;V:RenderList();V:RefreshPinStates() end)
+    self.clearCluster=button(root,L("Снять выбор метки"),654,608,314,function() V.cluster=nil;V.page=1;V:RenderList();V:RefreshPinStates() end)
     self.legend=frame(root,32,570,600,26)
     rect(self.legend,0,5,10,10,C.teal,"ARTWORK");label(self.legend,L("Встречи"),17,3,105,18,10,C.muted)
     rect(self.legend,130,5,10,10,C.rust,"ARTWORK");label(self.legend,L("Смерти"),147,3,83,18,10,C.muted)
@@ -248,7 +250,22 @@ function V:ApplySearch()
 end
 function V:ToggleMapPicker()
     self:HideTooltip()
-    if self.mapPicker:IsShown() then self.mapPicker:Hide() else self:RenderMapPicker();self.mapPicker:Show() end
+    if self.mapPicker:IsShown() then self.mapPicker:Hide()
+    else
+        -- Reopen at the current map, even after navigating with the arrows.
+        self.mapPickerPage=1
+        for i,m in ipairs(self.data and self.data.maps or {}) do
+            if m.id==self.mapID then self.mapPickerPage=math.floor((i-1)/6)+1;break end
+        end
+        self:RenderMapPicker();self.mapPicker:Show()
+    end
+end
+function V:RunEmptyAction()
+    if self.emptyActionKind=="search" then
+        self.query="";self.search:SetText("");self.searchHint:Show();self:ApplySearch()
+    elseif self.emptyActionKind=="events" then self:SetKind("all")
+    elseif self.emptyActionKind=="period" then self:SetPeriod("all")
+    elseif self.emptyActionKind=="map" then self:ToggleMapPicker() end
 end
 function V:SetPeriod(period)
     if period~="today" and period~="7d" and period~="30d" and period~="all" then return end
@@ -350,9 +367,19 @@ function V:PaintPins()
             b.border=rect(b,0,0,26,26,C.leather,"BACKGROUND");drawLayer(b.border,"BACKGROUND",0)
             b.fill=rect(b,3,3,20,20,C.teal,"ARTWORK");drawLayer(b.fill,"ARTWORK",1)
             b.label=label(b,"",1,6,24,16,11,C.light);b.label:SetJustifyH("CENTER");drawLayer(b.label,"OVERLAY",2)
-            b:SetScript("OnEnter",function() V:PaintPin(b,true);if b.tipTitle then V:Tooltip(b,b.tipTitle,b.tipBody) end end)
+            b:SetScript("OnEnter",function()
+                V:PaintPin(b,true)
+                if b.tipTitle then V:Tooltip(b,b.tipTitle,b.tipBody.."\n"..(V.cluster==b.record
+                    and L("Нажми ещё раз, чтобы снять выбор метки.") or L("Нажми, чтобы посмотреть записи справа."))) end
+            end)
             b:SetScript("OnLeave",function() V:PaintPin(b,false);if V.tooltipOwner==b then V:HideTooltip() end end)
-            b:SetScript("OnClick",function() if b.record then V.cluster=b.record;V.page=1;V:RenderList();V:RefreshPinStates() end end)
+            b:SetScript("OnClick",function()
+                if b.record then
+                    V:HideTooltip()
+                    if V.cluster==b.record then V.cluster=nil else V.cluster=b.record end
+                    V.page=1;V:RenderList();V:RefreshPinStates()
+                end
+            end)
             self.pins[i]=b
         end
         b.record=p;b:ClearAllPoints()
@@ -362,7 +389,7 @@ function V:PaintPins()
         b:SetPoint("CENTER",self.pinLayer,"TOPLEFT",x,-y);self:PaintPin(b,false)
         b.label:SetText(p.count>99 and "99+" or tostring(p.count))
         b.tipTitle=tostring(p.count)..L(" событий в этой области")
-        local lines={L("Нажми, чтобы посмотреть записи справа.")}
+        local lines={}
         if p.count>1 then lines[#lines+1]=L("Соседние записи объединены. Метка стоит на месте одной из них.") end
         for j=1,math.min(4,#p.records) do local r=p.records[j];lines[#lines+1]=r.name.." / "..eventLabel(r).." / "..dateText(r.at) end
         if #p.records>4 then lines[#lines+1]=L("И ещё: ")..(#p.records-4) end
@@ -395,7 +422,17 @@ function V:RenderList()
     local archive=self.mapID==false;local left,width=archive and 300 or 654,archive and 668 or 314
     self.listTitle:ClearAllPoints();self.listTitle:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left,-204);self.listTitle:SetWidth(width)
     local title=self.cluster and L("Выбранная метка") or archive and L("История выбранного места") or L("Записи этой карты")
-    self.listTitle:SetText(title.." / "..selected.count)
+    if archive then
+        title=L("Все места")
+        if self.groupKey then
+            for _,g in ipairs(self.data.unlocatedGroups or {}) do
+                if g.key==self.groupKey then title=place(g) or L("Локация неизвестна");break end
+            end
+        end
+    end
+    fit(self.listTitle,title.." / "..selected.count,width,12)
+    self.listTitleHover:ClearAllPoints();self.listTitleHover:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left,-204);self.listTitleHover:SetSize(width,18)
+    self.listTitleHover.tipTitle=title;self.listTitleHover.tipBody=L("Событий: ")..selected.count..L(" / имён: ")..selected.players
     for i,b in ipairs(self.listRows) do
         b:ClearAllPoints();b:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left,-(224+(i-1)*56));b:SetSize(width,53);b.bg:SetWidth(width)
         b.name:SetWidth(width-24);b.detail:SetWidth(width-24);b.place:SetWidth(width-24)
@@ -411,6 +448,15 @@ function V:RenderList()
     self.listEmpty:ClearAllPoints();self.listEmpty:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left+12,-240);self.listEmpty:SetWidth(width-24)
     self.listEmpty:SetText(self.query and self.query~="" and L("Нет совпадений. Очисти поиск или выбери другое место.") or self.data.total==0 and L("Попробуй другой период, тип событий или «Весь архив». Новые встречи появятся после наблюдения игроков.") or L("В этом разделе пока нет записей."))
     shown(self.listEmpty,#entries==0)
+    local action,value
+    if #entries==0 then
+        if self.query and self.query~="" then action,value="search",L("Очистить поиск")
+        elseif archive and self.data.unlocated==0 and #self.data.maps>0 then action,value="map",L("Выбрать карту")
+        elseif self.kind~="all" then action,value="events",L("Все события")
+        elseif self.period~="all" then action,value="period",L("Весь архив") end
+    end
+    self.emptyActionKind=action;self.emptyAction.label:SetText(value or "")
+    self.emptyAction:ClearAllPoints();self.emptyAction:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left+12,-396);shown(self.emptyAction,action~=nil)
     self.listPrev:ClearAllPoints();self.listPrev:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left,-568)
     self.listPager:ClearAllPoints();self.listPager:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left+36,-575);self.listPager:SetWidth(width-72)
     self.listPager:SetText(self.page.." / "..pages.." / "..#entries)
@@ -419,7 +465,8 @@ function V:RenderList()
     if self.cluster then
         self.selectionSummary:SetText(L("Выбрана метка: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"..L("Встречи / смерти: ")..selected.encounters.." / "..selected.deaths)
     elseif self.query and self.query~="" then
-        self.selectionSummary:SetText(L("По поиску: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"..L("Нажми метку, затем имя справа."))
+        self.selectionSummary:SetText(L("По поиску: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"
+            ..(selected.count>0 and L("Нажми метку, затем имя справа.") or L("Очисти поиск, чтобы вернуть записи этой карты.")))
     else self.selectionSummary:SetText(L("Число на метке - количество событий. Нажми метку, затем имя справа.")) end
     if archive then
         self.groupHelp:SetText(L("Без координат: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"..L("Сохранённое место - твоя зона при записи. Точка на карте неизвестна."))

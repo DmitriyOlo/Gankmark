@@ -26,6 +26,11 @@ function methods:GetWidth() return self.w end
 function methods:GetHeight() return self.h end
 function methods:SetText(value) self.text=value or "";if self.kind=="GameTooltip" then self.lines={} end end
 function methods:GetText() return self.text end
+function methods:GetStringWidth()
+    local width=0
+    for char in (self.text or ""):gmatch("[^\128-\191][\128-\191]*") do width=width+(char=="W" and 0.95 or 0.55)*(self.fontSize or 12) end
+    return width
+end
 function methods:SetJustifyH(value) self.justifyH=value end
 function methods:SetJustifyV(value) self.justifyV=value end
 function methods:SetWordWrap(value) self.wrap=value end
@@ -129,6 +134,7 @@ local T=S.StatisticsUI
 T:SetPeriod("all");T:Open();T:SetPeriod("all")
 check(T.tabs.population.label.text=="Classes and levels" and T.periodButtons.today.label.text=="Today","static navigation resolves selected language at build time")
 check(T.cards[1].tipTitle=="Distinct names","card tooltip translated")
+check(T.populationHint.text=="Click a class or level bar to browse names." and T.drawerBack.label.text=="< Charts","new drilldown guidance and return action use the selected language")
 for _,page in ipairs({"overview","population","locations","activity"}) do T:SelectPage(page) end
 T:SelectPage("locations");T:SetLocationMode("subzones")
 check(T.locationModes.zones.label.text=="Zones" and T.locationModes.subzones.label.text=="Subzones","location detail selector is translated")
@@ -153,5 +159,6 @@ end
 -- Exercise empty/archive-off explanations without adding phantom records.
 S.Memory.db={events={},people={}};S.Memory.revision=S.Memory.revision+1;S.db.rememberJournal=false
 T:Render();check(T.empty:IsShown() and T.storageNote.text:find("saving is off",1,true),"empty/archive-off text translated")
+check(T.emptyAll.label.text=="Show all records" and T.emptyTitle.text=="Your encounter history will appear here","new empty-state action and title are translated")
 check(S.db.notes[record.name]=="Моя личная заметка" and S.db.relations.people[record.name].className=="Маг","language reads do not rewrite saved notes or client metadata")
 print("PASS locale_stats: "..checks.." assertions (simulated Lua 5.1)")

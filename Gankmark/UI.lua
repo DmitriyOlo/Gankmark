@@ -31,6 +31,30 @@ local function control(parent,caption,x,width,tip,action)
     return b,f
 end
 function UI:BlockAll() for _,row in ipairs(self.rows) do row.shield:Show() end end
+function UI:DegradeObservation()
+    -- Existing unprotected shields prevent clicks without rewriting any
+    -- secure attributes or retained model/history records during an error.
+    self.observationUnavailable=true
+    self:BlockAll();self:HideTooltip()
+    self.fullRecords={};self.frozen=nil;self.skipFreeze=true
+    self.liveCount,self.staleCount,self.backgroundThreatCount=0,0,0
+    self.collapseTotal,self.collapseDemo=0,false
+    self.threatChoice=nil;self.hiddenThreatCount=0
+    for i,row in ipairs(self.rows) do
+        row.record=nil;row.ready=false
+        row.name:SetText(i==1 and L("Обновление недоступно") or "")
+        row.info:SetText("");row.range:SetText("");row.state:SetText("");row.compactState:SetText("")
+        row.hpText:SetText("");row.percent:SetText("");row.bar:SetAlpha(0)
+        row.icon:SetAlpha(0);row.iconPlate:SetAlpha(0);row.classFallback:SetAlpha(0);row.rail:SetAlpha(0)
+    end
+    for _,button in ipairs({self.threat,self.threatFiltered}) do
+        button:Hide();button.threatIdentity=nil
+        if GameTooltip:GetOwner()==button then GameTooltip:Hide() end
+    end
+    if self.subtitle then self.subtitle:SetText(L("Обновление недоступно")) end
+    if self.rangeHeader then self.rangeHeader:Hide() end
+    if self.footer then self.footer:SetText(L("Повтор автоматически / Меню > Диагностика")) end
+end
 function UI:PageSize() return S.Combat() and self.driverReady and S.db.combatRows or S.db.rows end
 function UI:ViewRecords(records)
     local shown={}
@@ -168,11 +192,12 @@ function UI:PositionTooltip()
 end
 function UI:DrawTooltip(row)
     local r=row.record
+    local expanded=S.Read(IsShiftKeyDown)==true
     GameTooltip:SetText(r.name or L("Имя недоступно"),1,0.86,0.55)
     GameTooltip:AddLine(((S.ClassName and S.ClassName(r.class,r.className)) or r.className or L("Класс неизвестен")).." / "..(r.level and r.level>0 and r.level or "??")..L(" ур."),1,1,1)
-    if r.guild then GameTooltip:AddLine(r.guild,0.74,0.67,0.49) end
+    if expanded and r.guild then GameTooltip:AddLine(r.guild,0.74,0.67,0.49) end
     local source=L(S.Detection.sourceLabels[r.source] or "Демонстрация")
-    GameTooltip:AddLine((r.active and L("Источник: ") or L("Был источник: "))..source,0.65,0.65,0.60)
+    if expanded then GameTooltip:AddLine((r.active and L("Источник: ") or L("Был источник: "))..source,0.65,0.65,0.60) end
     local distance=S.Range.Text(r)
     if distance=="-" then distance=L("неизвестна")
     elseif not distance:find(L("ярд"),1,true) then distance=distance..L(" ярд") end
@@ -184,7 +209,7 @@ function UI:DrawTooltip(row)
         GameTooltip:AddLine(L("Игрок может быть ещё на экране"),0.65,0.62,0.54)
     else
         if r.targetsMe then GameTooltip:AddLine(L("Выбрал тебя целью"),1,0.35,0.2) end
-        if not r.sources or not r.sources.plate then
+        if expanded and (not r.sources or not r.sources.plate) then
             GameTooltip:AddLine(L("Пластина недоступна"),0.85,0.7,0.45)
         end
         GameTooltip:AddLine(row.ready and L("ЛКМ: выбрать целью") or L("Выбор цели пока недоступен"),0.9,0.8,0.5)
@@ -206,9 +231,9 @@ function UI:DrawTooltip(row)
             elseif tag.key~="seen" and tag.key~="familiar" then history[#history+1]=tag.label end
         end
         if #manual>0 then GameTooltip:AddLine(L("Твои метки: ")..table.concat(manual," / "),0.82,0.78,0.65,true) end
-        if #history>0 then GameTooltip:AddLine(L("В истории: ")..table.concat(history," / "),0.82,0.78,0.65,true) end
+        if expanded and #history>0 then GameTooltip:AddLine(L("В истории: ")..table.concat(history," / "),0.82,0.78,0.65,true) end
     end
-    if dossier and (dossier.encounters or 0)>0 then
+    if expanded and dossier and (dossier.encounters or 0)>0 then
         GameTooltip:AddLine(L("Записано встреч: ")..dossier.encounters,0.86,0.77,0.55)
     end
     local function excerpt(value,limit)
@@ -217,26 +242,34 @@ function UI:DrawTooltip(row)
         return short..(#short<#full and "..." or "")
     end
     local note=r.name and S.db.notes[r.name]
-    if note then GameTooltip:AddLine(L("Заметка: ")..excerpt(note,240),0.85,0.81,0.65,true) end
-    if not r.demo and r.name and S.Memory and S.Memory.Recollections then
+    if note then GameTooltip:AddLine(L("Заметка: ")..excerpt(note,expanded and 240 or 110),0.85,0.81,0.65,true) end
+    if expanded and not r.demo and r.name and S.Memory and S.Memory.Recollections then
         local entries=S.Memory.Recollections(r.name)
         local entry=entries and entries[1]
         if entry and entry.text~=note then
             GameTooltip:AddLine(L("Твоя запись / ")..S.Memory.Age(entry.at)..": "..excerpt(entry.text,200),0.82,0.78,0.64,true)
         end
     end
-    if r.active and r.motion then GameTooltip:AddLine(r.motion=="in" and L("Расстояние уменьшается") or L("Расстояние увеличивается"),0.75,0.71,0.59) end
-    if not r.demo then
+    if expanded and r.active and r.motion then GameTooltip:AddLine(r.motion=="in" and L("Расстояние уменьшается") or L("Расстояние увеличивается"),0.75,0.71,0.59) end
+    if not r.demo and expanded then
         GameTooltip:AddLine((watched and L("ПКМ: снять метку") or L("ПКМ: опасный"))..L(" / Shift+ПКМ: заметка"),0.72,0.68,0.57)
         if S.Book then GameTooltip:AddLine(L("Alt+ПКМ: полное досье, записи и основания меток"),0.85,0.77,0.59) end
         if S.People then GameTooltip:AddLine(L("Ctrl+ПКМ: уведомления и действия с игроком"),0.85,0.77,0.59) end
+    end
+    if not expanded then
+        if S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) then
+            GameTooltip:AddLine(L("Раньше убивал тебя"),1,0.65,0.35)
+            GameTooltip:AddLine(L("Это история, не новая атака."),0.82,0.77,0.66,true)
+        end
+        if not r.demo then GameTooltip:AddLine(L("Alt+ПКМ: досье / Ctrl+ПКМ: действия"),0.85,0.77,0.59) end
+        GameTooltip:AddLine(L("Зажми Shift для подробностей"),0.72,0.68,0.57)
     end
     GameTooltip:Show()
     self:PositionTooltip()
 end
 function UI:Tooltip(row,owner)
     self:HideTooltip()
-    if not row.record or not S.db.enabled or not S.db.tooltips or S.Context.quiet then return end
+    if self.observationUnavailable or not row.record or not S.db.enabled or not S.db.tooltips or S.Context.quiet then return end
     owner=owner or row.hit
     self.hoverTooltip={row=row,id=row.record.id,owner=owner}
     GameTooltip:SetOwner(owner,"ANCHOR_NONE"); GameTooltip:SetClampedToScreen(true)
@@ -331,20 +364,20 @@ function UI:BuildCollapse()
     bar:SetFrameStrata("MEDIUM");bar:SetHeight(36);bar:SetClampedToScreen(true);bar:SetMovable(true)
     bar:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1})
     bar:SetBackdropColor(0.075,0.056,0.033,0.95);bar:SetBackdropBorderColor(0.44,0.34,0.19,1)
-    local grip=CreateFrame("Frame",nil,bar);grip:SetPoint("TOPLEFT",bar,"TOPLEFT",0,0);grip:SetPoint("TOPRIGHT",bar,"TOPRIGHT",-174,0);grip:SetHeight(36);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
+    local grip=CreateFrame("Frame",nil,bar);grip:SetPoint("TOPLEFT",bar,"TOPLEFT",0,0);grip:SetPoint("TOPRIGHT",bar,"TOPRIGHT",-205,0);grip:SetHeight(36);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function()
         if not S.Combat() and not S.db.locked then bar:StartMoving();UI.dragging=true;UI.dragFrame=bar end
     end)
     grip:SetScript("OnDragStop",function() UI:StopDrag() end)
     self.collapseTitle=text(bar,11,12,-12,{0.92,0.82,0.59});self.collapseTitle:SetText("GANKMARK")
     self.collapseLabel=text(bar,10,0,-13,{0.74,0.68,0.55})
-    self.collapseSound,self.collapseSoundLabel=control(bar,L("Звук"),-119,45,L("Звук тревог. Наблюдение продолжается."),function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
+    self.collapseSound,self.collapseSoundLabel=control(bar,L("Звук"),-150,45,L("Звук тревог. Наблюдение продолжается."),function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
     -- Use the rendered brand width, not the old SENTRY character allocation.
     -- Two anchors reserve a gap at both ends as the window width changes.
     self.collapseLabel:ClearAllPoints()
     self.collapseLabel:SetPoint("TOPLEFT",self.collapseTitle,"TOPRIGHT",10,-1)
     self.collapseLabel:SetPoint("TOPRIGHT",self.collapseSound,"TOPLEFT",-10,-4)
-    control(bar,L("Ж"),-90,24,L("Полевой журнал: люди, заметки и встречи"),function() S.Command("journal") end)
+    control(bar,L("Журнал"),-90,55,L("Полевой журнал: люди, заметки и встречи"),function() S.Command("journal") end)
     control(bar,L("Меню"),-37,48,L("Настройки наблюдения"),function() S.Command("settings") end)
     self.collapseBackground=control(bar,"–",-10,22,L("Свернуть к миникарте: в фоне остаются опасности. ЛКМ по значку — вернуть список."),function() S.Command("minimize") end)
     bar:Hide()
@@ -438,8 +471,8 @@ function UI:UpdateCollapse(total,demo)
     -- empty out of combat would prevent new arrivals from expanding in combat.
     self.collapsed=empty and self.collapseParked or false
     self.visibilityDeferred=visible and S.Combat() and not self.root:IsShown() and not self.backgroundHidden
-    if visible and (self.visibilityDeferred or self.collapseRecoveryPending or (self.collapsed and not self.backgroundHidden)) then
-        self.collapseLabel:SetText(self.visibilityDeferred and L("После боя") or self.collapseRecoveryPending and (L("Игроков: ")..(self.liveCount or 0))
+    if visible and (self.observationUnavailable or self.visibilityDeferred or self.collapseRecoveryPending or (self.collapsed and not self.backgroundHidden)) then
+        self.collapseLabel:SetText(self.observationUnavailable and L("Сбой / Меню") or self.visibilityDeferred and L("После боя") or self.collapseRecoveryPending and (L("Игроков: ")..(self.liveCount or 0))
             or (S.Combat() and (self.staleCount or 0)>0 and (L("Память: ")..self.staleCount) or L("Нет игроков")))
         self.collapseSoundLabel:SetText(S.db.sound and S.db.profile~="silent" and not S.Context:Muted() and L("Звук") or L("Тихо"))
         self.collapseBar:Show()
@@ -457,11 +490,11 @@ function UI:Build()
     self.headerRule=root:CreateTexture(nil,"ARTWORK");self.headerRule:SetPoint("TOPLEFT",root,"TOPLEFT",10,-36);self.headerRule:SetPoint("TOPRIGHT",root,"TOPRIGHT",-10,-36);self.headerRule:SetHeight(1);self.headerRule:SetColorTexture(0.43,0.33,0.18,0.6)
     self.footerRule=root:CreateTexture(nil,"ARTWORK");self.footerRule:SetPoint("BOTTOMLEFT",root,"BOTTOMLEFT",10,31);self.footerRule:SetPoint("BOTTOMRIGHT",root,"BOTTOMRIGHT",-10,31);self.footerRule:SetHeight(1);self.footerRule:SetColorTexture(0.43,0.33,0.18,0.45)
     self.emblem={stroke(root,20,-10,1,18,{0.76,0.61,0.35,1}),stroke(root,14,-18,13,1,{0.76,0.61,0.35,1}),stroke(root,18,-16,5,5,{0.76,0.61,0.35,1}),stroke(root,19,-17,3,3,{0.12,0.08,0.04,1})}
-    local grip=CreateFrame("Frame",nil,root); grip:SetPoint("TOPLEFT",root,"TOPLEFT",0,0); grip:SetPoint("TOPRIGHT",root,"TOPRIGHT",-174,0); grip:SetHeight(34); grip:EnableMouse(true); grip:RegisterForDrag("LeftButton")
+    local grip=CreateFrame("Frame",nil,root); grip:SetPoint("TOPLEFT",root,"TOPLEFT",0,0); grip:SetPoint("TOPRIGHT",root,"TOPRIGHT",-205,0); grip:SetHeight(34); grip:EnableMouse(true); grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function() if not S.Combat() and not S.db.locked then root:SetClampedToScreen(true);root:StartMoving(); UI.dragging=true; UI.dragFrame=root end end)
     grip:SetScript("OnDragStop",function() UI:StopDrag() end)
     self.title=text(root,13,34,-12,{0.92,0.82,0.59}); self.title:SetText("GANKMARK")
-    self.version=text(root,9,112,-16,{0.63,0.53,0.36}); self.version:SetText(S.VERSION)
+    self.version=text(root,9,112,-16,{0.63,0.53,0.36}); self.version:SetText(S.VERSION);self.version:ClearAllPoints();self.version:SetPoint("LEFT",self.title,"RIGHT",6,-2)
     self.subtitle=text(root,11,12,-44,{0.74,0.68,0.55})
     self.rangeHeader=right(root,10,-16,-44,75); self.rangeHeader:SetText(L("ДИСТАНЦИЯ"))
     -- A list filter must never hide the way back to the complete roster.
@@ -489,8 +522,8 @@ function UI:Build()
     -- move any protected row or change the nearest-first ordering.
     self.threat=threatControl(-10);self.threatFiltered=threatControl(-94)
     self.footer=text(root,10,12,-100,{0.68,0.63,0.51})
-    self.sound,self.soundLabel=control(root,L("Звук"),-119,45,L("Звук тревог. В тихом профиле открывает настройки."),function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
-    self.journal=control(root,L("Ж"),-90,24,L("Полевой журнал: люди, заметки и встречи"),function() S.Command("journal") end)
+    self.sound,self.soundLabel=control(root,L("Звук"),-150,45,L("Звук тревог. В тихом профиле открывает настройки."),function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
+    self.journal=control(root,L("Журнал"),-90,55,L("Полевой журнал: люди, заметки и встречи"),function() S.Command("journal") end)
     self.menu=control(root,L("Меню"),-37,48,L("Настройки, поиск и диагностика"),function() S.Command("settings") end)
     self.backgroundButton=control(root,"–",-10,22,L("Свернуть к миникарте: в фоне остаются опасности. ЛКМ по значку — вернуть список."),function() S.Command("minimize") end)
     local function pager(caption,x,delta)
@@ -603,6 +636,7 @@ function UI:Layout()
     self.maximumHeight=reserve
     self.appliedScale=math.min(db.scale,UIParent:GetWidth()/db.width,UIParent:GetHeight()/reserve)
     root:SetScale(self.appliedScale)
+    if db.width>=400 then self.version:Show() else self.version:Hide() end
     root:SetWidth(db.width); root:ClearAllPoints(); root:SetPoint("TOPLEFT",UIParent,"CENTER",db.x,db.y)
     self.subtitle:SetWidth(db.width-110)
     self.footer:ClearAllPoints(); self.footer:SetPoint("BOTTOMLEFT",root,"BOTTOMLEFT",12,11); self.footer:SetWidth(db.width-84)
@@ -678,7 +712,7 @@ function UI:Render(records)
             local relations=not r.demo and S.Features.RelationContext(r.name) or {}
             self:ClassIcon(row,r.class,live)
             row.iconPlate:SetAlpha(live and 0.85 or 0.35);row.rule:SetAlpha(live and 1 or 0.45)
-            local prefix=(self.layoutCompact and r.selected and "> " or "")..(watched and "! " or "")..(relations.favorite and "★ " or "")
+            local prefix=(self.layoutCompact and r.selected and "> " or "")..(watched and "! " or "")..(relations.favorite and "* " or "")
             -- A light tint keeps blue/dark class names readable on both the
             -- ordinary leather and red targeting highlight. Bars keep class RGB.
             row.name:SetText(prefix..(r.name or L("Имя скрыто"))); row.name:SetTextColor(live and (cr*0.72+0.28) or 0.60,live and (cg*0.72+0.28) or 0.57,live and (cb*0.72+0.28) or 0.49)
@@ -692,7 +726,7 @@ function UI:Render(records)
             row.compactState:SetText(not live and L("СНИМОК") or (r.targetsMe and L("НА ТЕБЯ") or (r.selected and L("ЦЕЛЬ") or (watched and L("МЕТКА") or (knownKiller and L("УБИВАЛ") or (r.motion=="in" and L("БЛИЖЕ") or ""))))))
             row.compactState:SetTextColor(r.targetsMe and 1 or 0.92,r.targetsMe and 0.56 or 0.82,r.targetsMe and 0.36 or 0.58)
             row.bg:SetColorTexture(r.targetsMe and 0.20 or (r.selected and 0.16 or 0.070),r.targetsMe and 0.065 or (r.selected and 0.13 or 0.065),r.targetsMe and 0.035 or (r.selected and 0.075 or 0.052),0.95)
-            row.rail:SetColorTexture(live and cr or 0.26,live and cg or 0.32,live and cb or 0.36,live and 0.9 or 0.4)
+            row.rail:SetAlpha(1);row.rail:SetColorTexture(live and cr or 0.26,live and cg or 0.32,live and cb or 0.36,live and 0.9 or 0.4)
             row.bar:SetAlpha(live and 1 or 0.38); row.bar:SetStatusBarColor(cr*0.42,cg*0.42,cb*0.42,1); S.Health.Draw(row,r)
             if can and live and not demo and not S.Click.failed and not self.collapseRecoveryPending and not self.collapseParked then row.ready=true; row.shield:Hide() elseif live and not demo then blocked=blocked+1 end
         else
@@ -715,7 +749,7 @@ function UI:Render(records)
     elseif self.frozen then self.footer:SetText(L("Порядок закреплён / ")..self.page..L(" из ")..pages)
     elseif pages>1 then self.footer:SetText(L("Страница ")..self.page..L(" из ")..pages..L(" / колесо мыши"))
     elseif S.Combat() and self.lastCount<capacity then self.footer:SetText(L("Новые противники появятся здесь"))
-    elseif alive==0 and not demo then self.footer:SetText(L("Ж: открыть полевой журнал"))
+    elseif alive==0 and not demo then self.footer:SetText(L("Журнал: встречи и заметки"))
     else self.footer:SetText(L("ЛКМ: цель / Alt+ПКМ: досье")) end
     self.pagePrev:SetAlpha(self.page>1 and 1 or 0.35);self.pageNext:SetAlpha(self.page<pages and 1 or 0.35)
     self.root:SetBackdropColor(0.035,0.032,0.023,S.db.opacity)

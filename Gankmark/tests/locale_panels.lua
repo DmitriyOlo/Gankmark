@@ -49,6 +49,8 @@ ReloadUI=function() reloads=reloads+1 end
 assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
 assert(loadfile(base.."/Locale.lua"))("Gankmark",S)
 assert(loadfile(base.."/LocalePanels.lua"))("Gankmark",S)
+assert(loadfile(base.."/LocaleAlerts.lua"))("Gankmark",S)
+assert(loadfile(base.."/LocaleMap.lua"))("Gankmark",S)
 assert(loadfile(base.."/Panels.lua"))("Gankmark",S)
 -- Modules load before the persisted language is initialized.
 S.db=S.Settings({notes={["Игрок с Именем"]="Моя русская заметка"}})
@@ -66,8 +68,38 @@ check(P.tabButtons.language.label.text=="Language & news *","unread release has 
 check(P.languageButtons.auto.label.text=="Automatic" and P.languageButtons.ruRU.label.text=="Русский" and P.languageButtons.enUS.label.text=="English","language options identify themselves")
 check(P.languageButtons.enUS.selected and P.languageStatus.text=="Currently: English","persisted English choice is shown after module loading")
 check(P.whatsNew.label.text=="What's new / new version" and not seen,"news is not opened by settings construction")
+check(P.activeTab=="home" and P.tabs.home:IsShown() and not P.tabs.observe:IsShown(),"settings start with everyday choices instead of range internals")
+check(P.tabButtons.home.label.text=="Home" and P.homeProfiles.silent.label.text=="Quiet journal","the landing screen is localized")
+local commands={}
+S.Command=function(command)
+    commands[#commands+1]=command
+    local profile=command:match("^profile (.+)$")
+    if profile then S.db.profile=profile
+    elseif command=="background" then S.db.background=not S.db.background
+    elseif command=="on" then S.db.enabled=true
+    elseif command=="off" then S.db.enabled=false end
+end
+local originalWidth,originalSound,originalRetention=S.db.width,S.db.sound,S.db.retention
+S.db.enabled=false;S.db.background=true
+click(P.homeProfiles.silent)
+check(commands[#commands]=="profile silent" and S.db.profile=="silent","profile cards reuse the existing profile command")
+check(P.homeProfiles.silent.selected and not P.homeProfiles.all.selected and not P.homeProfiles.danger.selected,"exactly the selected profile is highlighted")
+check(not S.db.enabled and S.db.background and S.db.notes==savedNotes and S.db.width==originalWidth and S.db.sound==originalSound and S.db.retention==originalRetention,"profile choice preserves disabled capture, background, personal data and layout")
+check(P.homeBackgroundHelp.text:find("Observation is off",1,true),"off-state guidance does not claim that capture continues")
+click(P.homeBackground)
+check(commands[#commands]=="background" and not S.db.background and not S.db.enabled and S.db.profile=="silent","background action changes presentation without re-enabling capture or changing alert policy")
+click(P.homeObservation)
+check(commands[#commands]=="on" and S.db.enabled and P.homeObservation.selected,"observation changes only by its explicit control")
+click(P.homeAlertSettings)
+check(P.activeTab=="alerts" and not P.tabs.home:IsShown(),"landing shortcut opens the existing alert policy page")
+click(P.mapShortcut);check(commands[#commands]=="map" and P.mapShortcut.label.text=="Encounter map","map is directly discoverable from settings")
+click(P.journalShortcut);check(commands[#commands]=="journal","journal shortcut reuses navigation command")
+click(P.bookExample);check(commands[#commands]=="booktest","demo remains available under journal settings")
+check(P.controlsHelp.helpBody:find("Ctrl+right-click",1,true) and P.controlsHelp.helpBody:find("personal note",1,true),"compact controls help includes personal actions without a permanent dense legend")
+click(P.homeProfiles.all);P:SelectTab("home")
 local sidebar={}
 for _,b in pairs(P.tabButtons) do sidebar[#sidebar+1]=b end
+for _,b in ipairs({P.controlsHelp,P.journalShortcut,P.mapShortcut,P.statisticsButton,P.diagnoseShortcut}) do sidebar[#sidebar+1]=b end
 table.sort(sidebar,function(a,b) return a.points.TOPLEFT.y>b.points.TOPLEFT.y end)
 for i=2,#sidebar do
     check(-sidebar[i-1].points.TOPLEFT.y+sidebar[i-1].h<=-sidebar[i].points.TOPLEFT.y,"sidebar tabs do not overlap")
@@ -115,6 +147,28 @@ S.Memory.ApplyStorageLimits=function(values,confirmed)
     return true
 end
 S.Context={Status=function() return "ready" end};S.UI={}
+local previewNow=100
+local originalNow=S.Now;S.Now=function() return previewNow end
+local previewOK,previewReason=true,nil
+S.Alerts={PreviewSound=function() return previewOK,previewReason end,CategoryLabel=function() return "Targeting you" end}
+click(P.soundPreviews.target)
+check(P.soundStatus.text=="Playing: Targeting you","sound preview gives local success feedback")
+previewOK=false;previewReason="off";click(P.soundPreviews.target)
+check(P.soundStatus.text=="This event is set to No sound.","category silence explains why Listen produced no audio")
+previewReason="muted";S.db.sound=false;click(P.soundPreviews.target)
+check(P.soundStatus.text:find("Sound is off",1,true),"master sound mute gives actionable feedback")
+S.db.sound=true;S.Context.Muted=function() return true end;click(P.soundPreviews.target)
+check(P.soundStatus.text=="Preview paused: ready","preview honors context mute and reports its cause")
+S.Context.Muted=function() return false end;previewReason="unavailable";click(P.soundPreviews.target)
+check(P.soundStatus.text:find("Sound unavailable",1,true),"unavailable audio reports failure without claiming playback")
+previewNow=107
+check(not P:GetPreviewFeedback("sound"),"temporary preview feedback expires without stored preferences")
+S.Alerts=nil;S.Now=originalNow
+GameTooltip={GetOwner=function(self) return self.owner end,SetOwner=function(self,owner) self.owner=owner end,SetText=function(self,value) self.text=value end,AddLine=function(self,value) self.body=value end,Show=function(self) self.shown=true end,Hide=function(self) self.owner=nil;self.shown=false end}
+P.controlsHelp.scripts.OnEnter();check(GameTooltip.owner==P.controlsHelp and GameTooltip.body==P.controlsHelp.helpBody,"controls help can be discovered by hover")
+P.controlsHelp:Hide();check(not GameTooltip.shown,"hiding controls dismisses its owned tooltip")
+P.controlsHelp:Show();click(P.controlsHelp);check(GameTooltip.owner==P.controlsHelp,"controls help also opens on click")
+P.controlsHelp.scripts.OnLeave();check(not GameTooltip.shown,"leaving controls dismisses help")
 S.LayoutValue=function(key) return S.db[key] end
 local function edit(key,value)
     local box=P.storageInputs[key];box:SetText(value);box.scripts.OnTextChanged(box,true)

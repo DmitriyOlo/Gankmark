@@ -174,4 +174,20 @@ check(next(S.db.watchlist)==nil,"all historical paths leave manual watch list un
 reset();a=player();death(a.name,nil,{zone="Азшара",subZone="Храбростан"})
 local locationContext=F.KnownKillerContext(a)
 check(locationContext.zone=="Азшара" and locationContext.subZone=="Храбростан" and locationContext.text:find("Азшара / Храбростан",1,true),"repeat-offender context keeps the confirmed death subzone")
+-- The shared delivery policy may reject this historical warning while a
+-- current-target warning owns the banner. Do not spend a 60-second gap for it.
+reset();a=player();death(a.name)
+local captureAlert=S.Alert;local requests=0
+S.Alert=function(...) requests=requests+1;captureAlert(...);return false,"priority" end
+consume({}, {a})
+check(requests==1 and F.cooldown["known:"..a.name]==nil,"rejected prior-killer delivery consumes no historical cooldown")
+now=109;consume({}, {})
+check(requests==1,"continuous scans do not invent a delayed historical warning")
+S.Alert=captureAlert
+one=consume({returned(a,3)}, {})
+check(one and one.context.knownKiller.victimGUID==me and F.cooldown["known:"..a.name]==109,
+    "genuine later reappearance can warn with the same exact victim evidence")
+now=118
+check(not consume({returned(a,3)}, {}),"accepted historical warning preserves the sixty-second limit")
+check(next(S.db.watchlist)==nil and R.Has(a.name,"killed"),"delivery outcome never changes manual tags or verified death history")
 print("PASS knownkillers: "..checks.." assertions; Lua 5.1.")
