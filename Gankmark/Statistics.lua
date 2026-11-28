@@ -20,12 +20,6 @@ local levelDefinitions={
 local periodLabels={all="Весь архив",today="Сегодня",["7d"]="7 дней",["30d"]="30 дней"}
 local function object(value) value=S.Public(value);return type(value)=="table" and value or nil end
 local function field(t,key) return t and S.Public(t[key]) or nil end
-local function clean(value,limit)
-    value=S.Text(value)
-    if not value then return end
-    value=S.CleanText(value,limit)
-    return value~="" and value or nil
-end
 local function epoch(value)
     value=S.Number(value)
     return value and value>=946684800 and value<=4102444800 and math.floor(value) or nil
@@ -73,11 +67,14 @@ local function recent(a,b)
     -- ties by content so iteration order never changes the shown distribution.
     if (a.class or "")~=(b.class or "") then return (a.class or "")<(b.class or "") end
     if (a.level or 0)~=(b.level or 0) then return (a.level or 0)>(b.level or 0) end
-    return (a.zone or "")<(b.zone or "")
+    if (a.zone or "")~=(b.zone or "") then return (a.zone or "")<(b.zone or "") end
+    return (a.subZone or "")<(b.subZone or "")
 end
 local function rank(a,b)
     if a.count~=b.count then return a.count>b.count end
-    return (a.name or a.label)<(b.name or b.label)
+    local left,right=a.name or a.label,b.name or b.label
+    if left~=right then return left<right end
+    return (a.key or "")<(b.key or "")
 end
 local function namesFrom(counts)
     local rows,names={},{}
@@ -109,10 +106,10 @@ function A.Build(period,data,now)
     local today=civil(now)
     local limits=S.GetStorageLimits(S.db)
     local out={period=period,periodLabel=L(periodLabels[period]),now=now,clockAvailable=today~=nil,
-        summary={encounters=0,players=0,repeatPlayers=0,repeatEncounters=0,repeatPercent=0,zones=0,activeDays=0,knownLevels=0,undated=0},
-        classes={},levels={},zones={},days={},hours={},people={},
+        summary={encounters=0,players=0,repeatPlayers=0,repeatEncounters=0,repeatPercent=0,zones=0,subzones=0,activeDays=0,knownLevels=0,undated=0},
+        classes={},levels={},zones={},subzones={},days={},hours={},people={},
         coverage={archivePeople=0,archiveEvents=0,undated=0,future=0,invalid=0,duplicates=0,ignored=0,
-            unknownClass=0,unknownLevel=0,unknownZone=0,maxEvents=limits.events,
+            unknownClass=0,unknownLevel=0,unknownZone=0,unknownSubZone=0,maxEvents=limits.events,
             maxPeople=limits.people,ttlDays=limits.days,limitedArchive=limits.people>0 or limits.events>0 or limits.days>0,
             rememberJournal=not S.db or S.db.rememberJournal~=false}}
     local summary,coverage=out.summary,out.coverage
@@ -144,7 +141,8 @@ function A.Build(period,data,now)
                 -- A positive sequence identifies one archived event for a
                 -- name. Legacy seq=0 entries remain separate observations.
                 local id=seq and name.."\0"..seq or nil
-                local event={name=name,at=at,seq=seq or 0,zone=clean(field(e,"zone"),100),
+                local zone,subZone=S.LocationParts(field(e,"zone"),field(e,"subZone"))
+                local event={name=name,at=at,seq=seq or 0,zone=zone,subZone=subZone,
                     class=classNames[S.Text(field(e,"class"))] and field(e,"class") or nil,
                     level=integer(field(e,"level"),1,255)}
                 if id and seenSequences[id] then
@@ -156,7 +154,7 @@ function A.Build(period,data,now)
         end
     end
     for _,event in pairs(seenSequences) do selected[#selected+1]=event end
-    local people,zoneRows,activeDays={},{},{}
+    local people,zoneRows,subzoneRows,activeDays={},{},{},{}
     for _,event in ipairs(selected) do
         local at=event.at;local day=civil(at)
         if not at then coverage.undated=coverage.undated+1 end
@@ -187,6 +185,21 @@ function A.Build(period,data,now)
             if not zone.nameCounts[event.name] then zone.players=zone.players+1 end
             zone.nameCounts[event.name]=(zone.nameCounts[event.name] or 0)+1
             if not event.zone then coverage.unknownZone=coverage.unknownZone+1 end
+            -- Length-prefixed parts keep identical subzone names in different
+            -- parent zones separate; missing values have their own typed key.
+            local parent,sub=event.zone or "",event.subZone or ""
+            local subKey="subzone:"..#parent..":"..parent..":"..#sub..":"..sub
+            local subzone=subzoneRows[subKey]
+            if not subzone then
+                local label=event.subZone and S.LocationText(event.zone,event.subZone)
+                    or (event.zone and event.zone.." / "..L("Подзона не записана") or L("Локация неизвестна"))
+                subzone=newRow(subKey,label);subzone.zone=event.zone;subzone.subZone=event.subZone
+                subzone.unknown=not event.subZone;subzone.players=0;subzoneRows[subKey]=subzone
+            end
+            subzone.count=subzone.count+1
+            if not subzone.nameCounts[event.name] then subzone.players=subzone.players+1 end
+            subzone.nameCounts[event.name]=(subzone.nameCounts[event.name] or 0)+1
+            if not event.subZone then coverage.unknownSubZone=coverage.unknownSubZone+1 end
             if day then
                 activeDays[day.ordinal]=true
                 local row=dayRows[day.ordinal]
@@ -233,6 +246,14 @@ function A.Build(period,data,now)
         if not row.unknown then summary.zones=summary.zones+1 end
     end
     table.sort(out.zones,function(a,b)
+        if a.unknown~=b.unknown then return not a.unknown end
+        return rank(a,b)
+    end)
+    for _,row in pairs(subzoneRows) do
+        finish(row,summary.encounters);out.subzones[#out.subzones+1]=row
+        if not row.unknown then summary.subzones=summary.subzones+1 end
+    end
+    table.sort(out.subzones,function(a,b)
         if a.unknown~=b.unknown then return not a.unknown end
         return rank(a,b)
     end)

@@ -32,7 +32,7 @@ local function death(name,victim,options)
     options=options or {};serial=serial+1
     local ok=R.RecordDeath({id="death-"..serial,name=name or "Прежний Убийца",sourceGUID="Player-2-KILLER",
         victimGUID=victim or me,victimName="Мой Персонаж",at=options.at or wall-86400,source=options.source or "death_recap",
-        zone=options.zone or "Старая переправа"})
+        zone=options.zone or "Старая переправа",subZone=options.subZone})
     assert(ok,"test death must pass actual Relations validation")
 end
 local function consume(events,alerts)
@@ -171,4 +171,7 @@ check(not F.IsKnownKiller(a),"invalid fractional count is rejected")
 reset();a=player();death(a.name,nil,{source="party_kill"})
 check(F.IsKnownKiller(a),"valid legacy exact-victim death remains eligible without reactivating capture")
 check(next(S.db.watchlist)==nil,"all historical paths leave manual watch list untouched")
+reset();a=player();death(a.name,nil,{zone="Азшара",subZone="Храбростан"})
+local locationContext=F.KnownKillerContext(a)
+check(locationContext.zone=="Азшара" and locationContext.subZone=="Храбростан" and locationContext.text:find("Азшара / Храбростан",1,true),"repeat-offender context keeps the confirmed death subzone")
 print("PASS knownkillers: "..checks.." assertions; Lua 5.1.")

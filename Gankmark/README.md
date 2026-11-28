@@ -1,4 +1,4 @@
-# Gankmark 0.17.0 — Release
+# Gankmark 0.18.0 — Release
 
 **Remember the name. Watch your back.**
 
@@ -88,6 +88,12 @@ Open **Statistics** in the journal or settings, or enter `/gankmark stats`. Four
 A repeat name has at least two saved encounters in the selected period. Continuous observation is not counted on every scan. Only encounter events contribute to these totals: notes, target selections and manual contacts do not become extra encounters. Undated encounters can appear in the entire archive, but not in dated periods or time charts; future dates are excluded.
 
 **Statistics follow the retained archive and your storage settings.** Defaults are 3,000 profiles and 12,000 mixed events, with no expiry by age. Each limit can be changed or disabled. The footer shows the effective limits; clearing or pruning observation history changes the charts. No database reset is needed for this update.
+
+## Zones and subzones
+
+New encounters save your zone and named subzone separately, for example **Azshara / Valormok**. The journal, dossier, dated memories, confirmed death details and search show this context. Search can also find a retained earlier location after a player was seen elsewhere. Under **Statistics → Locations**, switch between **Zones** and **Subzones** and click a group to see its players.
+
+This is **your location when the observation was recorded**, not the other player's exact position. Moving between subzones does not create another encounter. Empty or duplicate subzone labels are omitted; older records keep their known zone without inventing a subzone. Existing records and storage preferences are preserved. The locations-per-player limit governs the profile's zone list; event subzones follow the event-history limits.
 
 ## Storage you control
 

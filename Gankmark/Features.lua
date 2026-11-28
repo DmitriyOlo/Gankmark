@@ -63,11 +63,12 @@ function F.IsKnownKiller(r) return knownDeath(r)~=nil end
 function F.KnownKillerContext(r)
     local victim,me,name,count,lastAt,source=knownDeath(r)
     if not victim then return nil end
-    local zone=S.CleanText(S.Text(field(victim,"lastZone")) or "",100)
+    local zone,subZone=S.LocationParts(field(victim,"lastZone"),field(victim,"lastSubZone"))
+    local place=S.LocationText(zone,subZone)
     local stamp=S.Text(S.Read(date,"%d.%m.%Y %H:%M",lastAt)) or L("дата недоступна")
     local description=L("Раньше убивал тебя: ")..count..L(". Последняя смерть: ")..stamp
-        ..(zone~="" and (" / "..zone) or "")..". "..L(deathSources[source])..L(". Новая атака не подтверждена.")
-    return {name=name,victimGUID=me,count=count,lastAt=lastAt,zone=zone~="" and zone or nil,source=source,
+        ..(place and (" / "..place) or "")..". "..L(deathSources[source])..L(". Новая атака не подтверждена.")
+    return {name=name,victimGUID=me,count=count,lastAt=lastAt,zone=zone,subZone=subZone,source=source,
         sourceLabel=L(deathSources[source]),text=description}
 end
 function F.IsDanger(r)
@@ -212,11 +213,12 @@ function F.AlertContext(r,kind)
     -- already describe the new observation and cannot tell us the prior one.
     local at,stamp=historicalTime(r.previousEncounterAt)
     if at then
-        local zone=S.CleanText(S.Text(r.previousEncounterZone) or "",100)
+        local zone,subZone=S.LocationParts(r.previousEncounterZone,r.previousEncounterSubZone)
+        local place=S.LocationText(zone,subZone)
         context.previousEncounterAt=at
-        context.previousEncounterZone=zone~="" and zone or nil
+        context.previousEncounterZone=zone;context.previousEncounterSubZone=subZone
         context.previousEncounterText=L("Предыдущее наблюдение: ")..(stamp or L("дата недоступна"))
-            ..(zone~="" and (" / "..zone) or "")
+            ..(place and (" / "..place) or "")
     end
     local detail
     if context.knownKiller then

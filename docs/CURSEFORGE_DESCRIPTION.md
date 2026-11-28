@@ -4,7 +4,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · English / Russian interface · 0.17.0 Release**
+**WoW Forever 1.60.1 · English / Russian interface · 0.18.0 Release**
 
 *Русское описание — ниже.*
 
@@ -17,6 +17,12 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 - **Keep the screen clear.** Use the compact empty panel, screen-edge positioning and **60–160% scale**, within screen limits. Inactive snapshots do not keep the ordinary combat window expanded.
 - **Minimize to the minimap.** The icon is shown by default. Drag it around the minimap; its position is saved. Left-click switches between background mode and the ordinary roster, right-click opens settings, and Shift + left-click opens the journal. Minimizing keeps enabled observation and journal recording running.
 - **Choose what deserves attention.** Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill when that warning is enabled. Ordinary meetings and friendly tags do not trigger danger warnings on their own.
+
+## Zones and subzones
+
+New encounters save your zone and named subzone separately, for example **Azshara / Valormok**. The journal, dossier, dated memories, confirmed death details and search show this context. Search can also find a retained earlier location after a player was seen elsewhere. Under **Statistics → Locations**, switch between **Zones** and **Subzones** and click a group to see its players.
+
+This is **your location when the observation was recorded**, not the other player's exact position. Moving between subzones does not create another encounter. Empty or duplicate subzone labels are omitted; older records keep their known zone without inventing a subzone. Existing records and storage preferences are preserved. The locations-per-player limit governs the profile's zone list; event subzones follow the event-history limits.
 
 ## Choose how much to keep
 
@@ -82,7 +88,7 @@ Counts come from retained encounter events. Unique names are counted once per pe
 
 ## Release and feedback
 
-**0.17.0 uses the Release channel.** The gallery includes new in-game captures of the Russian journal, dossiers and statistics overview, classes, levels and locations, alongside earlier roster and alert screenshots. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
+**0.18.0 uses the Release channel.** The gallery includes new in-game captures of the Russian journal, dossiers and statistics overview, classes, levels and locations, alongside earlier roster and alert screenshots. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -94,7 +100,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Русский / English · 0.17.0 Release**
+**WoW Forever 1.60.1 · Русский / English · 0.18.0 Release**
 
 ## Что умеет Gankmark
 
@@ -105,6 +111,12 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 - **Оставить место для игры.** Пустая панель сворачивается; её можно поставить у края экрана и масштабировать в пределах **60–160%** с учётом размера экрана. Старые снимки не удерживают обычное боевое окно раскрытым.
 - **Свернуть к миникарте.** Значок включён по умолчанию. Перетаскивай его вокруг миникарты: положение сохраняется. ЛКМ переключает фон и обычный список, ПКМ открывает настройки, Shift + ЛКМ — журнал. Сворачивание не отключает включённые наблюдение и запись встреч.
 - **Показывать важное в фоне.** В этом режиме появляются наблюдаемые сейчас игроки, выбравшие тебя целью, отмеченные для ручного наблюдения или подтверждённо убивавшие тебя, если предупреждение включено. Обычные встречи и дружеские метки сами по себе тревогу не вызывают.
+
+## Зоны и подзоны
+
+Новые встречи отдельно сохраняют зону и именованную подзону, например **Азшара / Храбростан**. Место видно в журнале, досье, датированных воспоминаниях, подтверждениях смерти и поиске. Поиск находит и прежнюю сохранённую локацию, даже если позже игрок встретился в другом месте. В **«Статистика → Локации»** переключай **«Зоны / Подзоны»** и нажимай группу, чтобы увидеть игроков.
+
+Это **твоё местоположение в момент записи наблюдения**, а не точные координаты другого игрока. Переход между подзонами не создаёт ещё одну встречу. Пустые и повторяющие зону названия подзон пропускаются; у старых записей остаётся известная зона без выдуманных уточнений. Записи и настройки хранения сохраняются. Лимит локаций на игрока относится к списку зон в профиле; подзоны событий хранятся вместе с историей событий по её лимитам.
 
 ## Выбери, сколько хранить
 
@@ -170,7 +182,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Релиз и обратная связь
 
-**Для версии 0.17.0 выбран канал Release.** В галерее — новые игровые кадры русского журнала, досье и статистики: обзор, классы, уровни и локации, а также прежние снимки списка и уведомлений. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
+**Для версии 0.18.0 выбран канал Release.** В галерее — новые игровые кадры русского журнала, досье и статистики: обзор, классы, уровни и локации, а также прежние снимки списка и уведомлений. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

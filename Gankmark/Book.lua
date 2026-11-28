@@ -56,6 +56,7 @@ function B:RefreshTooltip()
         local body=self:GetNote(self.selected)
         if body~="" then self:Tooltip(owner,L("Личная пометка"),body) else self:HideTooltip() end
     elseif owner==self.storyHit then self:Tooltip(owner,self.storyHeading or L("Наблюдения"),self.fullStory)
+    elseif owner==self.memoryDateHit then self:Tooltip(owner,L("Дата и место записи"),self.fullMemoryDate)
     elseif owner==self.reasonHit then self:Tooltip(owner,L("Основание чёрного списка"),self.drawerReason or self.fullReason)
     elseif owner==self.relationsHit then self:Tooltip(owner,L("Метки и наблюдения"),self:RelationsDetail(self.selected))
     elseif owner.item then self:FeedTooltip(owner)
@@ -123,7 +124,10 @@ function B:Build()
     searchBack:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1});searchBack:SetBackdropColor(0.94,0.87,0.71,1);searchBack:SetBackdropBorderColor(0.62,0.51,0.34,0.8)
     local e=CreateFrame("EditBox",nil,searchBack);self.search=e
     e:SetSize(164,22);e:SetPoint("TOPLEFT",searchBack,"TOPLEFT",8,-3);e:SetAutoFocus(false);e:SetMaxLetters(48);S.Font(e,12);e:SetTextColor(unpack(C.ink))
-    self.searchHint=label(searchBack,L("Имя, класс, твои слова"),8,6,164,16,11,C.muted)
+    self.searchHint=label(searchBack,L("Имя, место, твои слова"),8,6,164,16,11,C.muted)
+    e.tooltipHeading=L("Поиск в журнале");e.tooltipBody=L("Ищи по имени, классу, заметке, зоне или подзоне. Место наблюдения — где находился ты; оно не определяет точное положение другого игрока. В старых записях подзона может отсутствовать.")
+    e:SetScript("OnEnter",function() B:Tooltip(e,e.tooltipHeading,e.tooltipBody) end)
+    e:SetScript("OnLeave",function() B:HideTooltip() end)
     self.searchClear=button(searchBack,"x",180,0,30,function() B.query="";B.page=1;B:ResetEvents();B.search:SetText("");B.searchHint:Show();B:Render() end)
     e:EnableMouseWheel(true);e:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,true) end)
     e:SetScript("OnTextChanged",function(box,user)
@@ -532,7 +536,7 @@ function B:PersonTooltip(row)
     if not row.record then return end
     local p=row.record
     local lines={(S.ClassName and S.ClassName(p.class,p.className) or p.className or L("Класс неизвестен"))..L(" / встреч: ")..(p.encounters or 0),
-        L("Последняя: ")..(p.lastSeen and S.Memory.Age(p.lastSeen) or L("без даты")).." / "..(p.lastZone or L("место не записано")),
+        L("Последняя: ")..(p.lastSeen and S.Memory.Age(p.lastSeen) or L("без даты")).." / "..(S.LocationText(p.lastZone,p.lastSubZone) or L("место не записано")),
         (self:PresenceText(p.name))}
     -- Hover is an overview. Full provenance and authored text stay available
     -- in the dossier and Tags drawer; never duplicate those paragraphs here.
@@ -629,7 +633,7 @@ function B:Feed(name,people)
     if not journal and self.section=="recollections" then
         local entries=self.demo and (self.demoRecollections or {}) or (S.Memory.Recollections and S.Memory.Recollections(name) or {})
         for _,r in ipairs(entries) do
-            if r.name==name then out[#out+1]={kind="recollection",id="memory:"..r.id,name=r.name,at=r.at,day=r.day,zone=r.zone,record=r} end
+            if r.name==name then out[#out+1]={kind="recollection",id="memory:"..r.id,name=r.name,at=r.at,day=r.day,zone=r.zone,subZone=r.subZone,record=r} end
         end
         return out
     end
@@ -637,7 +641,7 @@ function B:Feed(name,people)
     if self.demo then
         episodes={}
         for i,e in ipairs(self:Timeline(name)) do
-            episodes[#episodes+1]={kind="episode",id="demo:"..i..":"..e.name,name=e.name,at=e.at,day=e.day,zone=e.zone,title=self:Describe(e),summary=L("Пример сохранённого эпизода"),events={e},count=1}
+            episodes[#episodes+1]={kind="episode",id="demo:"..i..":"..e.name,name=e.name,at=e.at,day=e.day,zone=e.zone,subZone=e.subZone,title=self:Describe(e),summary=L("Пример сохранённого эпизода"),events={e},count=1}
         end
     elseif S.Memory.Episodes then episodes=S.Memory.Episodes(name) end
     if episodes then
@@ -648,7 +652,7 @@ function B:Feed(name,people)
                 out[#out+1]=ep
                 if self.expanded[ep.id] then
                     for i,e in ipairs(ep.events or {}) do
-                        out[#out+1]={kind="raw",id="raw:"..ep.id..":"..tostring(e.seq or i),name=ep.name,at=e.at,zone=e.zone,event=e,episode=ep}
+                        out[#out+1]={kind="raw",id="raw:"..ep.id..":"..tostring(e.seq or i),name=ep.name,at=e.at,zone=e.zone,subZone=e.subZone,event=e,episode=ep}
                     end
                 end
             end
@@ -666,10 +670,10 @@ function B:FeedTooltip(row)
     if item.kind=="recollection" then
         local r=item.record
         local stamp=r.at and S.Read(date,"%d.%m.%Y %H:%M",r.at)
-        self:Tooltip(row,r.name,(stamp and (L("Дата записи: ")..stamp) or L("Дата записи не сохранена"))..L(" / Записано тобой\n")..text(r.zone).."\n\n"..r.text..(r.editedAt and L("\n\nЗапись отредактирована; дата записи сохранена.") or "")..L("\nНажми, чтобы изменить воспоминание."))
+        self:Tooltip(row,r.name,(stamp and (L("Дата записи: ")..stamp) or L("Дата записи не сохранена"))..L(" / Записано тобой\n")..text(S.LocationText(r.zone,r.subZone)).."\n\n"..r.text..(r.editedAt and L("\n\nЗапись отредактирована; дата записи сохранена.") or "")..L("\nНажми, чтобы изменить воспоминание."))
     elseif item.kind=="episode" then
         local first=item.events and item.events[1]
-        local body=text(item.title).."\n"..text(item.summary).."\n"..text(item.zone)
+        local body=text(item.title).."\n"..text(item.summary).."\n"..text(S.LocationText(item.zone,item.subZone))
         if item.startedAt then body=body.."\n"..(S.Read(date,"%d.%m.%Y %H:%M",item.startedAt) or "") end
         if item.provenance then body=body.."\n"..item.provenance end
         body=body.."\n"..(self.expanded[item.id] and L("Нажми, чтобы свернуть подробности.") or L("Нажми, чтобы раскрыть исходные записи (")..(item.count or #(item.events or {}))..").")
@@ -697,6 +701,10 @@ function B:BuildRecollectionEditor()
     self.memoryClose=button(paper,"x",520,12,32,function() B:CloseRecollection() end)
     self.memoryName=label(paper,"",20,48,532,22,15,C.ink)
     self.memoryDate=label(paper,"",20,76,532,30,11,C.muted,true)
+    local dateHit=CreateFrame("Frame",nil,paper);self.memoryDateHit=dateHit
+    dateHit:SetSize(532,30);dateHit:SetPoint("TOPLEFT",paper,"TOPLEFT",20,-76);dateHit:EnableMouse(true)
+    dateHit:SetScript("OnEnter",function() B:Tooltip(dateHit,L("Дата и место записи"),B.fullMemoryDate) end)
+    dateHit:SetScript("OnLeave",function() B:HideTooltip() end)
     self.memoryInput=rect(paper,20,114,532,194,{0.86,0.79,0.64,0.55},"BORDER")
     local scroll=CreateFrame("ScrollFrame",nil,paper,"UIPanelScrollFrameTemplate");self.memoryScroll=scroll
     scroll:SetSize(500,178);scroll:SetPoint("TOPLEFT",paper,"TOPLEFT",28,-122)
@@ -744,7 +752,9 @@ function B:EditRecollection(record)
     self.memoryDeletePending=false;self.memoryName:SetText(self.memoryTarget)
     local at;if record then at=record.at else at=S.Memory.WallNow and S.Memory.WallNow() end
     local stamp=at and S.Read(date,"%d.%m.%Y %H:%M",at)
-    self.memoryDate:SetText((stamp and (L("Дата записи: ")..stamp) or (record and L("Дата записи не сохранена") or L("Дата записи появится при сохранении")))..(record and record.zone and " / "..record.zone or "")..(record and L("\nРедактирование сохраняет исходную дату записи.") or L("\nНовая датированная запись о встрече.")))
+    local location=record and S.LocationText(record.zone,record.subZone)
+    self.fullMemoryDate=(stamp and (L("Дата записи: ")..stamp) or (record and L("Дата записи не сохранена") or L("Дата записи появится при сохранении")))..(location and " / "..location or "")..(record and L("\nРедактирование сохраняет исходную дату записи.") or L("\nНовая датированная запись о встрече."))
+    self.memoryDate:SetText(self:CompactText(self.fullMemoryDate,2,532))
     self.memoryBaseText=(record and record.text) or ""
     self.memoryLoading=true;self.memoryEdit:SetText(self.drafts[self.memoryKey] or self.memoryBaseText);self.memoryLoading=false
     if self.memoryScroll.SetVerticalScroll then self.memoryScroll:SetVerticalScroll(0) end
@@ -776,7 +786,8 @@ function B:Describe(e)
 end
 function B:EventDetail(e)
     local when=self.demo and (e.day or L("Пример")) or (e.at and S.Read(date,"%d.%m.%Y %H:%M:%S",e.at) or L("Время не записано"))
-    return (when or L("Время не записано")).."\n"..self:Describe(e).."\n"..text(e.zone)
+    local place=S.LocationText(e.zone,e.subZone)
+    return (when or L("Время не записано")).."\n"..self:Describe(e).."\n"..(place or L("Место не записано"))..(place and L("\nМесто твоего наблюдения; не точная позиция игрока.") or "")
 end
 function B:PaintPerson(b)
     local selected=b.record and b.record.name==self.selected and self.mode=="dossier"
@@ -827,10 +838,13 @@ function B:RenderFeed(p,people,journal)
             elseif item.kind=="recollection" then
                 local preview=self:CompactText(item.record.text,2,394)
                 title,body=preview:match("^([^\n]*)\n?(.*)$")
-                if not body or body=="" then body=L("Записано тобой")..(item.zone and " / "..item.zone or "") end
+                if not body or body=="" then
+                    local place=S.LocationText(item.zone,item.subZone)
+                    body=L("Записано тобой")..(place and " / "..place or "")
+                end
             else
                 title=journal and ((item.kind=="raw" and "  " or "")..self:Describe(e)) or self:Describe(e)
-                body=e.zone or L("Место не записано")
+                body=S.LocationText(e.zone,e.subZone) or L("Место не записано")
                 if journal and item.kind~="raw" then title=e.name;body=self:Describe(e) end
             end
             if journal then
@@ -838,9 +852,10 @@ function B:RenderFeed(p,people,journal)
                 row.title:ClearAllPoints();row.title:SetPoint("TOPLEFT",row,"TOPLEFT",12,-19);row.title:SetWidth(item.kind=="episode" and 410 or 496)
                 row.body:ClearAllPoints();row.body:SetPoint("TOPLEFT",row,"TOPLEFT",12,-36);row.body:SetWidth(item.kind=="episode" and 410 or 496)
                 row.dot:ClearAllPoints();row.dot:SetPoint("TOPLEFT",row,"TOPLEFT",1,-25)
-                local heading=day..(item.zone and item.zone~="" and (" / "..item.zone) or "")
+                local place=S.LocationText(item.zone,item.subZone)
+                local heading=day..(place and (" / "..place) or "")
                 if item.kind=="raw" then heading=L("Исходная запись / ")..(item.at and S.Read(date,"%H:%M:%S",item.at) or day) end
-                row.stamp:SetText(heading~=previousDay and heading or "");previousDay=heading
+                row.stamp:SetText(heading~=previousDay and self:CompactText(heading,1,508) or "");previousDay=heading
                 if item.kind=="episode" then row.openPerson:Show() end
             else
                 row.stamp:ClearAllPoints();row.stamp:SetPoint("TOPLEFT",row,"TOPLEFT",0,-3);row.stamp:SetWidth(91)

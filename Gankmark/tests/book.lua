@@ -584,6 +584,40 @@ do
     click(B.tabStatistics);check(command=="stats","book statistics shortcut requests actual archive statistics")
     S.Command=previous
 end
+-- Zone/subzone pairs stay attached to the original observation at every
+-- reading surface. Long names are compact on paper and complete on hover.
+do
+    local oldFeed=episodeFeed
+    local place,sub="Azshara","Haldarr Encampment"
+    local ev={seq=8201,name="Scout 1",kind="target",at=wall,zone=place,subZone=sub}
+    episodeFeed={{kind="episode",id="subzone:1",seq=8201,name="Scout 1",at=wall,zone=place,subZone=sub,title="A local encounter",summary="Observed here",count=1,events={ev}}}
+    B:Open(nil,false);B:ClearFilters()
+    check(B.eventRows[1].stamp.text:find(place.." / "..sub,1,true),"journal date header includes the recorded zone and subzone")
+    B.eventRows[1].scripts.OnEnter()
+    check(table.concat(GameTooltip.lines,"\n"):find(place.." / "..sub,1,true),"episode hover preserves its complete recorded location")
+    B.eventRows[1].scripts.OnLeave()
+    click(B.eventRows[1])
+    check(B.eventRows[2].item.subZone==sub and B.eventRows[2].body.text==place.." / "..sub,"expanded raw row retains and displays its own subzone")
+    check(B:EventDetail(ev):find(place.." / "..sub,1,true) and B:EventDetail(ev):find("твоего наблюдения",1,true),"raw event detail identifies the observer location")
+    check(not B:EventDetail({name="Scout 1",kind="target",at=wall,zone=place}):find(sub,1,true),"legacy zone-only event never borrows another event's subzone")
+    B:Open("Scout 1")
+    local person=B:Person("Scout 1");local oldZone,oldSub=person.lastZone,person.lastSubZone
+    person.lastZone=place;person.lastSubZone=sub;B:Render();B:PersonTooltip(B.rows[1])
+    check(table.concat(GameTooltip.lines,"\n"):find(place.." / "..sub,1,true),"person hover shows last observed zone and subzone together")
+    person.lastZone=oldZone;person.lastSubZone=oldSub;B:HideTooltip()
+    local record={id=9001,name="Scout 1",at=wall,zone=place,subZone="Long "..string.rep("Valley",15),text="Saved here"}
+    B:EditRecollection(record)
+    local _,lineBreaks=B.memoryDate.text:gsub("\n","")
+    check(lineBreaks<2 and B.memoryDate.text:find("...",1,true),"long recollection locations fit the editor's two-line metadata area")
+    B.memoryDateHit.scripts.OnEnter()
+    check(table.concat(GameTooltip.lines,"\n"):find(record.subZone,1,true),"recollection metadata hover retains the complete long subzone")
+    B.memoryDateHit.scripts.OnLeave();B:CloseRecollection(true)
+    B:FeedTooltip({item={kind="recollection",record={name="Scout 1",at=wall,zone=place,subZone=sub,text="Saved here"}},IsShown=function() return true end})
+    check(table.concat(GameTooltip.lines,"\n"):find(place.." / "..sub,1,true),"authored-memory hover retains its captured subzone")
+    B:HideTooltip();B.search.scripts.OnEnter()
+    check(table.concat(GameTooltip.lines,"\n"):find("подзоне",1,true),"search explains the newly available zone and subzone matching")
+    B.search.scripts.OnLeave();episodeFeed=oldFeed;B:Open(nil,false)
+end
 UIParent:SetSize(800,600);B:Open(nil,false);check(B.root.scale<1 and 860*B.root.scale<=768 and 592*B.root.scale<=568,"small viewport fits all controls")
 B.grip.scripts.OnDragStart();check(B.root.moving,"cover drag begins");B.grip.scripts.OnDragStop();check(not B.root.moving,"cover drag ends")
 people={};events={};episodeFeed={};B.selected=nil;B:Open(nil,false)

@@ -2095,4 +2095,21 @@ S.Command("knownkillers off")
 check(S.db.warnKnownKillers==false and S.db.relations==retainedRelations,"command disables only historic-killer warnings without deleting relationship data")
 S.Command("knownkillers on")
 check(S.db.warnKnownKillers==true and S.db.relations==retainedRelations,"command re-enables historic-killer warnings with the same saved evidence")
+-- The client's own location snapshot is optional, public and clean.
+do
+    local oldReal,oldZone,oldSub=GetRealZoneText,GetZoneText,GetSubZoneText
+    GetRealZoneText=function() return "  Азшара  " end
+    GetZoneText=function() return "fallback" end
+    GetSubZoneText=function() return " Храбростан " end
+    local zone,sub=S.LocationSnapshot()
+    check(zone=="Азшара" and sub=="Храбростан" and S.LocationText(zone,sub)=="Азшара / Храбростан","capture distinct clean zone and subzone labels")
+    GetSubZoneText=function() return "Азшара" end
+    zone,sub=S.LocationSnapshot();check(sub==nil and S.LocationText(zone,sub)=="Азшара","duplicate subzone label is omitted")
+    GetRealZoneText=function() error("unavailable") end
+    GetSubZoneText=function() return secret end
+    zone,sub=S.LocationSnapshot();check(zone=="fallback" and sub==nil,"public zone fallback handles throwing and secret APIs")
+    GetZoneText=nil;GetSubZoneText=function() return "orphan" end
+    zone,sub=S.LocationSnapshot();check(zone==nil and sub==nil,"missing parent zone cannot misattribute orphan subzone")
+    GetRealZoneText,GetZoneText,GetSubZoneText=oldReal,oldZone,oldSub
+end
 print("PASS: "..checks.." assertions; Lua ".._VERSION..". Client security and actual targeting remain untested.")

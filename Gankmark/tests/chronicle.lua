@@ -2,18 +2,19 @@
 local base=arg and arg[1] or "."
 local checks=0
 local function check(ok,why) assert(ok,why);checks=checks+1 end
-local wall,mono,zone=1800000000,100,"Красногорье"
+local wall,mono,zone,sub=1800000000,100,"Красногорье",nil
 local secret=setmetatable({},{__tostring=function() error("secret string") end,__index=function() error("secret index") end})
 issecretvalue=function(value) return rawequal(value,secret) end
 GetServerTime=function() return wall end
 GetTime=function() return mono end
 GetRealZoneText=function() return zone end
+GetSubZoneText=function() return sub end
 date=os.date
 local S={};assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
 assert(loadfile(base.."/Memory.lua"))("Gankmark",S)
 local M=S.Memory
 local function reset()
-    wall=1800000000;mono=100;zone="Красногорье"
+    wall=1800000000;mono=100;zone="Красногорье";sub=nil
     S.db=S.Settings({archivePeople=300,archiveEvents=600,archiveDays=30,archiveZones=12,archiveRecollections=200});M.Initialize();S.Blacklist=nil
 end
 local function advance(n) mono=mono+n;wall=wall and wall+n end
@@ -175,4 +176,35 @@ wall=1800000000;zone="Зона";local original=M.SaveRecollection("Ход Час
 wall=wall-3600;local edited=M.SaveRecollection(original.name,"Исправлено после перевода часов",original.id)
 check(edited.at==original.at and M.Get(original.name).encounters==0,"clock rollback cannot rewrite creation time or manufacture a new meeting")
 check(M.Age(edited.at)~="только что","future timestamp is not presented as a current event after clock rollback")
+-- Authored memory location is a creation-time snapshot, preserved on edits.
+reset();zone="Азшара";sub="Храбростан"
+local locatedMemory=M.SaveRecollection("Память Места","Запомнил у дороги")
+check(locatedMemory.zone==zone and locatedMemory.subZone==sub,"authored memory captures current zone and subzone")
+local memoryEpoch=locatedMemory.at
+advance(30);zone="Степи";sub="Перекрёсток"
+local editedMemory=M.SaveRecollection(locatedMemory.name,"Уточнил слова",locatedMemory.id)
+check(editedMemory.at==memoryEpoch and editedMemory.zone=="Азшара" and editedMemory.subZone=="Храбростан",
+    "editing personal writing preserves original place and time")
+S.db.recollections=M.SanitizeRecollections(S.db.recollections);M.Initialize()
+check(M.Recollections(locatedMemory.name)[1].subZone=="Храбростан" and #M.People("Храбростан")==1,
+    "saved authored subzone survives reload and is searchable without observations")
+check(M.Export(locatedMemory.name):find("Азшара / Храбростан",1,true),"authored export includes original subzone")
+local legacyMemo=M.SanitizeRecollections({entries={{id=1,name="Старая Память",text="Старая запись",zone="Азшара"}}})
+check(legacyMemo.entries[1].subZone==nil,"old authored record never borrows current subzone")
+local badMemo=M.SanitizeRecollections({entries={
+    {id=1,name="Секретное Место",text="Запись",zone="Азшара",subZone=secret},
+    {id=2,name="Дубль Места",text="Запись",zone="Азшара",subZone="Азшара"},
+    {id=3,name="Без Зоны",text="Запись",subZone="Случайная подзона"}}})
+for _,entry in ipairs(badMemo.entries) do check(entry.subZone==nil,"invalid or unpaired authored subzone is not saved") end
+reset();zone="Азшара";sub="Храбростан";M.Update({player("Эпизод Места")})
+sub="Медвежий угол";advance(1);M.Update({player("Эпизод Места",true)})
+local placeEpisode=M.Episodes("Эпизод Места")[1]
+check(placeEpisode.zone==zone and placeEpisode.subZone==sub and placeEpisode.title:find("Азшара / Медвежий угол",1,true),
+    "episode displays paired location from its latest constituent observation")
+check(placeEpisode.events[2].subZone=="Храбростан" and placeEpisode.events[1].subZone=="Медвежий угол",
+    "episode expansion preserves each original event's distinct subzone")
+zone="Красногорье";sub="";M.Update({});advance(120);M.Update({player("Эпизод Места",true)})
+check(M.Episodes("Эпизод Места")[1].zone==zone and M.Episodes("Эпизод Места")[1].subZone==nil,
+    "episode without subzone never reuses a previous encounter's subzone")
+
 print("Chronicle: "..checks.." checks passed")

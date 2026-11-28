@@ -1,6 +1,6 @@
 local addonName,S=...
 local L=S.L or function(text) return text end
-local T={page="overview",period="7d",zonePage=1,drawerPage=1,WIDTH=940,HEIGHT=650}
+local T={page="overview",period="7d",locationMode="zones",zonePage=1,drawerPage=1,WIDTH=940,HEIGHT=650}
 S.StatisticsUI=T
 local white="Interface\\Buttons\\WHITE8X8"
 local C={ink={0.20,0.16,0.11},muted={0.34,0.28,0.20},rust={0.49,0.20,0.12},gold={0.68,0.50,0.24},paper={0.91,0.85,0.72},light={0.96,0.91,0.80},leather={0.16,0.12,0.085},teal={0.18,0.40,0.40},track={0.79,0.71,0.56}}
@@ -61,6 +61,7 @@ local function barRow(parent,x,y,w,h,labelWidth)
     local b=CreateFrame("Button",nil,parent);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y);b:SetSize(w,h)
     b.name=label(b,"",0,1,labelWidth,h-2,12,C.ink);b.track=rect(b,labelWidth+8,6,w-labelWidth-98,8,C.track)
     b.fill=rect(b,labelWidth+8,6,1,8,C.teal,"ARTWORK");b.value=label(b,"",w-83,0,83,h-2,12,C.ink);b.value:SetJustifyH("RIGHT")
+    b.place=label(b,"",0,15,labelWidth,12,10,C.muted);b.place:Hide()
     b.trackWidth=w-labelWidth-98;hover(b)
     b:SetScript("OnClick",function() if b.record and b.record.count>0 then T:OpenGroup(b.group,b.record) end end)
     return b
@@ -68,10 +69,16 @@ end
 local function paintBar(b,row,total,color,group)
     b.record=row;b.group=group;shown(b,row~=nil)
     if not row then return end
-    b.name:SetText(row.label);b.value:SetText(whole(row.count).." / "..pct(row.percent));local ratio=total>0 and math.min(1,row.count/total) or 0
+    local detailed=group=="subzones"
+    b.name:SetHeight(detailed and 14 or b:GetHeight()-2)
+    S.Font(b.name,detailed and 11 or 12)
+    b.name:SetText(detailed and (row.subZone or L("Подзона не записана")) or row.label)
+    b.place:SetText(row.zone or L("Локация неизвестна"));shown(b.place,detailed)
+    b.value:SetText(whole(row.count).." / "..pct(row.percent));local ratio=total>0 and math.min(1,row.count/total) or 0
     b.fill:SetWidth(math.max(1,b.trackWidth*ratio));shown(b.fill,ratio>0);color=color or C.teal;b.fill:SetColorTexture(color[1],color[2],color[3],1)
     b.tipTitle=row.label
-    b.tipBody=(group=="zones" and (whole(row.count)..L(" сохранённых встреч / ")..whole(row.players)..L(" уникальных имён.")) or (whole(row.count)..L(" уникальных имён / ")..pct(row.percent)..L(" выборки.")))..L("\nНажми, чтобы посмотреть имена.")
+    b.tipBody=((group=="zones" or group=="subzones") and (whole(row.count)..L(" сохранённых встреч / ")..whole(row.players)..L(" уникальных имён.")) or (whole(row.count)..L(" уникальных имён / ")..pct(row.percent)..L(" выборки.")))..L("\nНажми, чтобы посмотреть имена.")
+    if detailed then b.tipBody=b.tipBody..L("\nТвоя подзона при начале встречи; точное положение другого игрока неизвестно.") end
     b:SetAlpha(row.count>0 and 1 or 0.60)
 end
 local function dayChart(parent,x,y,w,h)
@@ -166,7 +173,11 @@ function T:Build()
     rect(p,466,230,396,1,{0.56,0.45,0.28,0.45},"ARTWORK")
     self.populationFoot=label(p,"",0,298,872,34,11,C.muted,true)
     p=self.pages.locations
-    label(p,L("ГДЕ ПЕРЕСЕКАЛИСЬ ПУТИ"),0,0,558,23,15,C.ink);label(p,L("Встречи / доля от всех встреч периода"),0,28,558,17,11,C.muted)
+    label(p,L("ГДЕ ПЕРЕСЕКАЛИСЬ ПУТИ"),0,0,305,23,15,C.ink)
+    self.locationModes={}
+    self.locationModes.zones=button(p,L("Зоны"),320,0,108,function() T:SetLocationMode("zones") end)
+    self.locationModes.subzones=button(p,L("Подзоны"),440,0,110,function() T:SetLocationMode("subzones") end)
+    label(p,L("Встречи / доля от всех встреч периода"),0,33,558,17,11,C.muted)
     self.zoneRows={};for i=1,8 do self.zoneRows[i]=barRow(p,0,56+(i-1)*29,550,28,226) end
     self.zonePrev=button(p,"<",0,301,32,function() T.zonePage=math.max(1,T.zonePage-1);T:Render() end)
     self.zoneNext=button(p,">",518,301,32,function() T.zonePage=T.zonePage+1;T:Render() end)
@@ -175,7 +186,7 @@ function T:Build()
     self.zoneLead=label(z,"",16,49,258,60,21,C.ink,true);self.zoneLeadCount=label(z,"",16,122,258,37,25,C.rust)
     self.zoneLeadPeople=label(z,"",16,163,258,39,12,C.muted,true)
     rect(z,16,219,258,1,{0.56,0.45,0.28,0.30},"ARTWORK")
-    label(z,L("Локация записывается при новой встрече. Переходы внутри неё не добавляют встреч. Частота не означает опасность."),16,237,258,75,12,C.muted,true)
+    label(z,L("Твоё место при начале встречи. Переходы не добавляют встреч. Старые записи без подзоны не дополняются."),16,237,258,75,12,C.muted,true)
     self.zoneLeadHint=z;hover(z)
     p=self.pages.activity
     label(p,L("КАЛЕНДАРЬ ВСТРЕЧ"),0,0,872,23,15,C.ink);self.activityCaption=label(p,"",0,29,872,18,11,C.muted)
@@ -203,6 +214,9 @@ function T:BuildDrawer()
     if d.SetFrameLevel and self.root.GetFrameLevel then d:SetFrameLevel(self.root:GetFrameLevel()+20) end
     rect(d,0,0,872,337,C.light);rect(d,0,0,872,3,C.gold,"ARTWORK")
     self.drawerTitle=label(d,"",18,17,790,26,19,C.ink);self.drawerInfo=label(d,"",18,49,790,34,12,C.muted,true)
+    -- A long zone/subzone pair can exceed the title line. Keep the complete
+    -- label available in a wrapped tooltip instead of relying on truncation.
+    self.drawerTitleHover=frame(d,18,13,790,32);hover(self.drawerTitleHover)
     self.drawerClose=button(d,"x",824,13,30,function() T:CloseGroup() end)
     self.drawerRows={}
     for i=1,8 do
@@ -223,6 +237,10 @@ function T:SetPeriod(period)
     if not self.periodButtons or not self.periodButtons[period] then return end
     self.period=period;self.zonePage=1;self:CloseGroup();self.data=nil;self:Render()
 end
+function T:SetLocationMode(mode)
+    if mode~="zones" and mode~="subzones" then return end
+    self.locationMode=mode;self.zonePage=1;self:CloseGroup();self:Render()
+end
 function T:OpenGroup(kind,row)
     if not row or not row.names or #row.names==0 then return end
     self:HideTooltip();self.group={kind=kind,key=row.key};self.drawerPage=1;self:RenderDrawer()
@@ -237,12 +255,14 @@ function T:RenderDrawer()
     if not row or not row.names or #row.names==0 then self:CloseGroup();return end
     self.drawerTitle:SetText(row.label)
     self.drawerInfo:SetText(whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")..L(". Нажми имя, чтобы открыть досье."))
+    self.drawerTitleHover.tipTitle=(self.group.kind=="zones" or self.group.kind=="subzones") and L("Локации") or L("Статистика")
+    self.drawerTitleHover.tipBody=row.label.."\n"..whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")
     local pagesCount=math.max(1,math.ceil(#row.names/8));self.drawerPage=math.max(1,math.min(self.drawerPage,pagesCount))
     local byName={};for _,p in ipairs(self.data.people or {}) do byName[p.name]=p end
     for i,b in ipairs(self.drawerRows) do
         local name=row.names[(self.drawerPage-1)*8+i];b.personName=name;shown(b,name~=nil)
         if name then
-            local p=byName[name] or {};local here=self.group.kind=="zones" and row.encountersByName and row.encountersByName[name]
+            local p=byName[name] or {};local here=(self.group.kind=="zones" or self.group.kind=="subzones") and row.encountersByName and row.encountersByName[name]
             b.label:SetText(name);b.meta:SetText(whole(here or p.count)..(here and L(" встреч здесь / ур. ") or L(" встреч за период / ур. "))..(p.level and whole(p.level) or L("неизвестен")))
             b.tipTitle=name;b.tipBody=L("Открыть досье. Уровень — последний известный за выбранный период; в досье сведения могут быть новее.")
         end
@@ -313,14 +333,23 @@ function T:RenderPopulation(data)
     self.populationFoot:SetText(L("Неизвестный класс: ")..whole(data.coverage.unknownClass)..L(" имён / неизвестный уровень: ")..whole(data.coverage.unknownLevel)..L(". Доли включают неизвестное; среднее — только известные уровни."))
 end
 function T:RenderLocations(data)
-    local pagesCount=math.max(1,math.ceil(#data.zones/8));self.zonePage=math.max(1,math.min(self.zonePage,pagesCount))
-    for i,b in ipairs(self.zoneRows) do paintBar(b,data.zones[(self.zonePage-1)*8+i],data.summary.encounters,C.teal,"zones") end
+    local mode=self.locationMode=="subzones" and "subzones" or "zones"
+    local rows=data[mode] or {}
+    for key,b in pairs(self.locationModes) do selectButton(b,key==mode) end
+    local pagesCount=math.max(1,math.ceil(#rows/8));self.zonePage=math.max(1,math.min(self.zonePage,pagesCount))
+    for i,b in ipairs(self.zoneRows) do paintBar(b,rows[(self.zonePage-1)*8+i],data.summary.encounters,C.teal,mode) end
     self.zonePager:SetText(whole(self.zonePage).." / "..whole(pagesCount)..L(" — нажми локацию, чтобы увидеть имена"))
     self.zonePrev:SetAlpha(self.zonePage>1 and 1 or 0.35);self.zoneNext:SetAlpha(self.zonePage<pagesCount and 1 or 0.35)
-    local top;for _,z in ipairs(data.zones) do if not z.unknown then top=z;break end end
-    self.zoneLead:SetText(top and top.label or L("Локация неизвестна"));self.zoneLeadCount:SetText(top and whole(top.count)..L(" встреч") or L("Нет данных"))
-    self.zoneLeadPeople:SetText(top and whole(top.players)..L(" уникальных имён\n")..pct(top.percent)..L(" всех встреч за период") or whole(data.coverage.unknownZone)..L(" встреч без записанной локации"))
-    self.zoneLeadHint.tipTitle=top and top.label or L("Место не записано");self.zoneLeadHint.tipBody=L("Одно имя может встречаться в нескольких локациях. Поэтому сумму уникальных имён по локациям нельзя считать общим числом игроков.")
+    local top;for _,z in ipairs(rows) do if not z.unknown then top=z;break end end
+    S.Font(self.zoneLead,mode=="subzones" and 16 or 21)
+    self.zoneLead:SetText(top and top.label or (mode=="subzones" and L("Подзона не записана") or L("Локация неизвестна")))
+    self.zoneLeadCount:SetText(top and whole(top.count)..L(" встреч") or L("Нет данных"))
+    local missing=mode=="subzones" and data.coverage.unknownSubZone or data.coverage.unknownZone
+    self.zoneLeadPeople:SetText(top and whole(top.players)..L(" уникальных имён\n")..pct(top.percent)..L(" всех встреч за период")
+        or whole(missing)..(mode=="subzones" and L(" встреч без записанной подзоны") or L(" встреч без записанной локации")))
+    self.zoneLeadHint.tipTitle=top and top.label or L("Место не записано")
+    self.zoneLeadHint.tipBody=L("Одно имя может встречаться в нескольких локациях. Поэтому сумму уникальных имён по локациям нельзя считать общим числом игроков.")
+        ..L("\nЭто твоё место при начале встречи, а не точное положение другого игрока. Частота не означает опасность.")
 end
 function T:RenderActivity(data)
     paintDays(self.activityDays,data.days,self.period)

@@ -16,8 +16,8 @@ S.db={rememberJournal=true}
 S.Memory={MAX_EVENTS=600,MAX_PEOPLE=300,TTL=30*86400,revision=1,WallNow=function() return now end}
 assert(loadfile(base.."/Statistics.lua"))("Gankmark",S)
 local A=S.Statistics
-local function encounter(name,when,class,level,zone,seq)
-    return {kind="encounter",name=name,at=when,class=class,level=level,zone=zone,seq=seq}
+local function encounter(name,when,class,level,zone,seq,subZone)
+    return {kind="encounter",name=name,at=when,class=class,level=level,zone=zone,seq=seq,subZone=subZone}
 end
 local function find(rows,key) for _,row in ipairs(rows) do if row.key==key or row.name==key then return row end end end
 local function sum(rows,key) local n=0;for _,row in ipairs(rows) do n=n+(row[key or "count"] or 0) end;return n end
@@ -169,6 +169,50 @@ check(find(colliding.zones,"zone:UNKNOWN") and not find(colliding.zones,"zone:UN
 check(find(colliding.zones,"unknown") and find(colliding.zones,"unknown").unknown,"unknown location has a distinct typed key and flag")
 equal(find(colliding.zones,"zone:UNKNOWN").encountersByName.NamedZone,1,"typed key resolves the real zone's exact name group")
 equal(find(colliding.zones,"unknown").encountersByName.NamedZone,nil,"unknown group cannot leak the named location's players")
+
+local places={people={Legacy={lastZone="Azshara",lastSubZone="Invented"}},events={
+    encounter("Alpha",now,"MAGE",40,"Azshara",1,"Camp"),
+    encounter("Alpha",now-10,"MAGE",40,"Azshara",2,"Camp"),
+    encounter("Beta",now,"WARRIOR",60,"Barrens",3,"Camp"),
+    encounter("Legacy",now,nil,nil,"Azshara",4),
+    encounter("Empty",now,nil,nil,"Barrens",5,"  "),
+    encounter("Same",now,nil,nil,"Azshara",6,"Azshara"),
+    encounter("Secret",now,nil,nil,"Azshara",7,secret),
+    encounter("Orphan",now,nil,nil,nil,8,"Camp"),
+    encounter("Old",at(2026,11,27,11),nil,nil,"Azshara",9,"OldCamp"),
+    encounter("Undated",nil,nil,nil,"Azshara",10,"Timeless"),
+}}
+local placesBefore=copy(places)
+local sub=A.Build("today",places,now)
+local function place(rows,zone,subZone)
+    for _,row in ipairs(rows) do if row.zone==zone and row.subZone==subZone then return row end end
+end
+equal(sub.summary.encounters,8,"subzones partition existing encounters without adding counts")
+equal(sum(sub.subzones),sub.summary.encounters,"unknown subzones remain in the encounter denominator")
+equal(sub.summary.zones,2,"subzones do not inflate zone summary")
+equal(sub.summary.subzones,2,"known subzone count uses zone and subzone pairs")
+equal(#sub.subzones,5,"missing subzone is grouped separately within each parent zone")
+equal(sub.coverage.unknownSubZone,5,"missing, blank, duplicated, hidden and orphan subzones remain unknown")
+local azCamp=place(sub.subzones,"Azshara","Camp");local barrensCamp=place(sub.subzones,"Barrens","Camp")
+check(azCamp and barrensCamp and azCamp.key~=barrensCamp.key,"same-named subzones in different zones have distinct identities")
+equal(azCamp.count,2,"subzone count includes retained repeated encounters")
+equal(azCamp.players,1,"subzone unique names exclude repeated observations")
+equal(azCamp.names[1],"Alpha","subzone drilldown preserves exact observed identity")
+equal(azCamp.encountersByName.Alpha,2,"subzone drilldown reports local encounters")
+equal(azCamp.encountersByName.Beta,nil,"subzone drilldown excludes same-named subzone in another zone")
+near(azCamp.percent,25,"subzone percentages include unrecorded subzones in denominator")
+equal(azCamp.label,"Azshara / Camp","subzone label includes its parent zone")
+equal(place(sub.subzones,"Azshara",nil).count,3,"older records do not borrow subzone from current profiles")
+check(place(sub.subzones,nil,nil).unknown,"orphan subzone is not presented as a known location")
+equal(A.Build("all",places,now).summary.subzones,4,"all archive includes old and undated known subzones")
+check(not place(sub.subzones,"Azshara","OldCamp"),"subzones respect the selected calendar period")
+check(unchanged(places,placesBefore),"statistics never fills or edits stored subzones")
+local ambiguous=A.Build("all",{events={
+    encounter("First",now,nil,nil,"A / B",1,"C"),
+    encounter("Second",now,nil,nil,"A",2,"B / C"),
+}},now)
+equal(#ambiguous.subzones,2,"display separators cannot merge distinct zone-subzone pairs")
+check(ambiguous.subzones[1].key~=ambiguous.subzones[2].key,"pair keys remain unambiguous even for identical display labels")
 
 local corrupt={people={Good={},[1]={},Secret=secret},events={
     secret,{},encounter("bad/name",now,"MAGE",50,"Zone",1),

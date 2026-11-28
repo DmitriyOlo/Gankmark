@@ -104,7 +104,7 @@ function C.FromRecap(events,death)
         or bitSet(flags,1) or bitSet(flags,2) or bitSet(flags,4) then return nil,"non_player" end
     local name=fullName(source)
     if not name then return nil,"unknown_name" end
-    return {id=death.id,name=name,at=death.at,zone=death.zone,source="death_recap",sourceGUID=source,
+    return {id=death.id,name=name,at=death.at,zone=death.zone,subZone=death.subZone,source="death_recap",sourceGUID=source,
         victimGUID=death.victimGUID,victimName=death.victimName,spell=S.CleanText(text(first,"spellName") or "",100)}
 end
 function C.Tick()
@@ -166,9 +166,10 @@ function C.OnEvent(event)
     if not victim or not at then outcome("identity");return end
     local now=S.Now()
     local name=S.FullName("player")
+    local zone,subZone=S.LocationSnapshot()
     C.pending={id="death:"..victim..":"..at..":"..C.sameSecond,at=at,after=prior and prior+1,
         victimGUID=victim,victimName=S.ValidName(name) and name or nil,
-        zone=S.CleanText(S.Text(S.Read(GetRealZoneText)) or "",100),
+        zone=zone,subZone=subZone,
         started=now,deadline=now+C.MAX_WAIT,nextTry=now+0.3,tries=0}
     outcome("pending")
 end

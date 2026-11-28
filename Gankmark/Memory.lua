@@ -36,6 +36,15 @@ local function clean(value,limit)
     value=S.CleanText(value,limit)
     return value~="" and value or nil
 end
+-- Subzones are meaningful only within their recorded zone. Never restore a
+-- missing historical value from the player's current location.
+local function subZone(zone,value)
+    local _,sub=S.LocationParts(zone,value)
+    return sub
+end
+local function location(zone,sub)
+    return S.LocationText(zone,sub)
+end
 local function cleanNote(value)
     value=S.Text(value)
     if not value then return nil end
@@ -72,7 +81,7 @@ local function recollectionID(value)
     return value and value>=1 and value<=MAX_ID and value==math.floor(value) and value or nil
 end
 local function recollectionCopy(entry)
-    return {id=entry.id,name=entry.name,text=entry.text,at=entry.at,zone=entry.zone,
+    return {id=entry.id,name=entry.name,text=entry.text,at=entry.at,zone=entry.zone,subZone=entry.subZone,
         editedAt=entry.editedAt,provenance=L("Записано тобой")}
 end
 local function recollectionOrder(a,b)
@@ -91,8 +100,9 @@ function M.SanitizeRecollections(input)
             local id=recollectionID(field(raw,"id"))
             if id and used[id] then id=nil end
             if id then used[id]=true;out.serial=math.max(out.serial,id) end
+            local zone=clean(field(raw,"zone"),100)
             out.entries[#out.entries+1]={id=id,name=name,text=text,at=epoch(field(raw,"at")),
-                zone=clean(field(raw,"zone"),100),editedAt=epoch(field(raw,"editedAt"))}
+                zone=zone,subZone=subZone(zone,field(raw,"subZone")),editedAt=epoch(field(raw,"editedAt"))}
         end
     end
     -- A malformed duplicate ID must not overwrite another person's writing.
@@ -124,7 +134,9 @@ local function recollectionIndex(preferences)
         local name=raw and S.Text(field(raw,"name"));local text=raw and cleanNote(field(raw,"text"))
         local id=raw and recollectionID(field(raw,"id"))
         if name and S.ValidName(name) and text and id then
-            local entry=recollectionCopy({id=id,name=name,text=text,at=epoch(field(raw,"at")),zone=clean(field(raw,"zone"),100),editedAt=epoch(field(raw,"editedAt"))})
+            local zone=clean(field(raw,"zone"),100)
+            local entry=recollectionCopy({id=id,name=name,text=text,at=epoch(field(raw,"at")),zone=zone,
+                subZone=subZone(zone,field(raw,"subZone")),editedAt=epoch(field(raw,"editedAt"))})
             index.all[#index.all+1]=entry
         end
     end
@@ -132,7 +144,7 @@ local function recollectionIndex(preferences)
     for _,entry in ipairs(index.all) do
         local list=index.byName[entry.name] or {};index.byName[entry.name]=list
         list[#list+1]=entry
-        index.text[entry.name]=(index.text[entry.name] or "").."\n"..entry.text
+        index.text[entry.name]=(index.text[entry.name] or "").."\n"..entry.text.." "..(location(entry.zone,entry.subZone) or "")
     end
     recollectionCache=index
     return index
@@ -191,7 +203,8 @@ function M.SaveRecollection(name,text,id)
     local serial=count(store.serial,MAX_ID)
     for _,entry in ipairs(store.entries) do serial=math.max(serial,recollectionID(entry.id) or 0) end
     if serial>=MAX_ID then return nil,L("Не удалось создать номер записи. Существующие воспоминания сохранены.") end
-    local entry={id=serial+1,name=name,text=text,at=wallNow(),zone=clean(S.Read(GetRealZoneText),100)}
+    local zone,sub=S.LocationSnapshot()
+    local entry={id=serial+1,name=name,text=text,at=wallNow(),zone=zone,subZone=sub}
     store.serial=entry.id;store.entries[#store.entries+1]=entry
     table.sort(store.entries,recollectionOrder)
     M.recollectionRevision=M.recollectionRevision+1;M.revision=M.revision+1
@@ -235,6 +248,8 @@ local function profile(name,raw,maximumZones)
         encounters=count(field(raw,"encounters")),targets=count(field(raw,"targets")),zones={},
         encounterStart=epoch(field(raw,"encounterStart")),encounterTargeted=field(raw,"encounterTargeted")==true,
         encounterKnown=field(raw,"encounterKnown")==true,lastSeq=count(field(raw,"lastSeq"))}
+    p.firstSubZone=subZone(p.firstZone,field(raw,"firstSubZone"))
+    p.lastSubZone=subZone(p.lastZone,field(raw,"lastSubZone"))
     if not p.level or p.level<1 or p.level>255 then p.level=nil else p.level=math.floor(p.level) end
     p.targets=math.min(p.targets,p.encounters)
     maximumZones=maximumZones or limits().zones
@@ -315,7 +330,8 @@ function M.Sanitize(input,preferences)
                 end
                 -- Notes are private current annotations, not a hidden version
                 -- history. Discard legacy note bodies even on migration.
-                out.events[#out.events+1]={seq=seq,kind=kind,name=name,at=at,zone=clean(field(raw,"zone"),100),
+                local zone=clean(field(raw,"zone"),100)
+                out.events[#out.events+1]={seq=seq,kind=kind,name=name,at=at,zone=zone,subZone=subZone(zone,field(raw,"subZone")),
                     stamp=at and stamp(at) or "Время не записано",class=normalizeClass(field(raw,"class")),
                     className=clean(field(raw,"className"),48),level=level,action=action,
                     event=attack,spell=attack and clean(field(raw,"spell"),100) or nil}
@@ -347,9 +363,9 @@ local function getOrCreate(name)
     if not p then p=profile(name,{});db.people[name]=p end
     return p
 end
-local function addEvent(kind,p,at,zone,action)
+local function addEvent(kind,p,at,zone,action,sub)
     local db=ensure();db.serial=db.serial+1
-    local e={seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action}
+    local e={seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,subZone=subZone(zone,sub),stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action}
     p.lastSeq=e.seq
     table.insert(db.events,1,e)
     local maximum=limits().events
@@ -405,10 +421,10 @@ function M.Presence(name)
     end
     return result
 end
-local function rememberZone(p,zone)
+local function rememberZone(p,zone,sub)
     if not zone then return false end
-    local changed=p.lastZone~=zone
-    p.lastZone=zone
+    local changed=p.lastZone~=zone or p.lastSubZone~=sub
+    p.lastZone=zone;p.lastSubZone=sub
     for i,known in ipairs(p.zones) do
         if known==zone then
             if i>1 then table.remove(p.zones,i);table.insert(p.zones,1,zone) end
@@ -426,7 +442,7 @@ function M.Update(records)
     local now,mono=wallNow(),S.Now();local changed=false;local needsPrune=false
     local cap=limits()
     updatePresence(records,mono)
-    local zone=clean(S.Read(GetRealZoneText),100)
+    local zone,sub=S.LocationSnapshot()
     local seen,activeNames={},{}
     local size -- Count only when a new identity actually needs admission.
     local noOrdinarySlot,noProtectedSlot=false,false
@@ -466,7 +482,7 @@ function M.Update(records)
             if not p then
                 r.familiar=false;r.encounters=0;r.memoryFull=true
             else
-            r.memoryFull=nil;r.previousEncounterAt=nil;r.previousEncounterZone=nil
+            r.memoryFull=nil;r.previousEncounterAt=nil;r.previousEncounterZone=nil;r.previousEncounterSubZone=nil
             local priorCount=p.encounters
             local rt=M.runtime[name]
             local gap
@@ -474,7 +490,7 @@ function M.Update(records)
             if rt and rt.missing and mono>=rt.lastMono then gap=mono-rt.lastMono
             elseif not rt and now and p.lastSeen and now>=p.lastSeen then gap=now-p.lastSeen end
             local isNew=priorCount==0 or (gap and gap>=M.GAP) or false
-            local oldZone,oldSeen=p.lastZone,p.lastSeen
+            local oldZone,oldSubZone,oldSeen=p.lastZone,p.lastSubZone,p.lastSeen
             local class=normalizeClass(field(r,"class"));local className=clean(field(r,"className"),48)
             local guild=clean(field(r,"guild"),100);local level=S.Number(field(r,"level"))
             if class and class~=p.class then p.class=class;changed=true end
@@ -483,15 +499,15 @@ function M.Update(records)
             if level and level>=1 and level<=255 and math.floor(level)~=p.level then p.level=math.floor(level);changed=true end
             if isNew then
                 p.encounters=p.encounters+1;p.encounterKnown=priorCount>0;p.encounterTargeted=false;p.encounterStart=now
-                if priorCount==0 then p.firstSeen=now;p.firstZone=zone end
-                r.previousEncounterAt=oldSeen;r.previousEncounterZone=oldZone
-                addEvent("encounter",p,now,zone);changed=true
+                if priorCount==0 then p.firstSeen=now;p.firstZone=zone;p.firstSubZone=sub end
+                r.previousEncounterAt=oldSeen;r.previousEncounterZone=oldZone;r.previousEncounterSubZone=oldSubZone
+                addEvent("encounter",p,now,zone,nil,sub);changed=true
             end
             if now then p.lastSeen=math.max(p.lastSeen or now,now) end
-            if rememberZone(p,zone) then changed=true end
+            if rememberZone(p,zone,sub) then changed=true end
             if field(r,"targetsMe")==true and not p.encounterTargeted then
                 p.encounterTargeted=true;p.targets=math.min(p.encounters,p.targets+1)
-                addEvent("target",p,now,zone);changed=true
+                addEvent("target",p,now,zone,nil,sub);changed=true
             end
             r.familiar=p.encounterKnown;r.encounters=p.encounters
             M.runtime[name]={lastMono=mono}
@@ -527,6 +543,42 @@ function M.Get(name)
     local p=ensure().people[name] or (protectedName(name) and profile(name,{}) or nil)
     return p and presentProfile(name,p) or nil
 end
+-- Capture/load already normalize location labels. Build this search-only
+-- index from those plain strings once per archive revision, not per keystroke.
+-- It includes old event locations even after the latest observation moves on.
+local locationSearchCache
+local function locationSearchIndex(db,people,fold)
+    local relations=S.Relations
+    local relationRevision=relations and relations.revision
+    local relationSource=S.db and S.db.relations
+    local relationSearch=relations and relations.LocationSearch
+    local locale=S.Locale and S.Locale.active
+    local hit=locationSearchCache
+    if hit and hit.source==db and hit.settings==S.db and hit.events==db.events and hit.serial==db.serial
+        and hit.revision==M.revision and hit.fold==fold and hit.locale==locale and hit.relations==relations
+        and hit.relationRevision==relationRevision and hit.relationSource==relationSource and hit.relationSearch==relationSearch then return hit end
+    local index={source=db,settings=S.db,events=db.events,serial=db.serial,revision=M.revision,fold=fold,locale=locale,
+        relations=relations,relationRevision=relationRevision,relationSource=relationSource,relationSearch=relationSearch,text={}}
+    local entries,seen={},{}
+    local function append(name,value)
+        if not value or value=="" then return end
+        local unique=seen[name]
+        if not unique then unique={};seen[name]=unique;entries[name]={} end
+        if not unique[value] then unique[value]=true;entries[name][#entries[name]+1]=value end
+    end
+    local function place(name,zone,sub)
+        if zone then append(name,sub and (zone.." / "..sub) or zone) end
+    end
+    for _,event in ipairs(db.events) do place(event.name,event.zone,event.subZone) end
+    for name,p in pairs(people) do
+        place(name,p.firstZone,p.firstSubZone);place(name,p.lastZone,p.lastSubZone)
+        for _,zone in ipairs(p.zones or {}) do append(name,zone) end
+        if relationSearch then append(name,relationSearch(name)) end
+    end
+    for name,values in pairs(entries) do index.text[name]=fold(table.concat(values," ")) end
+    locationSearchCache=index
+    return index
+end
 function M.People(query,watchedOnly)
     local db=ensure();local list={};query=clean(query,96) or ""
     local fold=S.Features and S.Features.Fold or string.lower
@@ -546,13 +598,22 @@ function M.People(query,watchedOnly)
             if not people[name] then people[name]=profile(name,S.Relations.Profile(name) or {}) end
         end
     end
+    local locations=query~="" and locationSearchIndex(db,people,fold).text or nil
     for name,p in pairs(people) do
         p=presentProfile(name,p)
         local matches=not watchedOnly or (S.db.watchlist and S.db.watchlist[name]==true)
-        local haystack=name.." "..(p.className or "").." "..(S.ClassName and S.ClassName(p.class,p.className) or "").." "..(p.guild or "").." "..(p.lastZone or "")
-            .." "..(cleanNote(field(object(S.db.notes),name)) or "").." "..(authored.text[name] or "")
-        if query~="" and S.Relations then haystack=haystack.." "..S.Relations.Text(name) end
-        if matches and (query=="" or fold(haystack):find(query,1,true)) then list[#list+1]=p end
+        if matches and query~="" then
+            -- Most location queries can use the cached result directly. Other
+            -- search fields remain live, including unsaved/current notes.
+            matches=locations[name] and locations[name]:find(query,1,true)
+            if not matches then
+                local haystack=name.." "..(p.className or "").." "..(S.ClassName and S.ClassName(p.class,p.className) or "").." "..(p.guild or "")
+                    .." "..(cleanNote(field(object(S.db.notes),name)) or "").." "..(authored.text[name] or "")
+                if S.Relations then haystack=haystack.." "..S.Relations.Text(name) end
+                matches=fold(haystack):find(query,1,true)
+            end
+        end
+        if matches then list[#list+1]=p end
     end
     table.sort(list,function(a,b)
         if (a.lastSeen or 0)~=(b.lastSeen or 0) then return (a.lastSeen or 0)>(b.lastSeen or 0) end
@@ -685,7 +746,8 @@ function M.Mark(kind,name)
     if not kind or (kind~="note" and kind~="watch" and kind~="unwatch") or not S.ValidName(name) then return false end
     local p=getOrCreate(name)
     local action=kind=="note" and (cleanNote(field(object(S.db.notes),name)) and "updated" or "removed") or nil
-    addEvent(kind,p,wallNow(),clean(S.Read(GetRealZoneText),100),action)
+    local zone,sub=S.LocationSnapshot()
+    addEvent(kind,p,wallNow(),zone,action,sub)
     trim(M.db,wallNow());M.revision=M.revision+1
     return true
 end
@@ -715,7 +777,7 @@ function M.Attack(name,evidence)
         end
         p=getOrCreate(name)
     end
-    local e=addEvent("attack",p,epoch(field(evidence,"at")),clean(field(evidence,"zone"),100))
+    local e=addEvent("attack",p,epoch(field(evidence,"at")),clean(field(evidence,"zone"),100),nil,field(evidence,"subZone"))
     e.event=event;e.spell=clean(field(evidence,"spell"),100)
     trim(db,wallNow());M.revision=M.revision+1
     return true
@@ -736,7 +798,7 @@ end
 function M.DescribeEvent(e)
     e=object(e)
     if not e then return "" end
-    local kind=S.Text(field(e,"kind"));local zone=clean(field(e,"zone"),100)
+    local kind=S.Text(field(e,"kind"));local zone=location(field(e,"zone"),field(e,"subZone"))
     if kind=="encounter" then return L("Встреча")..(zone and (": "..zone) or L(" в неизвестной зоне")) end
     if kind=="target" then return L("Выбрал тебя целью") end
     if kind=="watch" then return L("Ты пометил игрока как опасного") end
@@ -771,7 +833,7 @@ local function episodesIndex()
         local base=e.name..":"..e.seq
         ids[base]=(ids[base] or 0)+1
         local episode={id=base..(ids[base]>1 and (":"..ids[base]) or ""),kind="episode",name=e.name,
-            seq=e.seq,at=e.at,startedAt=e.at,zone=e.zone,events={},count=0,origin=e.kind,provenance=M.EventProvenance(e)}
+            seq=e.seq,at=e.at,startedAt=e.at,zone=e.zone,subZone=e.subZone,events={},count=0,origin=e.kind,provenance=M.EventProvenance(e)}
         index.all[#index.all+1]=episode
         return episode
     end
@@ -781,7 +843,7 @@ local function episodesIndex()
     -- neither it nor a user's edit can merge two actual encounters.
     for i=#db.events,1,-1 do
         local e=db.events[i]
-        local copy={seq=e.seq,name=e.name,kind=e.kind,at=e.at,zone=e.zone,stamp=e.stamp,
+        local copy={seq=e.seq,name=e.name,kind=e.kind,at=e.at,zone=e.zone,subZone=e.subZone,stamp=e.stamp,
             class=e.class,className=e.className,level=e.level,action=e.action,event=e.event,spell=e.spell}
         copy.provenance=M.EventProvenance(copy)
         local episode
@@ -792,21 +854,23 @@ local function episodesIndex()
         else episode=start(e) end
         if e.kind=="attack" then index.attacks[e.name]=true end
         table.insert(episode.events,1,copy);episode.count=episode.count+1
-        episode.seq=e.seq;episode.at=e.at;episode.zone=e.zone or episode.zone
+        episode.seq=e.seq;episode.at=e.at
+        if e.zone then episode.zone=e.zone;episode.subZone=e.subZone end
     end
     if S.Relations then
         for _,name in ipairs(S.Relations.Names()) do
             for _,d in ipairs(S.Relations.Deaths(name)) do
-                local e={kind="death",name=name,at=d.at,zone=d.zone,victimName=d.victimName,spell=d.spell,source=d.source,
+                local e={kind="death",name=name,at=d.at,zone=d.zone,subZone=d.subZone,victimName=d.victimName,spell=d.spell,source=d.source,
                     seq=0,provenance=L("Подтверждённый источник смерти")}
                 index.all[#index.all+1]={id="death:"..d.id,kind="episode",origin="death",name=name,seq=0,at=d.at,startedAt=d.at,
-                    zone=d.zone,events={e},count=1,provenance=e.provenance}
+                    zone=d.zone,subZone=d.subZone,events={e},count=1,provenance=e.provenance}
             end
         end
     end
     for _,episode in ipairs(index.all) do
         if episode.origin=="encounter" then
-            episode.title=L("Встреча")..(episode.zone and (" / "..episode.zone) or "")
+            local place=location(episode.zone,episode.subZone)
+            episode.title=L("Встреча")..(place and (" / "..place) or "")
             episode.summary=episode.count>1 and L("Во время этой встречи выбрал тебя целью. Выбор цели не подтверждает атаку.")
                 or L("Записано наблюдение игрока. Подробности доступны при раскрытии.")
         else
@@ -854,10 +918,10 @@ function M.SummaryText(name)
         return L("Ты сохранил этого игрока. Подтверждённых наблюдений пока нет.")
     end
     local parts={}
-    if p.firstZone then parts[#parts+1]=L("Первая встреча: ")..p.firstZone..(p.firstSeen and (", "..M.Age(p.firstSeen)) or "").."."
+    if p.firstZone then parts[#parts+1]=L("Первая встреча: ")..location(p.firstZone,p.firstSubZone)..(p.firstSeen and (", "..M.Age(p.firstSeen)) or "").."."
     else parts[#parts+1]=L("Место первой встречи не записано.") end
     parts[#parts+1]=L("Встреч в дневнике: ")..p.encounters.."."
-    if p.lastZone then parts[#parts+1]=L("Последний раз: ")..p.lastZone..", "..M.Age(p.lastSeen).."." end
+    if p.lastZone then parts[#parts+1]=L("Последний раз: ")..location(p.lastZone,p.lastSubZone)..", "..M.Age(p.lastSeen).."." end
     if p.targets>0 then parts[#parts+1]=L("Выбирал тебя целью во время встреч: ")..p.targets.."." end
     return table.concat(parts," ")
 end
@@ -892,10 +956,10 @@ function M.Summary(name)
     end
     if note then result.lines[#result.lines+1]=L("Твоя заметка: ")..note end
     if p.encounters>0 then
-        result.lines[#result.lines+1]=L("Первая встреча: ")..(p.firstZone or L("место не записано"))
+        result.lines[#result.lines+1]=L("Первая встреча: ")..(location(p.firstZone,p.firstSubZone) or L("место не записано"))
             ..(p.firstSeen and (" / "..stamp(p.firstSeen)) or L(" / время не записано")).."."
         if p.encounters>1 then
-            result.lines[#result.lines+1]=L("Последнее место наблюдения: ")..(p.lastZone or L("не записано")).."."
+            result.lines[#result.lines+1]=L("Последнее место наблюдения: ")..(location(p.lastZone,p.lastSubZone) or L("не записано")).."."
         elseif p.targets>0 then
             result.lines[#result.lines+1]=L("Выбирал тебя целью. Это не подтверждение атаки.")
         end
@@ -954,8 +1018,8 @@ function M.Export(name)
         end
     end
     if p.encounters>0 then
-        lines[#lines+1]=L("Первая встреча: ")..exact(p.firstSeen).." / "..(p.firstZone or L("место не записано"))
-        lines[#lines+1]=L("Последнее наблюдение: ")..exact(p.lastSeen).." / "..(p.lastZone or L("место не записано"))
+        lines[#lines+1]=L("Первая встреча: ")..exact(p.firstSeen).." / "..(location(p.firstZone,p.firstSubZone) or L("место не записано"))
+        lines[#lines+1]=L("Последнее наблюдение: ")..exact(p.lastSeen).." / "..(location(p.lastZone,p.lastSubZone) or L("место не записано"))
         lines[#lines+1]=L("Всего встреч в досье: ")..p.encounters
         lines[#lines+1]=L("Встреч с выбором тебя целью: ")..p.targets
     elseif hasAttack(name) or (S.Relations and S.Relations.Has(name,"killed")) then lines[#lines+1]=L("Встреч в живом списке пока не записано.")
@@ -969,7 +1033,7 @@ function M.Export(name)
     lines[#lines+1]=L("Записано тобой. Это авторский текст, а не автоматически подтверждённые события.")
     if #recollections==0 then lines[#lines+1]=L("Воспоминаний пока нет.") end
     for _,entry in ipairs(recollections) do
-        lines[#lines+1]=exact(entry.at).." / "..(entry.zone or L("место не записано"))
+        lines[#lines+1]=exact(entry.at).." / "..(location(entry.zone,entry.subZone) or L("место не записано"))
         lines[#lines+1]=entry.text
         if entry.editedAt then lines[#lines+1]=L("Отредактировано: ")..exact(entry.editedAt) end
         lines[#lines+1]=""
@@ -979,7 +1043,8 @@ function M.Export(name)
     lines[#lines+1]=L("СОХРАНЁННАЯ ХРОНИКА / записей: ")..#timeline
     if #timeline==0 then lines[#lines+1]=L("Записей пока нет.") end
     for _,e in ipairs(timeline) do
-        lines[#lines+1]=exact(e.at).." / "..M.DescribeEvent(e)..(e.kind~="encounter" and e.zone and (" / "..e.zone) or "").." / "..M.EventProvenance(e)
+        local place=location(e.zone,e.subZone)
+        lines[#lines+1]=exact(e.at).." / "..M.DescribeEvent(e)..(e.kind~="encounter" and place and (" / "..place) or "").." / "..M.EventProvenance(e)
     end
     lines[#lines+1]=""
     lines[#lines+1]=L("Даты по локальному времени клиента. Хроника ограничена сохранёнными наблюдениями; выбор цели не означает атаку или победу.")

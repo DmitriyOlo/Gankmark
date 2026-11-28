@@ -286,4 +286,20 @@ reset();S.db.archiveDeaths=1
 for i=1,605 do advance(1);assert(R.RecordDeath(death("summary-"..i,killer))) end
 local omitted=death("summary-2",killer);omitted.at=1800000002
 check(#R.Deaths(killer)==1 and not R.RecordDeath(omitted) and S.db.relations.people[killer].deathCount==605,"bounded details and expired dedupe IDs cannot resurrect an old timestamped summary-only death")
+-- Separate optional subzones survive sanitation and never borrow today's place.
+reset()
+local located=death("located",killer);located.subZone="Приозерье"
+assert(R.RecordDeath(located))
+check(R.Deaths(killer)[1].subZone=="Приозерье" and R.DeathText(killer):find("Красногорье / Приозерье",1,true),"death detail stores and renders zone plus subzone")
+R.Initialize()
+check(R.Deaths(killer)[1].subZone=="Приозерье" and S.db.relations.people[killer].victims[me].lastSubZone=="Приозерье","reload preserves detailed and victim-summary subzones")
+check(find(killer,"killed").summary:find("Красногорье / Приозерье",1,true),"known-killer evidence includes the historical subzone")
+advance(1);local unknownSub=death("no-sub",killer);unknownSub.zone="Азшара";assert(R.RecordDeath(unknownSub))
+check(S.db.relations.people[killer].victims[me].lastSubZone==nil and R.Deaths(killer)[1].subZone==nil,"new death without subzone clears previous summary subzone without backfill")
+advance(1);local duplicateSub=death("same-sub",killer);duplicateSub.subZone=duplicateSub.zone;assert(R.RecordDeath(duplicateSub))
+check(R.Deaths(killer)[1].subZone==nil,"zone-equal subzone does not duplicate the label")
+advance(1);local secretSub=death("secret-sub",killer);secretSub.subZone=secret;assert(R.RecordDeath(secretSub))
+check(R.Deaths(killer)[1].subZone==nil,"secret subzone is not persisted or formatted")
+check(#M.People("Приозерье")==1 and M.People("Приозерье")[1].name==killer,"journal search finds a retained older death subzone beyond latest victim summary")
+
 print("Relations: "..checks.." checks passed")

@@ -9,8 +9,9 @@ issecretvalue=function(v) return rawequal(v,secret) end
 GetTime=function() return mono end
 GetServerTime=function() return clock end
 time=nil;date=os.date
-local zone="Сумеречный лес"
+local zone,sub="Сумеречный лес",nil
 GetRealZoneText=function() return zone end
+GetSubZoneText=function() return sub end
 local S={};assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
 S.db=S.Settings({archivePeople=300,archiveEvents=600,archiveDays=30,archiveZones=12,archiveRecollections=200});assert(loadfile(base.."/Memory.lua"))("Gankmark",S)
 local M=S.Memory
@@ -18,7 +19,7 @@ local beforeInit=M.StorageStats()
 check(beforeInit.people==0 and beforeInit.events==0 and M.db==nil,"storage inspection before initialization does not create a database")
 M.Initialize()
 local function reset()
-    clock=1800000000;mono=100;zone="Сумеречный лес"
+    clock=1800000000;mono=100;zone="Сумеречный лес";sub=nil
     GetServerTime=function() return clock end;time=nil
     S.db=S.Settings({archivePeople=300,archiveEvents=600,archiveDays=30,archiveZones=12,archiveRecollections=200});M.Initialize()
 end
@@ -454,5 +455,121 @@ check(#M.Timeline("Indexed Alpha")==2 and M.Timeline("Indexed Alpha")[1].kind=="
 M.ApplyStorageLimits({events=1},true)
 check(#M.Timeline("Indexed Alpha")==1 and #M.Timeline("Indexed Beta")==0,"timeline index discards pruned history")
 M.Clear();check(#M.Timeline()==0 and #M.Timeline("Indexed Alpha")==0,"clearing archive invalidates per-name history")
+
+-- Location snapshots preserve the observer's zone/subzone as a pair.
+reset();zone="Азшара";sub="Храбростан"
+local located=player("Местный Игрок");M.Update({located})
+local locatedProfile=M.Get(located.name)
+local originalEvent=M.Timeline(located.name)[1]
+check(originalEvent.zone==zone and originalEvent.subZone==sub and originalEvent.at==clock,
+    "new encounter stores zone and subzone in its dated snapshot")
+check(locatedProfile.firstSubZone==sub and locatedProfile.lastSubZone==sub and #locatedProfile.zones==1,
+    "profile retains first and last subzones without inflating zone history")
+local locationRevision=M.revision
+sub="Медвежий угол";advance(1);M.Update({player(located.name)})
+check(locatedProfile.lastSubZone==sub and locatedProfile.firstSubZone=="Храбростан" and M.revision>locationRevision,
+    "continuous observation updates last subzone and invalidates dossier summary")
+check(locatedProfile.encounters==1 and #M.Timeline()==1 and M.Timeline()[1].subZone=="Храбростан",
+    "moving inside zone neither adds encounters nor rewrites original event location")
+local targeted=player(located.name);targeted.targetsMe=true;M.Update({targeted})
+check(M.Timeline()[1].kind=="target" and M.Timeline()[1].subZone=="Медвежий угол",
+    "target evidence stores its own current subzone")
+M.Update({});advance(120);zone="Красногорье";sub="Приозерье"
+local returnedLocated=player(located.name);M.Update({returnedLocated})
+check(returnedLocated.previousEncounterZone=="Азшара" and returnedLocated.previousEncounterSubZone=="Медвежий угол",
+    "reunion context retains the previous paired location")
+check(locatedProfile.lastZone==zone and locatedProfile.lastSubZone==sub and locatedProfile.encounters==2,
+    "new encounter records its actual location without replacing first encounter")
+check(#M.People("Медвежий угол")==1 and #M.People("Храбростан")==1 and #M.People("Приозерье")==1,
+    "search finds earlier retained event and first/last subzones")
+M.Mark("watch",located.name)
+check(M.Timeline()[1].subZone==sub,"manual actions capture the current subzone")
+local pairSummary=M.SummaryText(located.name)
+check(pairSummary:find("Азшара / Храбростан",1,true) and pairSummary:find("Красногорье / Приозерье",1,true),
+    "dossier summary displays first and last paired locations")
+check(M.Export(located.name):find("Азшара / Медвежий угол",1,true),"export retains historical event subzones")
+sub="";advance(1);M.Update({player(located.name)})
+check(locatedProfile.lastSubZone==nil and locatedProfile.lastZone=="Красногорье",
+    "valid zone with no named subzone clears last subzone instead of keeping stale text")
+zone="Степи";sub="Степи";advance(1);M.Update({player(located.name)})
+check(locatedProfile.lastSubZone==nil and locatedProfile.lastZone==zone,
+    "subzone duplicate of zone is not stored twice or carried from another zone")
+zone=secret;sub="Ложная подзона";advance(1);M.Update({player(located.name)})
+check(locatedProfile.lastZone=="Степи" and locatedProfile.lastSubZone==nil,
+    "unavailable current zone cannot attach an unpaired subzone to previous zone")
+S.db.memory=M.Sanitize(M.db);M.Initialize();locatedProfile=M.Get(located.name)
+check(locatedProfile.firstSubZone=="Храбростан" and M.Timeline(located.name)[3].subZone=="Медвежий угол",
+    "zone/subzone pairs survive SavedVariables sanitation and initialization")
+local legacyLocation={people={["Old Location"]={encounters=1,firstZone="Азшара",lastZone="Азшара",lastSeen=clock}},
+    events={{seq=1,name="Old Location",kind="encounter",at=clock,zone="Азшара"}}}
+zone="Азшара";sub="Сегодняшняя подзона"
+local sanitizedLocation=M.Sanitize(legacyLocation)
+check(sanitizedLocation.people["Old Location"].firstSubZone==nil and sanitizedLocation.people["Old Location"].lastSubZone==nil
+    and sanitizedLocation.events[1].subZone==nil,"legacy unknown subzones are never backfilled from the current client")
+legacyLocation.people["Old Location"].firstSubZone=secret;legacyLocation.people["Old Location"].lastSubZone="Азшара"
+legacyLocation.events[1].subZone=secret
+sanitizedLocation=M.Sanitize(legacyLocation)
+check(sanitizedLocation.people["Old Location"].firstSubZone==nil and sanitizedLocation.people["Old Location"].lastSubZone==nil
+    and sanitizedLocation.events[1].subZone==nil,"secret and duplicate saved subzones are discarded safely")
+M.Attack(located.name,{event="SPELL_DAMAGE",at=clock-20,zone="Дуротар",subZone="Колючий Холм"})
+check(M.Timeline(located.name)[1].subZone=="Колючий Холм" and M.Timeline(located.name)[1].zone=="Дуротар",
+    "attack history uses evidence context instead of borrowing the current zone")
+
+-- Location search reuses retained evidence across keystrokes and invalidates
+-- for real data changes. Count source reads instead of timing flaky deadlines.
+reset();zone="Cache Zone";sub="First Place"
+local relationReads=0
+local relationPlace="Old Death Place"
+S.Relations={revision=0,Profile=function() return nil end,Names=function() return {} end,
+    HasAny=function() return false end,Text=function() return "" end,
+    LocationSearch=function() relationReads=relationReads+1;return relationPlace end}
+M.Update({player("Cache Person")})
+check(#M.People("First Place")==1 and relationReads==1,"first nonempty search builds location index including retained death context")
+check(#M.People("Place")==1 and #M.People("Old Death Place")==1 and relationReads==1,
+    "successive keystrokes reuse location evidence rather than rereading all death rows")
+check(#M.People("")==1 and relationReads==1,"empty query skips search haystack and location-index work")
+sub="Second Place";advance(1);M.Update({player("Cache Person")})
+check(#M.People("Second Place")==1 and relationReads==2,"new last-observed subzone invalidates cached location text")
+check(#M.People("First Place")==1,"moving leaves earlier first-event location searchable")
+zone="Manual Zone";sub="Discarded Place";M.Mark("watch","Cache Person")
+check(#M.People("Discarded Place")==1,"manual event insertion invalidates retained location search")
+zone="New Manual Zone";sub="Retained Place";M.Mark("unwatch","Cache Person")
+check(M.ApplyStorageLimits({events=1},true) and #M.People("Discarded Place")==0 and #M.People("Retained Place")==1,
+    "pruning history removes obsolete event-only location results without losing retained records")
+local beforeSerialRevision=M.revision
+M.db.serial=M.db.serial+1
+table.insert(M.db.events,1,{seq=M.db.serial,name="Cache Person",kind="target",at=clock,zone="Serial Zone",subZone="Serial Place"})
+check(M.revision==beforeSerialRevision and #M.People("Serial Place")==1,
+    "serial change refreshes search even before a capture batch publishes its revision")
+M.db.events={M.db.events[2]}
+check(#M.People("Serial Place")==0,"replacement event array invalidates search before revision changes")
+relationPlace="New Death Place";S.Relations.revision=S.Relations.revision+1
+check(#M.People("New Death Place")==1 and #M.People("Old Death Place")==0,
+    "death evidence revision replaces cached death-location text")
+S.db.relations={}
+relationPlace="Replaced Death Place"
+check(#M.People("Replaced Death Place")==1 and #M.People("New Death Place")==0,
+    "replacement relation store cannot reuse the previous death-location index")
+local readsBeforeReload=relationReads
+S.db.memory=M.Sanitize(M.db);M.Initialize()
+check(#M.People("Retained Place")==1 and relationReads>readsBeforeReload,
+    "reload uses newly sanitized archive and rebuilds location search")
+S.Locale={active="enUS"};relationPlace="English Evidence Place"
+check(#M.People("English Evidence Place")==1,"locale participates in location-search cache identity")
+S.Locale.active="ruRU";relationPlace="Russian Evidence Place"
+check(#M.People("Russian Evidence Place")==1 and #M.People("English Evidence Place")==0,
+    "changing locale cannot reuse translated relation search text")
+local readsBeforeFold=relationReads
+S.Features={Fold=function(value) return string.upper(value) end}
+check(#M.People("first place")==1 and relationReads>readsBeforeFold,
+    "changed folding function rebuilds index using the same normalization as queries")
+S.db.notes["Cache Person"]="Live Note Text"
+check(#M.People("Live Note Text")==1,"non-location search still reads current note content")
+S.db.notes["Cache Person"]="Replacement Note Text"
+check(#M.People("Live Note Text")==0 and #M.People("Replacement Note Text")==1,
+    "location caching does not freeze separately authored current notes")
+S.db.notes["Cache Person"]=nil;M.Clear()
+check(#M.People("Retained Place")==0 and #M.People("First Place")==0,"clearing observation history clears associated cached location matches")
+S.Relations=nil;S.Features=nil;S.Locale=nil
 
 print("PASS memory: "..checks.." assertions; ".._VERSION..".")

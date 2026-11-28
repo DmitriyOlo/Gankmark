@@ -77,7 +77,8 @@ local function cleanDeath(raw)
     local source=S.Text(get(raw,"source"))
     if not id or not time or not victim or not source or not sources[source] then return nil end
     local name=S.Text(get(raw,"victimName"));if not S.ValidName(name) then name=nil end
-    return {id=id,at=time,victimGUID=victim,victimName=name,zone=text(get(raw,"zone"),100),source=source,spell=text(get(raw,"spell"),100)}
+    local zone,subZone=S.LocationParts(get(raw,"zone"),get(raw,"subZone"))
+    return {id=id,at=time,victimGUID=victim,victimName=name,zone=zone,subZone=subZone,source=source,spell=text(get(raw,"spell"),100)}
 end
 local function cleanVictim(raw)
     raw=obj(raw);if not raw then return nil end
@@ -86,7 +87,8 @@ local function cleanVictim(raw)
     if count<1 or not last or not source or not sources[source] then return nil end
     if first and first>last then first=nil end
     local name=S.Text(get(raw,"name"));if not S.ValidName(name) then name=nil end
-    return {name=name,count=count,firstAt=first,lastAt=last,lastZone=text(get(raw,"lastZone"),100),source=source}
+    local zone,subZone=S.LocationParts(get(raw,"lastZone"),get(raw,"lastSubZone"))
+    return {name=name,count=count,firstAt=first,lastAt=last,lastZone=zone,lastSubZone=subZone,source=source}
 end
 function R.Sanitize(input,preferences)
     input=obj(input) or {}
@@ -121,7 +123,7 @@ function R.Sanitize(input,preferences)
                     if not v then v={count=0};p.victims[d.victimGUID]=v end
                     if v then
                         v.count=math.max(v.count,rawCounts[d.victimGUID]);v.firstAt=math.min(v.firstAt or d.at,d.at)
-                        if not v.lastAt or d.at>=v.lastAt then v.lastAt=d.at;v.lastZone=d.zone;v.source=d.source;v.name=d.victimName or v.name end
+                        if not v.lastAt or d.at>=v.lastAt then v.lastAt=d.at;v.lastZone=d.zone;v.lastSubZone=d.subZone;v.source=d.source;v.name=d.victimName or v.name end
                     end
                 end
             end
@@ -238,7 +240,7 @@ function R.RecordDeath(payload)
     payload=obj(payload);if not payload then return false,L("Нет подтверждённых сведений о смерти.") end
     local name=S.Text(get(payload,"name"));local source=guid(get(payload,"sourceGUID"));local victim=guid(get(payload,"victimGUID"))
     local d=cleanDeath({id=get(payload,"id") or get(payload,"deathId"),at=get(payload,"at"),source=get(payload,"source"),
-        victimGUID=victim,victimName=get(payload,"victimName"),zone=get(payload,"zone"),spell=get(payload,"spell")})
+        victimGUID=victim,victimName=get(payload,"victimName"),zone=get(payload,"zone"),subZone=get(payload,"subZone"),spell=get(payload,"spell")})
     if not S.ValidName(name) or not source or not victim or source==victim or not d then return false,L("Личность убийцы, жертва или время смерти не подтверждены.") end
     local db=writable();if not db then return false,L("Контакты пока не загружены.") end
     for _,known in ipairs(db.deathIds) do if known.id==d.id then return false,"duplicate" end end
@@ -251,7 +253,7 @@ function R.RecordDeath(payload)
     local v=p.victims[victim]
     if not v then v={count=0};p.victims[victim]=v end
     v.count=math.min(100000000,v.count+1);v.firstAt=math.min(v.firstAt or d.at,d.at)
-    if not v.lastAt or d.at>=v.lastAt then v.lastAt=d.at;v.lastZone=d.zone;v.source=d.source;v.name=d.victimName or v.name end
+    if not v.lastAt or d.at>=v.lastAt then v.lastAt=d.at;v.lastZone=d.zone;v.lastSubZone=d.subZone;v.source=d.source;v.name=d.victimName or v.name end
     p.deathCount=math.min(100000000,p.deathCount+1)
     local _,maxDeaths=storageLimits()
     if maxDeaths==0 or #p.deaths<maxDeaths then
@@ -276,7 +278,7 @@ local function deathText(name,maxRows)
         local d=cleanDeath(deaths[i])
         if d then
             local when=text(S.Read(date,"%d.%m.%Y %H:%M:%S",d.at),40) or L("дата недоступна")
-            lines[#lines+1]=when..L(" / Смерть персонажа ")..(d.victimName or L("на твоём аккаунте")).." / "..(d.zone or L("место не записано"))
+            lines[#lines+1]=when..L(" / Смерть персонажа ")..(d.victimName or L("на твоём аккаунте")).." / "..(S.LocationText(d.zone,d.subZone) or L("место не записано"))
                 .."\n"..L(sources[d.source])..(d.spell and (" / "..d.spell) or "")
         end
     end
@@ -302,7 +304,7 @@ function R.Tags(name)
         if not v then for _,candidate in pairs(p.victims) do if not v or candidate.lastAt>v.lastAt then v=candidate end end end
         if v then
             local detail=(current and L("Подтверждённых смертей твоего текущего персонажа: ") or L("Подтверждённых смертей персонажа ")..(v.name or L("на твоём аккаунте"))..": ")..v.count
-                ..L(". Последняя: ")..stamp(v.lastAt)..(v.lastZone and (" / "..v.lastZone) or "")..". "..L(sources[v.source])..L(". Кто начал бой, не установлено.")
+                ..L(". Последняя: ")..stamp(v.lastAt)..(v.lastZone and (" / "..S.LocationText(v.lastZone,v.lastSubZone)) or "")..". "..L(sources[v.source])..L(". Кто начал бой, не установлено.")
             local summary=detail
             local history=deathText(name,5)
             if history~="" then detail=detail..L("\n\nСохранённые подтверждения:\n")..history end
@@ -344,4 +346,20 @@ end
 function R.Text(name)
     local labels={};for _,tag in ipairs(R.Tags(name)) do labels[#labels+1]=tag.label end
     return table.concat(labels," / ")
+end
+-- Search all retained evidence, not just the five newest tooltip entries.
+function R.LocationSearch(name)
+    if not S.ValidName(name) then return "" end
+    local p=obj(get(obj(get(store(),"people")),name))
+    if not p then return "" end
+    local locations={}
+    for _,d in ipairs(p.deaths or {}) do
+        local place=S.LocationText(d.zone,d.subZone)
+        if place then locations[#locations+1]=place end
+    end
+    for _,v in pairs(p.victims or {}) do
+        local place=S.LocationText(v.lastZone,v.lastSubZone)
+        if place then locations[#locations+1]=place end
+    end
+    return table.concat(locations," ")
 end

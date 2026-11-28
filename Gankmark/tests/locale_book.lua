@@ -19,6 +19,7 @@ GetTime=function() return 100 end
 GetServerTime=function() return 1800000000 end
 date=os.date
 GetRealZoneText=function() return "Сумеречный лес" end
+GetSubZoneText=function() return "Темнолесье" end
 GetLocale=function() return "ruRU" end
 STANDARD_TEXT_FONT="Test"
 assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
@@ -74,6 +75,16 @@ local before=copy(S.db)
 local B=S.Book
 B:Open("Игрок Тест",false)
 check(B.subtitle:GetText()=="FIELD JOURNAL","book heading uses post-load English selection")
+check(B.searchHint:GetText()=="Name, place, your words","search placeholder advertises location in English")
+B.search.scripts.OnEnter()
+check(GameTooltip.lines[#GameTooltip.lines]:find("zone or subzone",1,true) and GameTooltip.lines[#GameTooltip.lines]:find("where you were",1,true),"English search guidance explains subzones and observer context")
+B.search.scripts.OnLeave()
+B:PersonTooltip(B.rows[1])
+check(GameTooltip.lines[#GameTooltip.lines]:find("Сумеречный лес / Темнолесье",1,true),"English person tooltip preserves native location labels")
+B:HideTooltip()
+B:EditRecollection(memory)
+check(B.fullMemoryDate:find("Сумеречный лес / Темнолесье",1,true),"English memory editor shows captured zone and subzone unchanged")
+B:CloseRecollection(true)
 check(B.tabDossier.label:GetText()=="Dossier","dossier tab translated")
 check(B.tabJournal.label:GetText()=="Encounters","encounter tab translated")
 check(B.tabStatistics.label:GetText()=="Statistics","statistics tab translated")

@@ -71,6 +71,13 @@ for i=1,14 do data.days[i]={key="2026-11-"..(14+i),label=tostring(14+i),count=i>
 for i=1,24 do data.hours[i]={key=i-1,label=string.format("%02d",i-1),count=i%3==0 and i%5+1 or 0} end
 local empty={periodLabel="Сегодня",clockAvailable=true,summary={encounters=0,players=0,repeatPlayers=0,repeatEncounters=0,repeatPercent=0,zones=0,activeDays=0,knownLevels=0,undated=0},coverage={archivePeople=0,archiveEvents=0,maxPeople=300,maxEvents=600,unknownZone=0,rememberJournal=true},classes={},levels={},zones={},days={},hours={},people={}}
 data.zones[1].encountersByName={["Игрок 01"]=1}
+data.subzones={
+    {key="sub1",zone="Предгорья Хилсбрада",subZone="Переправа",label="Предгорья Хилсбрада / Переправа",count=2,players=2,percent=6.25,names={"Игрок 01","Игрок 02"},encountersByName={["Игрок 01"]=1,["Игрок 02"]=1}},
+    {key="sub2",zone="Альтерак",subZone="Переправа",label="Альтерак / Переправа",count=1,players=1,percent=3.125,names={"Игрок 03"},encountersByName={["Игрок 03"]=1}},
+    {key="sub3",zone="Предгорья Хилсбрада",label="Предгорья Хилсбрада / Подзона не записана",unknown=true,count=29,players=16,percent=90.625,names={"Игрок 04"},encountersByName={["Игрок 04"]=1}},
+}
+data.coverage.unknownSubZone=29
+
 local current=data
 S.Statistics={Get=function(period) calls=calls+1;return current end}
 local settings=make("Frame","Settings",UIParent);settings.primaryPanel=true
@@ -106,6 +113,28 @@ click(T.drawerNext);check(T.drawerPage==2 and T.drawerRows[1].personName=="Иг�
 click(T.drawerNext);check(T.drawerPage==2,"drawer next page is bounded")
 click(T.drawerClose);click(T.zoneNext);check(T.zonePage==2 and T.zoneRows[1].record.key=="zone9" and not T.zoneRows[3]:IsShown(),"zone pagination includes tail and hides unused rows")
 click(T.zoneNext);check(T.zonePage==2,"zone next page is bounded")
+click(T.locationModes.subzones)
+check(T.locationMode=="subzones" and T.locationModes.subzones.selected and T.zonePage==1,"subzone mode resets pagination and selects its button")
+check(T.zoneRows[1].name.text=="Переправа" and T.zoneRows[1].place.text=="Предгорья Хилсбрада" and T.zoneRows[1].place:IsShown(),"subzone row separates parent zone on a second line")
+check(T.zoneRows[2].name.text=="Переправа" and T.zoneRows[2].place.text=="Альтерак","identical subzone names remain visibly distinguishable")
+check(T.zoneRows[1].tipTitle=="Предгорья Хилсбрада / Переправа" and T.zoneRows[1].tipBody:find("2 сохранённых встреч",1,true),"hover exposes full location and encounter denominator")
+check(T.zoneRows[1].tipBody:find("Твоя подзона",1,true),"subzone tooltip describes observer location")
+check(T.zoneRows[3].name.text=="Подзона не записана" and T.zoneRows[3].place.text=="Предгорья Хилсбрада","legacy records show their parent zone and missing subzone")
+check(T.zoneLead.text=="Предгорья Хилсбрада / Переправа" and T.zoneLeadCount.text=="2 встреч","subzone insight excludes missing bucket even when it is larger")
+check(T.cards[4].value.text=="9","switching location detail does not change the zone summary")
+click(T.zoneRows[1]);check(T.group.kind=="subzones" and T.drawerRows[1].personName=="Игрок 01","subzone group opens its exact names")
+check(T.drawerRows[1].meta.text:find("1 встреч здесь",1,true),"subzone drawer counts local observations instead of player period total")
+local shortPlace=data.subzones[1].label
+local longPlace=string.rep("Длинное название зоны ",5).." / "..string.rep("Длинное название подзоны ",5)
+data.subzones[1].label=longPlace;T:RenderDrawer();T.drawerTitleHover.scripts.OnEnter()
+check(GameTooltip.text=="Локации" and GameTooltip.lines[1]:find(longPlace,1,true),"long drawer location remains fully available in wrapped tooltip body")
+check(T.drawerTitleHover.points.TOPLEFT.x+T.drawerTitleHover.w<T.drawerClose.points.TOPLEFT.x,"title hover does not cover the drawer close button")
+T.drawerTitleHover.scripts.OnLeave();check(not GameTooltip:IsShown(),"leaving drawer title closes its complete-location tooltip")
+data.subzones[1].label=shortPlace;T:RenderDrawer()
+
+T:SetLocationMode("invalid");check(T.locationMode=="subzones","invalid view mode cannot change grouping")
+click(T.periodButtons.today);check(T.locationMode=="subzones" and not T.drawer:IsShown(),"period change retains grouping choice and closes old scoped names")
+click(T.locationModes.zones);check(T.locationMode=="zones" and not T.zoneRows[1].place:IsShown() and T.zoneLead.text=="Предгорья Хилсбрада","zone mode restores original labels and layout")
 click(T.periodButtons.today);check(T.period=="today" and T.zonePage==1 and not T.drawer:IsShown(),"period change resets local pagination and group scope")
 check(not T.overviewDays.bars[13].inPeriod and T.overviewDays.bars[14].inPeriod,"today calendar excludes earlier dates")
 click(T.tabs.activity);check(T.pages.activity:IsVisible() and T.hourCells[1].value.text=="-" and T.hourCells[3].value.text=="4","activity hourly cells distinguish count and no recorded events")

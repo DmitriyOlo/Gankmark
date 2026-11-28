@@ -4,9 +4,9 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.17.0 Release. English and Russian interfaces are included.**
+**Current version: 0.18.0 Release. English and Russian interfaces are included.**
 
-[Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
+[Русское описание](README_RU.md) · [CurseForge project](https://www.curseforge.com/wow/addons/gankmark) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
 ## Features
 
@@ -25,6 +25,12 @@ Detection and death evidence depend on the client. Gankmark is not a whole-map r
 The minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved. Minimizing keeps enabled observation and journal recording running; the background roster shows only qualifying current risks.
 
 Open **Statistics** from the journal, settings or `/gankmark stats`. Explore saved encounters by class, level, location and time, with a shared period filter and clickable groups that lead to player dossiers. The charts describe your retained encounter records, not the whole server or a probability of being ganked.
+
+## Zones and subzones
+
+New encounters save your zone and named subzone separately, for example **Azshara / Valormok**. The journal, dossier, dated memories, confirmed death details and search show this context. Search can also find a retained earlier location after a player was seen elsewhere. Under **Statistics → Locations**, switch between **Zones** and **Subzones** and click a group to see its players.
+
+This is **your location when the observation was recorded**, not the other player's exact position. Moving between subzones does not create another encounter. Empty or duplicate subzone labels are omitted; older records keep their known zone without inventing a subzone. Existing records and storage preferences are preserved. The locations-per-player limit governs the profile's zone list; event subzones follow the event-history limits.
 
 ## Storage
 
@@ -65,7 +71,7 @@ CI checks changes and builds an artifact. An explicit version tag or manual Acti
 
 The repository includes simulated Lua 5.1 test suites. New in-game screenshots supplied during release preparation show the Russian journal, dossiers and all four statistics views with 30 names and 35 encounters. These provide native rendering evidence for the shown states; combat interaction, saved-data loading, death recap behavior and the English interface are separate client checks. The capture guide and validation scenarios are recorded in [SCREENSHOT_GALLERY.md](docs/SCREENSHOT_GALLERY.md).
 
-The new storage controls and retention behavior in 0.17.0 still need a native client check; the earlier screenshots do not demonstrate them.
+The new subzone capture and views in 0.18.0 need a native client check; earlier screenshots do not demonstrate them.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

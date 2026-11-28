@@ -183,4 +183,16 @@ check(C.status=="storage_unavailable" and not C.pending,"storage failure stays i
 reset();remember();C.OnEvent("PARTY_KILL","Player-2-Enemy",ownGUID);C.OnEvent("UNIT_DIED",ownGUID);C.Tick()
 check(reads==0 and #records==0,"outgoing PARTY_KILL and generic death notifications do not fabricate own death evidence")
 check(forbidden==0 and frames==0,"all scenarios leave combat-log readers and frame registration untouched")
+-- Location must be frozen at PLAYER_DEAD, not when a deferred recap arrives.
+reset();remember();combat=true
+local zoneBefore,subBefore=GetRealZoneText,GetSubZoneText
+GetRealZoneText=function() return "Азшара" end
+GetSubZoneText=function() return "Храбростан" end
+packet={hit()};C.OnEvent("PLAYER_DEAD")
+GetRealZoneText=function() return "Дуротар" end
+GetSubZoneText=function() return "Колючий Холм" end
+advance(2);combat=false;C.Tick()
+check(#records==1 and records[1].zone=="Азшара" and records[1].subZone=="Храбростан","deferred death keeps original zone and subzone rather than graveyard location")
+GetRealZoneText=zoneBefore;GetSubZoneText=subBefore
+
 print("PASS social_capture: "..checks.." assertions; Lua 5.1.")

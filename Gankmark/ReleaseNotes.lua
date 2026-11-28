@@ -1,22 +1,22 @@
 -- Generated from CHANGELOG.md by scripts/release_notes.py; do not edit.
 local _, S = ...
 S.ReleaseNotes = {
-    version = "0.17.0",
+    version = "0.18.0",
     beta = false,
     enUS = {
-        "Storage you control: open Journal & data → Storage. Set separate limits for profiles, events, observation age, locations, personal memories, relationship contacts and death details. Zero means unlimited.",
-        "A larger default archive: 3,000 profiles and 12,000 mixed events, with no age expiry. Location lists and personal-data limits are disabled by default.",
-        "Preview before cleanup: use Apply limits to save changes. If automatic history would be removed, review the counts and confirm; discarding changes keeps your current records and limits.",
-        "Keep your personal records: lower personal-data limits restrict new entries without deleting existing notes, favorites, relationships, death evidence or authored memories. Protected profiles stay when the profile archive is full.",
-        "Accurate storage information: statistics and journal counters use your chosen limits, including unlimited storage. The 60-second lost-observation snapshot remains separate from journal retention.",
-        "Update without a reset: keep SavedVariables when replacing the addon folder. Existing records and settings are preserved. Raising limits cannot restore history already removed by an earlier version.",
+        "More precise meeting places: new observations save a zone and named subzone separately. See both in the journal, dossiers, dated memories and confirmed death history.",
+        "Find a place again: journal search includes zones and subzones from retained events and personal records, including earlier meetings elsewhere.",
+        "Subzone statistics: open Statistics → Locations and choose Zones or Subzones. Inspect encounter counts and the players in each group; identically named subzones in different zones stay separate.",
+        "Faithful history: locations describe where you were when a record was captured. Crossing a subzone boundary does not create extra encounters. Deferred death details keep the place of death.",
+        "Responsive archive search: repeated searches reuse a location index instead of rescanning the full archive for each keystroke.",
+        "Update without a reset: old records and storage preferences remain. Missing historical subzones stay unknown; no names or past events are rewritten.",
     },
     ruRU = {
-        "Хранение под твоим контролем: открой «Журнал и данные → Хранение». Отдельные лимиты для профилей, событий, давности, локаций, воспоминаний, контактов с отношениями и подробностей смертей. Ноль — без ограничения.",
-        "Больше места по умолчанию: 3 000 профилей и 12 000 событий разных типов, без удаления по давности. Локации и личные данные по умолчанию не ограничены.",
-        "Предпросмотр очистки: изменения сохраняются кнопкой «Применить лимиты». Перед удалением автоматической истории показываются количества и требуется подтверждение; отмена оставляет прежние записи и лимиты.",
-        "Личные записи сохраняются: меньшие лимиты ограничивают новые записи, не удаляя прежние пометки, избранное, отношения, подтверждения смерти и твои воспоминания. Защищённые профили остаются при заполнении архива.",
-        "Актуальные сведения о хранении: статистика и счётчики журнала учитывают выбранные лимиты, включая отсутствие ограничения. Память пропавшего снимка 60 секунд остаётся отдельной настройкой.",
-        "Обновление без сброса: сохрани SavedVariables при замене папки аддона. Существующие записи и настройки остаются. Увеличение лимитов не вернёт историю, уже удалённую прежней версией.",
+        "Более точное место встречи: новые наблюдения отдельно сохраняют зону и именованную подзону. Оба названия видны в журнале, досье, воспоминаниях и подтверждениях смерти.",
+        "Поиск по месту: журнал ищет зоны и подзоны в сохранённых событиях и личных записях, включая прежние встречи в другом месте.",
+        "Статистика подзон: открой «Статистика → Локации» и выбери «Зоны» или «Подзоны». Смотри число встреч и игроков каждой группы; одноимённые подзоны разных зон не смешиваются.",
+        "Точная история: место относится к твоему положению в момент записи. Переход через границу подзоны не создаёт лишних встреч. Отложенные подтверждения смерти сохраняют место гибели.",
+        "Быстрый поиск по архиву: повторный ввод использует индекс мест, вместо полного повторного обхода архива на каждую букву.",
+        "Обновление без сброса: прежние записи и настройки хранения остаются. Неизвестные подзоны старых событий не дописываются задним числом; имена и история не меняются.",
     },
 }

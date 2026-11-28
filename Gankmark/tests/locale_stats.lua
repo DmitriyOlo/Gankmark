@@ -79,6 +79,7 @@ for i=1,14 do
     events[#events+1]={kind="encounter",name="Player "..i,at=wall-(i-1)*86400,class=i<13 and "MAGE" or nil,level=i<13 and 50+i or nil,zone=i<13 and (i==1 and "Хилсбрад" or "Zone "..i) or nil,seq=i}
     if i<8 then events[#events+1]={kind="encounter",name="Player "..i,at=wall,class="MAGE",level=60,zone="Хилсбрад",seq=i+20} end
 end
+events[1].subZone="Camp"
 S.Memory.db={events=events,people={}}
 local A=S.Statistics
 local data=A.Get("all")
@@ -86,6 +87,11 @@ check(data.periodLabel=="All records","period labels resolve after locale select
 check(data.classes[1].label=="Mage" and data.classes[1].key=="MAGE","class labels change without changing class identity")
 check(data.zones[1].label=="Хилсбрад" and data.zones[1].key=="zone:Хилсбрад","raw saved locations and grouping identity are preserved")
 check(data.levels[#data.levels].label=="Unknown level","unknown level is translated")
+check(data.subzones[1].label=="Хилсбрад / Camp","subzone preserves original saved labels in English interface")
+local foundUnknownSubzone=false
+for _,row in ipairs(data.subzones) do if row.zone=="Хилсбрад" and row.unknown then foundUnknownSubzone=row.label=="Хилсбрад / Subzone not recorded" end end
+check(foundUnknownSubzone,"missing subzone label is translated without rewriting the parent zone")
+
 S.Locale.active="ruRU";local russian=A.Get("all")
 check(russian~=data and russian.periodLabel=="Весь архив","statistics cache does not retain the previous language")
 S.Locale.active="enUS"
@@ -124,6 +130,15 @@ T:SetPeriod("all");T:Open();T:SetPeriod("all")
 check(T.tabs.population.label.text=="Classes and levels" and T.periodButtons.today.label.text=="Today","static navigation resolves selected language at build time")
 check(T.cards[1].tipTitle=="Distinct names","card tooltip translated")
 for _,page in ipairs({"overview","population","locations","activity"}) do T:SelectPage(page) end
+T:SelectPage("locations");T:SetLocationMode("subzones")
+check(T.locationModes.zones.label.text=="Zones" and T.locationModes.subzones.label.text=="Subzones","location detail selector is translated")
+check(T.zoneRows[1].name.text=="Camp" and T.zoneRows[1].place.text=="Хилсбрад","subzone row preserves saved text in English mode")
+check(T.zoneRows[1].tipBody:find("Your subzone",1,true),"observer context is translated")
+T:OpenGroup("subzones",T.data.subzones[1]);T.drawerTitleHover.scripts.OnEnter()
+check(GameTooltip.text=="Locations" and GameTooltip.lines[1]:find("Хилсбрад / Camp",1,true),"English drawer hover preserves the full saved place in wrapped text")
+T.drawerTitleHover.scripts.OnLeave()
+
+
 T:OpenGroup("classes",T.data.classes[1]);check(T.drawer:IsShown() and T.drawerInfo.text:find("Click a name",1,true),"translated drilldown is available")
 local function english(value,label)
     if type(value)~="string" then return end

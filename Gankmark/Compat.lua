@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.17.0"
+S.VERSION = "0.18.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -72,6 +72,26 @@ function S.CleanText(value, limit, keepNewlines)
     local cut=limit+1
     while cut>1 and value:byte(cut)>=128 and value:byte(cut)<192 do cut=cut-1 end
     return value:sub(1,cut-1)
+end
+
+-- Location is the observer's context at capture time, not another player's
+-- coordinates. Keep both labels separate in saved data; never backfill history.
+function S.LocationParts(zone, subZone)
+    zone=S.Text(S.CleanText(zone,100))
+    subZone=S.Text(S.CleanText(subZone,100))
+    if not zone or subZone==zone then subZone=nil end
+    return zone,subZone
+end
+
+function S.LocationSnapshot()
+    local zone=S.Text(S.CleanText(S.Read(GetRealZoneText),100))
+        or S.Text(S.CleanText(S.Read(GetZoneText),100))
+    return S.LocationParts(zone,S.Read(GetSubZoneText))
+end
+
+function S.LocationText(zone, subZone)
+    zone,subZone=S.LocationParts(zone,subZone)
+    return zone and (subZone and (zone.." / "..subZone) or zone) or nil
 end
 
 -- Notes have a character limit, independent of the alphabet. Keep paragraphs;

@@ -1,6 +1,13 @@
 -- English display text for statistics, relationships and encounter alerts.
 local _,S=...
 S.RegisterLocale({
+    ["Зоны"]="Zones",
+    ["Подзоны"]="Subzones",
+    ["Подзона не записана"]="Subzone not recorded",
+    [" встреч без записанной подзоны"]=" encounters without a recorded subzone",
+    ["\nТвоя подзона при начале встречи; точное положение другого игрока неизвестно."]="\nYour subzone when the encounter started; the other player's exact position is unknown.",
+    ["Твоё место при начале встречи. Переходы не добавляют встреч. Старые записи без подзоны не дополняются."]="Your location when the encounter started. Moving does not add encounters. Older records without a subzone are not filled in.",
+    ["\nЭто твоё место при начале встречи, а не точное положение другого игрока. Частота не означает опасность."]="\nThis is your location when the encounter started, not the other player's exact position. Frequency does not indicate danger.",
     ["Воин"]="Warrior",
     ["Паладин"]="Paladin",
     ["Охотник"]="Hunter",
