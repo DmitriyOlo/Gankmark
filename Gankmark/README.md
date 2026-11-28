@@ -1,4 +1,4 @@
-# Gankmark 0.16.0 — Beta
+# Gankmark 0.16.1 — Release
 
 **Remember the name. Watch your back.**
 
@@ -93,7 +93,7 @@ A repeat name has at least two saved encounters in the selected period. Continuo
 
 Detection is limited to available client sources; this is not a whole-map radar. Range may be an estimate. A killer is recorded only when a public recap of your own open-world death provides sufficient verified evidence. Unsupported, incomplete or unknown data produces no tag. Target selection is not proof of an attack. Automatic blacklist collection remains disabled, and Gankmark never changes your target automatically.
 
-Development uses simulated tests. User screenshots of 0.13.1 show the roster, alerts, settings and journal, and helped identify layout defects. **Version 0.16.0 still needs in-game verification.** Screenshots do not establish correct combat clicks, saved-data loading or death-recap behavior. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
+Development uses simulated tests. New user-supplied in-game screenshots show the Russian journal, dossiers and all four statistics views. They provide evidence for the shown rendering states, not full verification of combat clicks, saved-data loading, death recaps or the English interface. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
 
 Your data is stored locally in `GankmarkDB`. No automatic chat or external-service transmission is performed. Manual copy/export is available. Notes, memories, favorites and relationships are independent of optional observation-history clearing. Draft edits last only until reload or logout.
 

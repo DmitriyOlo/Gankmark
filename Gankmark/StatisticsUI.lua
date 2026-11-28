@@ -319,7 +319,7 @@ function T:RenderLocations(data)
 end
 function T:RenderActivity(data)
     paintDays(self.activityDays,data.days,self.period)
-    self.activityCaption:SetText(data.clockAvailable and (L("14 календарных дней / ")..whole(data.summary.activeDays)..L(" дней со встречами за период. Бледные даты — вне периода.")) or L("Календарное время недоступно. Записи без даты не распределяются по дням и часам."))
+    self.activityCaption:SetText(data.clockAvailable and (L("14 календарных дней / Дней со встречами за период: ")..whole(data.summary.activeDays)..L(". Бледные даты — вне периода.")) or L("Календарное время недоступно. Записи без даты не распределяются по дням и часам."))
     local maximum=0;for _,h in ipairs(data.hours or {}) do maximum=math.max(maximum,h.count) end
     for i,b in ipairs(self.hourCells) do
         local h=data.hours and data.hours[i];local count=h and h.count or 0;local ratio=maximum>0 and count/maximum or 0

@@ -4,7 +4,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · English / Russian interface · 0.16.0 Beta**
+**WoW Forever 1.60.1 · English / Russian interface · 0.16.1 Release**
 
 *Русское описание — ниже.*
 
@@ -74,9 +74,9 @@ Counts come from retained encounter events. Unique names are counted once per pe
 
 **Which languages and game versions are supported?** English and Russian are included in one package. This build targets Forever 1.60.1; compatibility with other WoW versions is not claimed.
 
-## Beta and feedback
+## Release and feedback
 
-User screenshots show the roster, alerts, settings and journal in 0.13.1. They also exposed layout defects addressed in 0.13.2. **Development uses simulated tests; 0.16.0 still needs in-game verification.** Screenshots do not validate combat selection, saved-data loading or death evidence. An unavailable combat layout change may wait until combat ends.
+**0.16.1 is available in the Release channel.** The gallery includes new in-game captures of the Russian journal, dossiers and statistics overview, classes, levels and locations, alongside earlier roster and alert screenshots. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -88,7 +88,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Русский / English · 0.16.0 Beta**
+**WoW Forever 1.60.1 · Русский / English · 0.16.1 Release**
 
 ## Что умеет Gankmark
 
@@ -156,9 +156,9 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Какие версии игры и языки поддерживаются?** Русский и английский интерфейсы входят в один архив. Эта сборка рассчитана на Forever 1.60.1; совместимость с другими версиями WoW не заявлена.
 
-## Бета и обратная связь
+## Релиз и обратная связь
 
-На пользовательских скриншотах 0.13.1 видны список, тревоги, настройки и журнал. По ним также найдены дефекты расположения, исправленные в 0.13.2. **При разработке используются модельные проверки; 0.16.0 ещё нужно проверить в игре.** Скриншоты не подтверждают корректность боевого клика, загрузки сохранений или сведений о смерти. Недоступное изменение окна в бою может ждать его окончания.
+**Версия 0.16.1 опубликована в канале Release.** В галерее — новые игровые кадры русского журнала, досье и статистики: обзор, классы, уровни и локации, а также прежние снимки списка и уведомлений. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

@@ -6,7 +6,7 @@
 
 Первый пост: [Why Gankmark exists / Зачем я делаю Gankmark](https://boosty.to/cybersecurityolo/posts/4f02759f-fda7-4c9d-8107-b37877a257bd). Переход по прямому адресу проверен; пост создан с доступом для всех.
 
-Базовая проверка аккаунта — **Pending**. Способ вывода ещё не добавлен. Фактический приём доната и выплата пока не проверены.
+Базовая проверка аккаунта — **Pending**. Способ вывода ещё не добавлен; пользователь решил вернуться к нему позже. Фактический приём доната и выплата пока не проверены.
 
 ## Оформление страницы
 
@@ -15,6 +15,7 @@
 | Имя страницы | cybersecurity / Gankmark |
 | Короткая подпись EN/RU | Gankmark — PvP alerts / Предупреждения о ганках |
 | Изображение профиля | Загружен `assets/Gankmark-icon-400.png` |
+| Обложка | `assets/Gankmark-Boosty-cover.png`; сохранена с обрезкой 8:1 и проверена по мобильным направляющим |
 | Основное действие | Разовый добровольный донат |
 | Публикации | Открытые для всех, английский текст перед русским |
 | Платные уровни на старте | Не создавать |
@@ -28,7 +29,7 @@ I'm cybersecurity, the creator of Gankmark.
 
 I started this addon because I was tired of getting ganked — and meeting the same player again without remembering their name. Gankmark brings together open-world PvP warnings, a live opponent list and a personal journal, so that the people you meet can have a history beyond their nameplate.
 
-The addon uses only information available from the game client. It cannot see the entire map or guarantee a warning before every attack. It is currently a Beta for WoW Forever 1.60.1.
+The addon uses only information available from the game client. It cannot see the entire map or guarantee a warning before every attack. The current release is Gankmark 0.16.1 for WoW Forever 1.60.1.
 
 Gankmark is free and open source under the MIT License. All features and updates are available regardless of donations. If the addon helps you, you can make a voluntary one-time donation to support its development. There is no subscription required by Gankmark and no paid version.
 
@@ -42,7 +43,7 @@ Source code and issue tracker: https://github.com/DmitriyOlo/Gankmark
 
 Я начал делать этот аддон, потому что устал от ганков — и от того, что при следующей встрече ник того же игрока снова ничего мне не говорил. Gankmark объединяет предупреждения для открытого мира, живой список противников и личный журнал, чтобы за именем встреченного игрока оставалась история.
 
-Аддон использует только доступные данные игрового клиента. Он не видит всю карту и не обещает предупредить о каждом нападении. Сейчас это Beta для WoW Forever 1.60.1.
+Аддон использует только доступные данные игрового клиента. Он не видит всю карту и не обещает предупредить о каждом нападении. Текущий релиз — Gankmark 0.16.1 для WoW Forever 1.60.1.
 
 Gankmark бесплатный, исходники открыты по лицензии MIT. Все функции и обновления доступны независимо от донатов. Если аддон помогает тебе, можно поддержать разработку разовым добровольным донатом. Для Gankmark не нужна подписка, платной версии нет.
 
@@ -50,7 +51,7 @@ Gankmark бесплатный, исходники открыты по лицен
 
 Исходники и сообщения об ошибках: https://github.com/DmitriyOlo/Gankmark
 
-### Первый открытый пост — готовый текст
+### Первый открытый пост — исторический текст до релиза 0.16.1
 
 **Заголовок:** Why Gankmark exists / Зачем я делаю Gankmark
 

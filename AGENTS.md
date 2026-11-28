@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.16.0 Beta for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.16.1 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,7 +14,7 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.16.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.16.1 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
@@ -29,7 +29,7 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - The minimap icon is shown by default, has a saved draggable position, and controls background mode without disabling observation. Header minimize must show the icon as a recovery route; icon visibility must not control scanning or saved records. Preserve the user's current observation setting.
 - Keep compact positioning, screen-edge placement, scale limits and readable journal text. A hidden panel must not leave invisible mouse interception. Preserve explicit deferred behavior when the client refuses a layout change in combat.
 - Main reading panels (settings, journal, statistics, archive, diagnostics and release news) are mutually exclusive on show; preserve note and dated-memory drafts when changing panels. Transient note/copy overlays are separate. The compact status must fit between the rendered brand and the sound button.
-- User screenshots of 0.13.1 provide limited evidence of native roster, alert, settings and journal rendering, and exposed overlap defects. They do not validate 0.16.0 or establish full combat, saved-data or death-evidence correctness.
+- Historical 0.13.1 screenshots show the roster, alerts, settings and journal and exposed overlap defects. New screenshots supplied for the 0.16.1 release show the native Russian journal, dossiers and all four statistics views. Keep this evidence scoped to the states shown; it does not establish full combat, saved-data, death-evidence or English-client correctness. The author explicitly selected the Release channel for 0.16.1; preserve that channel unless later work deliberately changes it.
 
 ## Localization and release text
 
@@ -52,4 +52,4 @@ python3 scripts/build_release.py
 
 The release builder uses an explicit allowlist. Update it deliberately when adding runtime modules. Keep a single installation root, `Gankmark/`; exclude migration helpers, tests, development documents, repository metadata and personal saved data from the install ZIP. The two source version declarations are `Gankmark/Gankmark.toc` (`## Version`) and `Gankmark/Compat.lua` (`S.VERSION`); keep them aligned with release notes and release tags.
 
-Ordinary pushes run CI. An explicit version tag creates a GitHub release. CurseForge uploads remain a separate step until a publishing integration is explicitly configured. Avoid duplicate uploads of the already submitted baseline. Never commit credentials, API tokens, personal SavedVariables or unrelated reference code. Keep test and release claims aligned with the checks actually performed.
+Ordinary pushes run CI. An explicit version tag or manual Actions dispatch creates a GitHub release. CurseForge uploads remain a separate step until a publishing integration is explicitly configured. Avoid duplicate uploads of the already submitted baseline. Never commit credentials, API tokens, personal SavedVariables or unrelated reference code. Keep test and release claims aligned with the checks actually performed.
