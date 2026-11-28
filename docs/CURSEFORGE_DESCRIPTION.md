@@ -167,3 +167,9 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 **Created by / Автор: cybersecurity · MIT License.**
 
 Item-range lookup includes material from **Nedyar / NameplateDistance**; the original MIT notice is preserved in `THIRD_PARTY_NOTICES.txt`. Таблица дистанций использует материал Nedyar / NameplateDistance с сохранённым уведомлением об авторстве.
+
+## News & support / Новости и поддержка
+
+Follow public development updates in English and Russian on [Boosty](https://boosty.to/cybersecurityolo). Gankmark is free; all features and updates remain available regardless of donations.
+
+Открытые новости разработки на русском и английском — на [Boosty](https://boosty.to/cybersecurityolo). Gankmark бесплатный: все функции и обновления доступны независимо от донатов.

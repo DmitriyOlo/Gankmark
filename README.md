@@ -65,3 +65,7 @@ Report bugs in this repository's Issues or the CurseForge comments. Include addo
 ## License and credits
 
 Created by **cybersecurity**, under the [MIT License](LICENSE). The item-range lookup includes material from **Nedyar / NameplateDistance**; its original MIT notice is preserved in [THIRD_PARTY_NOTICES.txt](Gankmark/THIRD_PARTY_NOTICES.txt).
+
+## News & support
+
+Follow public development updates on [Boosty](https://boosty.to/cybersecurityolo). Gankmark is free: all features and updates are available regardless of donations.
