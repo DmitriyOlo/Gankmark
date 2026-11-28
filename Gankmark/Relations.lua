@@ -1,4 +1,5 @@
 local _,S=...
+local L=S.L or function(text) return text end
 local R={revision=0,MAX_PEOPLE=300,MAX_DEATHS=12,MAX_DEATH_IDS=600,MAX_VICTIMS=32}
 S.Relations=R
 local manual={favorite="Избранное",friend="Приятель",helpful="Помогал",rival="Соперник"}
@@ -40,7 +41,7 @@ local function deathID(value)
     return value and #value<=160 and not value:find("[%c|]") and value or nil
 end
 local function stamp(value)
-    return value and text(S.Read(date,"%d.%m.%Y %H:%M",value),40) or "дата не записана"
+    return value and text(S.Read(date,"%d.%m.%Y %H:%M",value),40) or L("дата не записана")
 end
 local function metadata(into,raw)
     local class=S.Text(get(raw,"class"));if class and classes[class] then into.class=class end
@@ -182,13 +183,13 @@ function R.Initialize() writtenSource=nil;writable();changed() end
 local function admit(db,name)
     if db.people[name] then return db.people[name] end
     local size=0;for _ in pairs(db.people) do size=size+1 end
-    if size>=R.MAX_PEOPLE then return nil,"Сохранено 300 контактов. Удали ненужные отношения, чтобы освободить место; личные записи останутся." end
+    if size>=R.MAX_PEOPLE then return nil,L("Сохранено 300 контактов. Удали ненужные отношения, чтобы освободить место; личные записи останутся.") end
     local p={tags={},deaths={},victims={},deathCount=0};db.people[name]=p;return p
 end
 function R.Set(name,key,on)
     key=S.Text(key);on=S.Public(on)
-    if not S.ValidName(name) or not key or not manual[key] or type(on)~="boolean" then return false,"Эту отметку нельзя изменить вручную." end
-    local db=writable();if not db then return false,"Контакты пока не загружены." end
+    if not S.ValidName(name) or not key or not manual[key] or type(on)~="boolean" then return false,L("Эту отметку нельзя изменить вручную.") end
+    local db=writable();if not db then return false,L("Контакты пока не загружены.") end
     local p=db.people[name]
     if not p and not on then return true end
     local err;if not p then p,err=admit(db,name) end;if not p then return false,err end
@@ -199,13 +200,13 @@ function R.Set(name,key,on)
 end
 function R.Toggle(name,key)
     key=S.Text(key)
-    if not key or not manual[key] then return false,"Автоматическая отметка определяется сохранёнными фактами." end
+    if not key or not manual[key] then return false,L("Автоматическая отметка определяется сохранёнными фактами.") end
     local p=obj(get(obj(get(store(),"people")),S.Text(name) or ""))
     return R.Set(name,key,get(obj(get(p,"tags")),key)~=true)
 end
 function R.Remember(name,info)
-    if not S.ValidName(name) then return false,"Не удалось определить полное имя игрока." end
-    local db=writable();if not db then return false,"Контакты пока не загружены." end
+    if not S.ValidName(name) then return false,L("Не удалось определить полное имя игрока.") end
+    local db=writable();if not db then return false,L("Контакты пока не загружены.") end
     local p,err=admit(db,name);if not p then return false,err end
     local before={p.class,p.className,p.guild,p.level};local was=p.remembered
     p.remembered=true;p.rememberedAt=p.rememberedAt or at(S.Read(GetServerTime)) or at(S.Read(time))
@@ -219,19 +220,19 @@ function R.Forget(name)
     db.people[name]=nil;changed();return true
 end
 function R.RecordDeath(payload)
-    payload=obj(payload);if not payload then return false,"Нет подтверждённых сведений о смерти." end
+    payload=obj(payload);if not payload then return false,L("Нет подтверждённых сведений о смерти.") end
     local name=S.Text(get(payload,"name"));local source=guid(get(payload,"sourceGUID"));local victim=guid(get(payload,"victimGUID"))
     local d=cleanDeath({id=get(payload,"id") or get(payload,"deathId"),at=get(payload,"at"),source=get(payload,"source"),
         victimGUID=victim,victimName=get(payload,"victimName"),zone=get(payload,"zone"),spell=get(payload,"spell")})
-    if not S.ValidName(name) or not source or not victim or source==victim or not d then return false,"Личность убийцы, жертва или время смерти не подтверждены." end
-    local db=writable();if not db then return false,"Контакты пока не загружены." end
+    if not S.ValidName(name) or not source or not victim or source==victim or not d then return false,L("Личность убийцы, жертва или время смерти не подтверждены.") end
+    local db=writable();if not db then return false,L("Контакты пока не загружены.") end
     for _,known in ipairs(db.deathIds) do if known.id==d.id then return false,"duplicate" end end
-    if db.prunedBefore and d.at<=db.prunedBefore then return false,"Слишком старое подтверждение: повтор нельзя надёжно исключить." end
+    if db.prunedBefore and d.at<=db.prunedBefore then return false,L("Слишком старое подтверждение: повтор нельзя надёжно исключить.") end
     local p,err=admit(db,name);if not p then return false,err end
     local v=p.victims[victim]
     if not v then
         local n=0;for _ in pairs(p.victims) do n=n+1 end
-        if n>=R.MAX_VICTIMS then return false,"Достигнут предел сохранённых персонажей для этого контакта." end
+        if n>=R.MAX_VICTIMS then return false,L("Достигнут предел сохранённых персонажей для этого контакта.") end
         v={count=0};p.victims[victim]=v
     end
     v.count=math.min(100000000,v.count+1);v.firstAt=math.min(v.firstAt or d.at,d.at)
@@ -250,9 +251,9 @@ end
 function R.DeathText(name)
     local lines={}
     for _,d in ipairs(R.Deaths(name)) do
-        local when=text(S.Read(date,"%d.%m.%Y %H:%M:%S",d.at),40) or "дата недоступна"
-        lines[#lines+1]=when.." / Смерть персонажа "..(d.victimName or "на твоём аккаунте").." / "..(d.zone or "место не записано")
-            .."\n"..sources[d.source]..(d.spell and (" / "..d.spell) or "")
+        local when=text(S.Read(date,"%d.%m.%Y %H:%M:%S",d.at),40) or L("дата недоступна")
+        lines[#lines+1]=when..L(" / Смерть персонажа ")..(d.victimName or L("на твоём аккаунте")).." / "..(d.zone or L("место не записано"))
+            .."\n"..L(sources[d.source])..(d.spell and (" / "..d.spell) or "")
     end
     return table.concat(lines,"\n\n")
 end
@@ -262,20 +263,20 @@ function R.Tags(name)
     local db=store();local me=currentGUID();local memoryRevision=S.Memory and S.Memory.revision
     local blackRevision=S.Blacklist and S.Blacklist.revision
     local hit=cache[name]
-    if hit and hit.db==db and hit.revision==R.revision and hit.memory==memoryRevision and hit.black==blackRevision and hit.me==me then return hit.tags end
+    if hit and hit.db==db and hit.revision==R.revision and hit.memory==memoryRevision and hit.black==blackRevision and hit.me==me and hit.locale==(S.Locale and S.Locale.active) then return hit.tags end
     local p=obj(get(obj(get(db,"people")),name));local observed=S.Memory and S.Memory.Get(name)
     local tags={}
     local function add(key,label,source,detail,time) tags[#tags+1]={key=key,label=label,source=source,detail=detail,at=time} end
-    for _,key in ipairs(order) do if p and get(obj(get(p,"tags")),key)==true then add(key,manual[key],"manual","Твоя отметка. Она не означает чёрный список или подтверждённую атаку.") end end
+    for _,key in ipairs(order) do if p and get(obj(get(p,"tags")),key)==true then add(key,L(manual[key]),"manual",L("Твоя отметка. Она не означает чёрный список или подтверждённую атаку.")) end end
     if p and p.deathCount>0 then
         local v=me and p.victims[me];local current=v~=nil
         if not v then for _,candidate in pairs(p.victims) do if not v or candidate.lastAt>v.lastAt then v=candidate end end end
         if v then
-            local detail=(current and "Подтверждённых смертей твоего текущего персонажа: " or "Подтверждённых смертей персонажа "..(v.name or "на твоём аккаунте")..": ")..v.count
-                ..". Последняя: "..stamp(v.lastAt)..(v.lastZone and (" / "..v.lastZone) or "")..". "..sources[v.source]..". Кто начал бой, не установлено."
+            local detail=(current and L("Подтверждённых смертей твоего текущего персонажа: ") or L("Подтверждённых смертей персонажа ")..(v.name or L("на твоём аккаунте"))..": ")..v.count
+                ..L(". Последняя: ")..stamp(v.lastAt)..(v.lastZone and (" / "..v.lastZone) or "")..". "..L(sources[v.source])..L(". Кто начал бой, не установлено.")
             local history=R.DeathText(name)
-            if history~="" then detail=detail.."\n\nСохранённые подтверждения:\n"..history end
-            add("killed",current and "Убивал тебя" or "Убивал твоего персонажа","confirmed",detail,v.lastAt)
+            if history~="" then detail=detail..L("\n\nСохранённые подтверждения:\n")..history end
+            add("killed",current and L("Убивал тебя") or L("Убивал твоего персонажа"),"confirmed",detail,v.lastAt)
         end
     end
     local attack=obj(get(obj(get(S.db,"blacklist")),name))
@@ -293,14 +294,14 @@ function R.Tags(name)
         end
     end
     if attacked then
-        add("attacked","Атаковал твоего персонажа","confirmed","В прежних данных записана атака по твоему персонажу в открытом мире. Имя жертвы не сохранено. Не устанавливает, кто начал бой и чем он закончился.",attackedAt)
+        add("attacked",L("Атаковал твоего персонажа"),"confirmed",L("В прежних данных записана атака по твоему персонажу в открытом мире. Имя жертвы не сохранено. Не устанавливает, кто начал бой и чем он закончился."),attackedAt)
     end
     local encounters=observed and number(observed.encounters) or 0
-    if encounters>=3 then add("familiar","Знакомое лицо","observation","В дневнике записано встреч: "..encounters..". Повторные сканы внутри встречи не увеличивают счётчик.")
-    elseif encounters>0 then add("seen","Встречались","observation","В дневнике записано встреч: "..encounters..". Это твои наблюдения, а не подтверждение взаимного знакомства.") end
-    if observed and number(observed.targets)>0 then add("targeted","Выбирал тебя целью","observation","Выбор тебя целью отмечен во время встреч: "..observed.targets..". Эти наблюдения относятся к игровым персонажам в этой базе; имя жертвы отдельно не сохранялось. Выбор цели не подтверждает атаку.") end
-    if p and p.remembered and encounters==0 then add("saved","Сохранён вручную","manual","Ты сохранил контакт. Автоматических наблюдений пока нет.",p.rememberedAt) end
-    cache[name]={db=db,revision=R.revision,memory=memoryRevision,black=blackRevision,me=me,tags=tags}
+    if encounters>=3 then add("familiar",L("Знакомое лицо"),"observation",L("В дневнике записано встреч: ")..encounters..L(". Повторные сканы внутри встречи не увеличивают счётчик."))
+    elseif encounters>0 then add("seen",L("Встречались"),"observation",L("В дневнике записано встреч: ")..encounters..L(". Это твои наблюдения, а не подтверждение взаимного знакомства.")) end
+    if observed and number(observed.targets)>0 then add("targeted",L("Выбирал тебя целью"),"observation",L("Выбор тебя целью отмечен во время встреч: ")..observed.targets..L(". Эти наблюдения относятся к игровым персонажам в этой базе; имя жертвы отдельно не сохранялось. Выбор цели не подтверждает атаку.")) end
+    if p and p.remembered and encounters==0 then add("saved",L("Сохранён вручную"),"manual",L("Ты сохранил контакт. Автоматических наблюдений пока нет."),p.rememberedAt) end
+    cache[name]={db=db,revision=R.revision,memory=memoryRevision,black=blackRevision,me=me,locale=S.Locale and S.Locale.active,tags=tags}
     return tags
 end
 function R.Has(name,key)

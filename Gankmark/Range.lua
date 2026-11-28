@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L or function(text) return text end
 local Range = { spells = {}, disabled = false }
 S.Range = Range
 -- Known hostile item ranges: Nedyar/NameplateDistance (MIT).
@@ -67,14 +68,14 @@ function Range.Get(unit)
     end
     if C_Item and C_Item.IsItemInRange then
         for _, item in ipairs(items) do
-            collect(item[1],S.Read(C_Item.IsItemInRange,item[2],unit),"предмет",item[2])
+            collect(item[1],S.Read(C_Item.IsItemInRange,item[2],unit),L("предмет"),item[2])
             if Range.disabled then return nil,nil,nil,{status="disabled"} end
         end
     end
     if C_Spell and C_Spell.IsSpellInRange then
         for _, spell in ipairs(Range.spells) do
             if not (groups[spell[1]] and groups[spell[1]].inside) then
-                collect(spell[1],S.Read(C_Spell.IsSpellInRange,spell[2],unit),"заклинание",spell[2])
+                collect(spell[1],S.Read(C_Spell.IsSpellInRange,spell[2],unit),L("заклинание"),spell[2])
                 if Range.disabled then return nil,nil,nil,{status="disabled"} end
             end
         end
@@ -101,22 +102,22 @@ function Range.Get(unit)
 end
 
 function Range.Explain(evidence)
-    if not evidence then return "Способ оценки не сохранён" end
-    if evidence.status=="disabled" then return "Проверки дистанции отключены клиентом" end
-    if evidence.status=="unattackable" then return "Атакуемость не подтверждена: проверки предметами/заклинаниями пропущены" end
-    if evidence.status=="unknown" then return "Нет применимых открытых ответов о дальности" end
-    if evidence.status=="exact" then return "Прямой замер: "..(evidence.detail or "?") end
+    if not evidence then return L("Способ оценки не сохранён") end
+    if evidence.status=="disabled" then return L("Проверки дистанции отключены клиентом") end
+    if evidence.status=="unattackable" then return L("Атакуемость не подтверждена: проверки предметами/заклинаниями пропущены") end
+    if evidence.status=="unknown" then return L("Нет применимых открытых ответов о дальности") end
+    if evidence.status=="exact" then return L("Прямой замер: ")..(evidence.detail or "?") end
     local parts={}
-    if evidence.status=="conflict" then parts[#parts+1]=evidence.detail or "Противоречивые проверки: расстояние неизвестно" end
-    if evidence.lower then parts[#parts+1]="нижняя граница: "..evidence.lower.." (вне дальности)" end
-    if evidence.upper then parts[#parts+1]="верхняя граница: "..evidence.upper.." (в дальности)" end
-    return #parts>0 and table.concat(parts,"; ") or "Диапазон без сохранённых проверок"
+    if evidence.status=="conflict" then parts[#parts+1]=evidence.detail or L("Противоречивые проверки: расстояние неизвестно") end
+    if evidence.lower then parts[#parts+1]=L("нижняя граница: ")..evidence.lower..L(" (вне дальности)") end
+    if evidence.upper then parts[#parts+1]=L("верхняя граница: ")..evidence.upper..L(" (в дальности)") end
+    return #parts>0 and table.concat(parts,"; ") or L("Диапазон без сохранённых проверок")
 end
 
 function Range.Text(record)
     if not record.rangeLo then return "-" end
-    if record.rangeExact then return string.format("%.0f ярд", record.rangeLo) end
-    if record.rangeHi == math.huge then return string.format(">%d ярд", record.rangeLo) end
-    if record.rangeLo == 0 then return string.format("<=%d ярд", record.rangeHi) end
+    if record.rangeExact then return string.format(L("%.0f ярд"), record.rangeLo) end
+    if record.rangeHi == math.huge then return string.format(L(">%d ярд"), record.rangeLo) end
+    if record.rangeLo == 0 then return string.format(L("<=%d ярд"), record.rangeHi) end
     return string.format("%d-%d", record.rangeLo, record.rangeHi)
 end

@@ -4,7 +4,7 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.15.0 Beta. The in-game interface is Russian.**
+**Current version: 0.16.0 Beta. English and Russian interfaces are included.**
 
 [Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
@@ -23,7 +23,13 @@ Detection and death evidence depend on the client. Gankmark is not a whole-map r
 
 The minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved. Minimizing keeps enabled observation and journal recording running; the background roster shows only qualifying current risks.
 
-In 0.15.0, open **Statistics** from the journal, settings or `/gankmark stats`. Explore saved encounters by class, level, location and time, with a shared period filter and clickable groups that lead to player dossiers. The charts describe your retained encounter records, not the whole server or a probability of being ganked.
+Open **Statistics** from the journal, settings or `/gankmark stats`. Explore saved encounters by class, level, location and time, with a shared period filter and clickable groups that lead to player dossiers. The charts describe your retained encounter records, not the whole server or a probability of being ganked.
+
+## Language & news
+
+Open `/gankmark` → **Language & news** to select **Automatic / Русский / English**. Automatic uses Russian on a `ruRU` client and English otherwise. The account-wide preference applies after an explicit reload outside combat; save unfinished notes first. Names, authored notes and stored location names retain their original text.
+
+**What's new**, also available through `/gankmark news`, shows concise highlights in the selected language. A small unread marker announces a new version without opening a window automatically. Read the full history in [CHANGELOG.md](Gankmark/CHANGELOG.md).
 
 ## Install or update
 
@@ -46,13 +52,13 @@ python3 scripts/build_release.py
 
 For custom binary paths, set `LUA_BIN` and `LUAC_BIN`. The test runner checks the Lua version, compiles source and test files, and runs all simulated suites.
 
-The builder writes `dist/Gankmark-X.Y.Z.zip`, `dist/manifest.json` and `dist/SHA256SUMS`. It uses an explicit file allowlist, verifies versions, includes only the single `Gankmark/` installation folder and fixes archive metadata for reproducible builds. Tests and development files are excluded from the installation ZIP. Reproducibility assumes the same Python/zlib toolchain.
+The builder writes `dist/Gankmark-X.Y.Z.zip`, `dist/manifest.json` and `dist/SHA256SUMS`. It also creates combined and language-specific release notes in `dist/`: `RELEASE_NOTES.md`, `RELEASE_NOTES.enUS.md` and `RELEASE_NOTES.ruRU.md`. All come from `Gankmark/CHANGELOG.md`, the shared source for GitHub Releases, the CurseForge changelog and the in-game highlights. It uses an explicit file allowlist, verifies versions, includes only the single `Gankmark/` installation folder and fixes archive metadata for reproducible builds. Tests and development files are excluded from the installation ZIP. Reproducibility assumes the same Python/zlib toolchain.
 
 CI checks changes and builds an artifact. Explicit version tags create GitHub releases; CurseForge uploads remain a separate manual step until that integration is configured. See [release instructions](docs/RELEASING_RU.md). The editable CurseForge page text is in [docs/CURSEFORGE_DESCRIPTION.md](docs/CURSEFORGE_DESCRIPTION.md).
 
 ## Beta and feedback
 
-The repository includes simulated Lua 5.1 test suites. User screenshots of 0.13.1 show the roster, notifications, settings and journal in the game, and exposed two layout defects addressed in 0.13.2. **Version 0.15.0 still needs in-game verification.** Screenshots alone do not validate secure combat interaction, saved-data loading, death recap behavior or every layout state.
+The repository includes simulated Lua 5.1 test suites. User screenshots of 0.13.1 show the roster, notifications, settings and journal in the game, and exposed two layout defects addressed in 0.13.2. **Version 0.16.0 still needs in-game verification.** Screenshots alone do not validate secure combat interaction, saved-data loading, death recap behavior or every layout state.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

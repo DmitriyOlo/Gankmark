@@ -1,8 +1,8 @@
-# Gankmark 0.15.0 — Beta
+# Gankmark 0.16.0 — Beta
 
 **Remember the name. Watch your back.**
 
-Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.1 / Interface 16001**, by **cybersecurity**. **The in-game interface is Russian.**
+Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.1 / Interface 16001**, by **cybersecurity**. **English and Russian interfaces are included.**
 
 ## What Gankmark does
 
@@ -16,6 +16,14 @@ Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.
 Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill of your current character when that warning is enabled. Ordinary history, friendship labels and personal notes do not by themselves trigger danger warnings. A past kill does not prove that the player is attacking now.
 
 The minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved.
+
+## Language and release news
+
+Open `/gankmark` → **Language & news**. Choose **Automatic**, **Русский** or **English**, then use the reload button outside combat. Automatic selects Russian for a Russian game client and English for other client languages. The preference is shared by characters on the same account. Save any unfinished note before reloading: session drafts do not survive `/reload`.
+
+The selected language covers settings, the roster, journal, statistics, alerts, tooltips and diagnostics. Player names, guild names, your own notes and recorded location names keep their original text.
+
+**What's new** shows the current version's highlights in the selected language. A small unread marker stays until you open the window; release news never opens automatically at login or during combat. You can also use `/gankmark news`. The complete history is in `CHANGELOG.md`.
 
 ## Installation and ordinary updates
 
@@ -44,6 +52,8 @@ Replace `<account>` with your account folder. Do not delete the whole `WTF` dire
 | `/gankmark` | Settings |
 | `/gankmark book` | Field journal |
 | `/gankmark stats` | Encounter statistics |
+| `/gankmark news` | Current release highlights |
+| `/gankmark language auto` / `ru` / `en` | Choose a language; apply with an explicit reload |
 | `/gankmark person` | Save the current player target as a contact and open the dossier |
 | `/gankmark favorites` | Favorites |
 | `/gankmark background on` / `off` | Background mode / ordinary roster |
@@ -62,13 +72,13 @@ Replace `<account>` with your account folder. Do not delete the whole `WTF` dire
 | Right-click / Shift + left-click the minimap icon | Settings / journal |
 | Left-button drag on the minimap icon | Move around the minimap; position is saved |
 
-The minimap controls are also in **Окно и бой → Миникарта** (Window and combat → Minimap): icon visibility, edge offset, reset position and minimize. Minimizing does not disable observation or journal recording. When those features are enabled, they continue in the background, with only qualifying current risks shown. To restore the ordinary roster, left-click the icon while in background mode or use `/gankmark background off`.
+The minimap controls are also in **Window and combat → Minimap**: icon visibility, edge offset, reset position and minimize. Minimizing does not disable observation or journal recording. When those features are enabled, they continue in the background, with only qualifying current risks shown. To restore the ordinary roster, left-click the icon while in background mode or use `/gankmark background off`.
 
 The legacy `/fsentry` command remains an alias. Recording deaths and warning about previously recorded killers are separate settings: disabling warnings does not erase the records.
 
 ## Encounter statistics
 
-Open **Статистика** (Statistics) in the journal or settings, or enter `/gankmark stats`. Four views share the same period: **Today, 7 days, 30 days or the entire retained archive**.
+Open **Statistics** in the journal or settings, or enter `/gankmark stats`. Four views share the same period: **Today, 7 days, 30 days or the entire retained archive**.
 
 - **Overview:** saved encounters, unique names, repeat names, locations and short summaries of the selected records.
 - **Classes and levels:** class bars and level distribution, using the latest known encounter snapshot for each name within the chosen period. Unknown values stay visible; a current profile is not substituted for historical data.
@@ -83,7 +93,7 @@ A repeat name has at least two saved encounters in the selected period. Continuo
 
 Detection is limited to available client sources; this is not a whole-map radar. Range may be an estimate. A killer is recorded only when a public recap of your own open-world death provides sufficient verified evidence. Unsupported, incomplete or unknown data produces no tag. Target selection is not proof of an attack. Automatic blacklist collection remains disabled, and Gankmark never changes your target automatically.
 
-Development uses simulated tests. User screenshots of 0.13.1 show the roster, alerts, settings and journal, and helped identify layout defects. **Version 0.15.0 still needs in-game verification.** Screenshots do not establish correct combat clicks, saved-data loading or death-recap behavior. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
+Development uses simulated tests. User screenshots of 0.13.1 show the roster, alerts, settings and journal, and helped identify layout defects. **Version 0.16.0 still needs in-game verification.** Screenshots do not establish correct combat clicks, saved-data loading or death-recap behavior. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
 
 Your data is stored locally in `GankmarkDB`. No automatic chat or external-service transmission is performed. Manual copy/export is available. Notes, memories, favorites and relationships are independent of optional observation-history clearing. Draft edits last only until reload or logout.
 

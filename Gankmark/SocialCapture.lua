@@ -1,4 +1,5 @@
 local _,S=...
+local L = S.L or function(text) return text end
 -- Public, post-death evidence only. This module creates no frame and registers
 -- no event. The caller supplies existing roster snapshots and lifecycle events.
 local C={MAX_WAIT=60,MAX_TRIES=5,RETRY=1,NAME_TTL=300,MAX_NAMES=300}
@@ -196,8 +197,8 @@ local descriptions={
     storage_unavailable="Подтверждение не удалось сохранить; история не подменяется предположением.",
 }
 function C.Status()
-    if not enabled() then return "Память о смертях выключена",descriptions.off end
-    if C.disabled then return "Источник смерти недоступен",descriptions[C.status] or descriptions.restricted end
-    if not C_DeathRecap or type(C_DeathRecap.GetRecapEvents)~="function" then return "Сводка смерти недоступна",descriptions.unavailable end
-    return "Подтверждённые смерти: открытый мир",descriptions[C.status] or descriptions.waiting
+    if not enabled() then return L("Память о смертях выключена"),L(descriptions.off) end
+    if C.disabled then return L("Источник смерти недоступен"),L(descriptions[C.status] or descriptions.restricted) end
+    if not C_DeathRecap or type(C_DeathRecap.GetRecapEvents)~="function" then return L("Сводка смерти недоступна"),L(descriptions.unavailable) end
+    return L("Подтверждённые смерти: открытый мир"),L(descriptions[C.status] or descriptions.waiting)
 end

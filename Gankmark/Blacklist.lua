@@ -1,4 +1,5 @@
 local _,S=...
+local L = S.L or function(text) return text end
 -- Evidence comes only from a readable combat-log event. Unit target, health
 -- changes and combat text cannot identify an attacker and are never substitutes.
 local A={GAP=120,MAX_RUNTIME=512,episodes={},forgiven={},owners={},status="missing",revision=0}
@@ -63,24 +64,24 @@ function A.Summary(name)
     local e=S.db and S.db.blacklist and S.db.blacklist[name]
     if not e or not S.db.watchlist[name] then return nil end
     local at=e.lastAt and clean(S.Read(date,"%d.%m.%Y %H:%M",e.lastAt),32)
-    local detail=(at or "дата недоступна")..(e.lastZone and (" / "..e.lastZone) or "")
+    local detail=(at or L("дата недоступна"))..(e.lastZone and (" / "..e.lastZone) or "")
     local first=e.firstAt and clean(S.Read(date,"%d.%m.%Y %H:%M",e.firstAt),32)
-    local origin=(first or "дата недоступна")..(e.firstZone and (" / "..e.firstZone) or "")
-    return "Автоматически: атака по тебе"..(e.viaPet and " через питомца" or "")..". Последняя: "..detail
-        .."\nЭпизодов: "..e.count..". Первая: "..origin..(e.spell and ("\nПоследнее действие: "..e.spell) or "")
+    local origin=(first or L("дата недоступна"))..(e.firstZone and (" / "..e.firstZone) or "")
+    return L("Автоматически: атака по тебе")..(e.viaPet and L(" через питомца") or "")..L(". Последняя: ")..detail
+        ..L("\nЭпизодов: ")..e.count..L(". Первая: ")..origin..(e.spell and (L("\nПоследнее действие: ")..e.spell) or "")
 end
 function A.Status()
-    if S.db and S.db.autoBlacklist==false then return "Автодобавление выключено","Сохранённый чёрный список и ручные отметки продолжают работать." end
-    if A.status=="suspended" then return "АвтоЧС приостановлен","Подключение к боевому журналу отключено после блокировки Blizzard. Сохранённый и ручной чёрный список работают." end
-    if S.db and not S.db.enabled then return "Наблюдение выключено","Автодобавление возобновится вместе с наблюдением." end
-    if A.status=="missing" then return "Автоопределение недоступно","Клиент не предоставляет читаемый журнал атак. Работает ручное добавление; выбор тебя целью не считается нападением." end
-    if A.status=="restricted" or A.status=="failed" then return "Клиент ограничил сведения об атаках","Автодобавление недоступно. Сохранённый список работает; неподтверждённые имена не добавляются." end
-    if A.status=="secret" then return "Сведения об атакующем скрыты клиентом","Скрытое событие пропущено. Автодобавление возможно только при доступных имени, типе источника и получателе атаки." end
-    if A.duel or A.joinedInCombat or (A.duelGraceUntil and S.Now()<A.duelGraceUntil) then return "Автодобавление временно приостановлено","Дуэли исключены. После загрузки в бою автоматическое определение начнётся после его окончания." end
+    if S.db and S.db.autoBlacklist==false then return L("Автодобавление выключено"),L("Сохранённый чёрный список и ручные отметки продолжают работать.") end
+    if A.status=="suspended" then return L("АвтоЧС приостановлен"),L("Подключение к боевому журналу отключено после блокировки Blizzard. Сохранённый и ручной чёрный список работают.") end
+    if S.db and not S.db.enabled then return L("Наблюдение выключено"),L("Автодобавление возобновится вместе с наблюдением.") end
+    if A.status=="missing" then return L("Автоопределение недоступно"),L("Клиент не предоставляет читаемый журнал атак. Работает ручное добавление; выбор тебя целью не считается нападением.") end
+    if A.status=="restricted" or A.status=="failed" then return L("Клиент ограничил сведения об атаках"),L("Автодобавление недоступно. Сохранённый список работает; неподтверждённые имена не добавляются.") end
+    if A.status=="secret" then return L("Сведения об атакующем скрыты клиентом"),L("Скрытое событие пропущено. Автодобавление возможно только при доступных имени, типе источника и получателе атаки.") end
+    if A.duel or A.joinedInCombat or (A.duelGraceUntil and S.Now()<A.duelGraceUntil) then return L("Автодобавление временно приостановлено"),L("Дуэли исключены. После загрузки в бою автоматическое определение начнётся после его окончания.") end
     local inside,kind=S.Read(IsInInstance)
-    if inside~=false or kind~="none" then return "Ожидание открытого мира","БГ, арены, подземелья и неизвестный тип зоны не пополняют чёрный список." end
-    if A.status=="ready" then return "Подтверждённые атаки распознаются","Автоматически сохраняются атакующие игроки в открытом мире. Повторные удары объединяются в один эпизод." end
-    return "Ожидание читаемого события атаки","Подключение выполнено, но данные ещё не подтверждены. Доступность проверяется на каждом событии; простого выбора цели недостаточно."
+    if inside~=false or kind~="none" then return L("Ожидание открытого мира"),L("БГ, арены, подземелья и неизвестный тип зоны не пополняют чёрный список.") end
+    if A.status=="ready" then return L("Подтверждённые атаки распознаются"),L("Автоматически сохраняются атакующие игроки в открытом мире. Повторные удары объединяются в один эпизод.") end
+    return L("Ожидание читаемого события атаки"),L("Подключение выполнено, но данные ещё не подтверждены. Доступность проверяется на каждом событии; простого выбора цели недостаточно.")
 end
 function A.Disable(reason)
     A.status=reason or "failed"
@@ -167,8 +168,8 @@ function A.Consume(tuple)
         if S.Features then S.Features.Log("attack",{name=name}) end
     end
     if newlyListed then
-        S.Print(name.." — в чёрном списке: подтверждена атака по тебе в открытом мире.")
-        if S.Alert then S.Alert(false,"ДОБАВЛЕН В ЧЁРНЫЙ СПИСОК",name,5,"Подтверждена атака по тебе") end
+        S.Print(name..L(" — в чёрном списке: подтверждена атака по тебе в открытом мире."))
+        if S.Alert then S.Alert(false,L("ДОБАВЛЕН В ЧЁРНЫЙ СПИСОК"),name,5,L("Подтверждена атака по тебе")) end
     end
     if newEpisode or newlyListed then changed() end
     return newEpisode or newlyListed

@@ -1,4 +1,5 @@
 local _,S=...
+local L = S.L or function(text) return text end
 local C={inBG=false}; S.Context=C
 
 function C:Update()
@@ -12,13 +13,13 @@ function C:Muted()
 end
 
 function C:Status()
-    if not S.db.enabled then return "Наблюдение выключено" end
-    if self.quiet then return "Не мешать на БГ" end
+    if not S.db.enabled then return L("Наблюдение выключено") end
+    if self.quiet then return L("Не мешать на БГ") end
     if self.snoozeUntil and S.Now()<self.snoozeUntil then
         local seconds=math.ceil(self.snoozeUntil-S.Now())
-        return string.format("Тревоги на паузе %d:%02d",math.floor(seconds/60),seconds%60)
+        return string.format(L("Тревоги на паузе %d:%02d"),math.floor(seconds/60),seconds%60)
     end
-    return S.Combat() and "Боевой вид" or "Наблюдение включено"
+    return S.Combat() and L("Боевой вид") or L("Наблюдение включено")
 end
 
 function C:Snooze(minutes)
@@ -38,7 +39,7 @@ function C:ApplyVisibility()
         if not show then S.UI:HideTooltip(); S.UI:BlockAll() end
         if self.visibilityPending and show and not self.deferredNotice then
             self.deferredNotice=true
-            S.Print("Наблюдение включено. Окно появится после боя: клиент не разрешает показать скрытую защищённую панель сейчас.")
+            S.Print(L("Наблюдение включено. Окно появится после боя: клиент не разрешает показать скрытую защищённую панель сейчас."))
         end
         return
     end

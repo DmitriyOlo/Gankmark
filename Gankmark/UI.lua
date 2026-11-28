@@ -1,4 +1,5 @@
 local addonName, S = ...
+local L=S.L or function(text) return text end
 local UI={rows={},page=1,preview=false,TOP=64,BOTTOM=32,ROW=52,COMPACT_ROW=42}
 S.UI=UI
 local white="Interface\\Buttons\\WHITE8X8"
@@ -57,21 +58,21 @@ function UI:ThreatTooltip(button)
     button.threatIdentity=button.threatIdentity or {id=self.threatChoice.id,name=self.threatChoice.name}
     local choice=button.threatIdentity
     GameTooltip:SetOwner(button,"ANCHOR_TOP")
-    GameTooltip:SetText("Вне показанных строк: "..(self.hiddenThreatCount or 0),1,0.72,0.38)
+    GameTooltip:SetText(L("Вне показанных строк: ")..(self.hiddenThreatCount or 0),1,0.72,0.38)
     local current
     for _,r in ipairs(self.fullRecords or {}) do
         if r.id==choice.id and r.name==choice.name then current=r;break end
     end
     if threatPriority(current)>0 then
-        GameTooltip:AddLine("Показать в списке: "..choice.name,1,0.9,0.7,true)
-        GameTooltip:AddLine(current.targetsMe and "Выбрал тебя целью" or (S.Features.IsWatched(current) and "В чёрном списке" or "Раньше убивал тебя"),1,0.65,0.35,true)
-        if not current.targetsMe and not S.Features.IsWatched(current) then GameTooltip:AddLine("Это напоминание из истории, не подтверждение новой атаки.",0.8,0.77,0.68,true) end
-        GameTooltip:AddLine("Переход на страницу игрока. Цель не меняется.",0.8,0.77,0.68,true)
-        if not S.db.background and S.db.filter~="" then GameTooltip:AddLine("Поиск будет очищен, если он скрывает этого игрока.",0.8,0.77,0.68,true) end
+        GameTooltip:AddLine(L("Показать в списке: ")..choice.name,1,0.9,0.7,true)
+        GameTooltip:AddLine(current.targetsMe and L("Выбрал тебя целью") or (S.Features.IsWatched(current) and L("В чёрном списке") or L("Раньше убивал тебя")),1,0.65,0.35,true)
+        if not current.targetsMe and not S.Features.IsWatched(current) then GameTooltip:AddLine(L("Это напоминание из истории, не подтверждение новой атаки."),0.8,0.77,0.68,true) end
+        GameTooltip:AddLine(L("Переход на страницу игрока. Цель не меняется."),0.8,0.77,0.68,true)
+        if not S.db.background and S.db.filter~="" then GameTooltip:AddLine(L("Поиск будет очищен, если он скрывает этого игрока."),0.8,0.77,0.68,true) end
     else
         GameTooltip:AddLine(choice.name,0.8,0.77,0.68,true)
-        GameTooltip:AddLine("Актуальной угрозы по этому имени больше нет.",0.8,0.77,0.68,true)
-        GameTooltip:AddLine("Переход недоступен. Уведи курсор, чтобы увидеть следующую угрозу.",0.8,0.77,0.68,true)
+        GameTooltip:AddLine(L("Актуальной угрозы по этому имени больше нет."),0.8,0.77,0.68,true)
+        GameTooltip:AddLine(L("Переход недоступен. Уведи курсор, чтобы увидеть следующую угрозу."),0.8,0.77,0.68,true)
     end
     GameTooltip:Show()
 end
@@ -122,7 +123,7 @@ function UI:UpdateThreatControl(records,demo,filtered)
     self.hiddenThreatCount=count;self.threatChoice=best and {id=best.id,name=best.name} or nil
     local visible=count>0 and (filtered and self.threatFiltered or self.threat) or nil
     for _,button in ipairs({self.threat,self.threatFiltered}) do
-        button.label:SetText("Угроза: "..count)
+        button.label:SetText(L("Угроза: ")..count)
         if button==visible then button:Show()
         else
             button:Hide();button.threatIdentity=nil
@@ -167,26 +168,26 @@ function UI:PositionTooltip()
 end
 function UI:DrawTooltip(row)
     local r=row.record
-    GameTooltip:SetText(r.name or "Имя недоступно",1,0.86,0.55)
-    GameTooltip:AddLine((r.className or "Класс неизвестен").." / "..(r.level and r.level>0 and r.level or "??").." ур.",1,1,1)
+    GameTooltip:SetText(r.name or L("Имя недоступно"),1,0.86,0.55)
+    GameTooltip:AddLine(((S.ClassName and S.ClassName(r.class,r.className)) or r.className or L("Класс неизвестен")).." / "..(r.level and r.level>0 and r.level or "??")..L(" ур."),1,1,1)
     if r.guild then GameTooltip:AddLine(r.guild,0.74,0.67,0.49) end
-    local source=S.Detection.sourceLabels[r.source] or "Демонстрация"
-    GameTooltip:AddLine((r.active and "Источник: " or "Был источник: ")..source,0.65,0.65,0.60)
+    local source=L(S.Detection.sourceLabels[r.source] or "Демонстрация")
+    GameTooltip:AddLine((r.active and L("Источник: ") or L("Был источник: "))..source,0.65,0.65,0.60)
     local distance=S.Range.Text(r)
-    if distance=="-" then distance="неизвестна"
-    elseif not distance:find("ярд",1,true) then distance=distance.." ярд" end
-    GameTooltip:AddLine((r.active and "Дистанция: " or "Последняя дистанция: ")..distance,0.75,0.72,0.64)
+    if distance=="-" then distance=L("неизвестна")
+    elseif not distance:find(L("ярд"),1,true) then distance=distance..L(" ярд") end
+    GameTooltip:AddLine((r.active and L("Дистанция: ") or L("Последняя дистанция: "))..distance,0.75,0.72,0.64)
     if not r.active then
         local age=math.max(0,math.floor(S.Now()-(r.lostAt or S.Now())))
-        GameTooltip:AddLine("Нет данных "..age.." с / удаление через "..math.ceil(r.remaining or S.defaults.retention).." с",0.8,0.68,0.45)
-        GameTooltip:AddLine("HP и расстояние сохранены ранее",0.65,0.62,0.54)
-        GameTooltip:AddLine("Игрок может быть ещё на экране",0.65,0.62,0.54)
+        GameTooltip:AddLine(L("Нет данных ")..age..L(" с / удаление через ")..math.ceil(r.remaining or S.defaults.retention)..L(" с"),0.8,0.68,0.45)
+        GameTooltip:AddLine(L("HP и расстояние сохранены ранее"),0.65,0.62,0.54)
+        GameTooltip:AddLine(L("Игрок может быть ещё на экране"),0.65,0.62,0.54)
     else
-        if r.targetsMe then GameTooltip:AddLine("Выбрал тебя целью",1,0.35,0.2) end
+        if r.targetsMe then GameTooltip:AddLine(L("Выбрал тебя целью"),1,0.35,0.2) end
         if not r.sources or not r.sources.plate then
-            GameTooltip:AddLine("Пластина недоступна",0.85,0.7,0.45)
+            GameTooltip:AddLine(L("Пластина недоступна"),0.85,0.7,0.45)
         end
-        GameTooltip:AddLine(row.ready and "ЛКМ: выбрать целью" or "Выбор цели пока недоступен",0.9,0.8,0.5)
+        GameTooltip:AddLine(row.ready and L("ЛКМ: выбрать целью") or L("Выбор цели пока недоступен"),0.9,0.8,0.5)
     end
     local watched=S.Features.IsWatched(r)
     if watched then
@@ -194,7 +195,7 @@ function UI:DrawTooltip(row)
         -- never format an unavailable/secret value into a personal tooltip.
         local reason=S.Blacklist and S.Text(S.Read(S.Blacklist.Summary,r.name))
         reason=reason and S.CleanText(reason,240)
-        GameTooltip:AddLine("Чёрный список: "..(reason and reason~="" and reason or "ручная отметка"),1,0.5,0.3,true)
+        GameTooltip:AddLine(L("Чёрный список: ")..(reason and reason~="" and reason or L("ручная отметка")),1,0.5,0.3,true)
     end
     local dossier=r.demo and r or (r.name and S.Memory and S.Memory.Get(r.name))
     local relations=not r.demo and S.Features.RelationContext(r.name) or {tags={}}
@@ -204,11 +205,11 @@ function UI:DrawTooltip(row)
             if tag.source=="manual" then manual[#manual+1]=tag.label
             elseif tag.key~="seen" and tag.key~="familiar" then history[#history+1]=tag.label end
         end
-        if #manual>0 then GameTooltip:AddLine("Твои метки: "..table.concat(manual," / "),0.82,0.78,0.65,true) end
-        if #history>0 then GameTooltip:AddLine("В истории: "..table.concat(history," / "),0.82,0.78,0.65,true) end
+        if #manual>0 then GameTooltip:AddLine(L("Твои метки: ")..table.concat(manual," / "),0.82,0.78,0.65,true) end
+        if #history>0 then GameTooltip:AddLine(L("В истории: ")..table.concat(history," / "),0.82,0.78,0.65,true) end
     end
     if dossier and (dossier.encounters or 0)>0 then
-        GameTooltip:AddLine("Записано встреч: "..dossier.encounters,0.86,0.77,0.55)
+        GameTooltip:AddLine(L("Записано встреч: ")..dossier.encounters,0.86,0.77,0.55)
     end
     local function excerpt(value,limit)
         local full=S.CleanText(S.Text(value) or "",12000)
@@ -216,18 +217,18 @@ function UI:DrawTooltip(row)
         return short..(#short<#full and "..." or "")
     end
     local note=r.name and S.db.notes[r.name]
-    if note then GameTooltip:AddLine("Заметка: "..excerpt(note,240),0.85,0.81,0.65,true) end
+    if note then GameTooltip:AddLine(L("Заметка: ")..excerpt(note,240),0.85,0.81,0.65,true) end
     if not r.demo and r.name and S.Memory and S.Memory.Recollections then
         local entries=S.Memory.Recollections(r.name)
         local entry=entries and entries[1]
         if entry and entry.text~=note then
-            GameTooltip:AddLine("Твоя запись / "..S.Memory.Age(entry.at)..": "..excerpt(entry.text,200),0.82,0.78,0.64,true)
+            GameTooltip:AddLine(L("Твоя запись / ")..S.Memory.Age(entry.at)..": "..excerpt(entry.text,200),0.82,0.78,0.64,true)
         end
     end
-    if r.active and r.motion then GameTooltip:AddLine(r.motion=="in" and "Расстояние уменьшается" or "Расстояние увеличивается",0.75,0.71,0.59) end
+    if r.active and r.motion then GameTooltip:AddLine(r.motion=="in" and L("Расстояние уменьшается") or L("Расстояние увеличивается"),0.75,0.71,0.59) end
     if not r.demo then
-        GameTooltip:AddLine((watched and "ПКМ: снять метку" or "ПКМ: опасный").." / Shift+ПКМ: заметка",0.72,0.68,0.57)
-        if S.Book then GameTooltip:AddLine("Alt+ПКМ: полное досье, записи и основания меток",0.85,0.77,0.59) end
+        GameTooltip:AddLine((watched and L("ПКМ: снять метку") or L("ПКМ: опасный"))..L(" / Shift+ПКМ: заметка"),0.72,0.68,0.57)
+        if S.Book then GameTooltip:AddLine(L("Alt+ПКМ: полное досье, записи и основания меток"),0.85,0.77,0.59) end
     end
     GameTooltip:Show()
     self:PositionTooltip()
@@ -260,7 +261,7 @@ function UI:ClassIcon(row,class,active)
             row.icon:SetTexCoord(0,1,0,1)
             row.nativeIcon=pcall(row.icon.SetAtlas,row.icon,atlas,false)
         end
-        row.classFallback:SetText(badge[class] or "?")
+        row.classFallback:SetText(L(badge[class] or "?"))
     end
     row.icon:SetAlpha(row.nativeIcon and (active and 1 or 0.38) or 0)
     row.classFallback:SetAlpha(row.nativeIcon and 0 or (active and 1 or 0.45))
@@ -336,15 +337,15 @@ function UI:BuildCollapse()
     grip:SetScript("OnDragStop",function() UI:StopDrag() end)
     self.collapseTitle=text(bar,11,12,-12,{0.92,0.82,0.59});self.collapseTitle:SetText("GANKMARK")
     self.collapseLabel=text(bar,10,0,-13,{0.74,0.68,0.55})
-    self.collapseSound,self.collapseSoundLabel=control(bar,"Звук",-119,45,"Звук тревог. Наблюдение продолжается.",function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
+    self.collapseSound,self.collapseSoundLabel=control(bar,L("Звук"),-119,45,L("Звук тревог. Наблюдение продолжается."),function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
     -- Use the rendered brand width, not the old SENTRY character allocation.
     -- Two anchors reserve a gap at both ends as the window width changes.
     self.collapseLabel:ClearAllPoints()
     self.collapseLabel:SetPoint("TOPLEFT",self.collapseTitle,"TOPRIGHT",10,-1)
     self.collapseLabel:SetPoint("TOPRIGHT",self.collapseSound,"TOPLEFT",-10,-4)
-    control(bar,"Ж",-90,24,"Полевой журнал: люди, заметки и встречи",function() S.Command("journal") end)
-    control(bar,"Меню",-37,48,"Настройки наблюдения",function() S.Command("settings") end)
-    self.collapseBackground=control(bar,"–",-10,22,"Свернуть к миникарте: в фоне остаются опасности. ЛКМ по значку — вернуть список.",function() S.Command("minimize") end)
+    control(bar,L("Ж"),-90,24,L("Полевой журнал: люди, заметки и встречи"),function() S.Command("journal") end)
+    control(bar,L("Меню"),-37,48,L("Настройки наблюдения"),function() S.Command("settings") end)
+    self.collapseBackground=control(bar,"–",-10,22,L("Свернуть к миникарте: в фоне остаются опасности. ЛКМ по значку — вернуть список."),function() S.Command("minimize") end)
     bar:Hide()
     local ok=pcall(function()
         local tip=CreateFrame("GameTooltip",addonName.."CollapseBridge",UIParent,"GameTooltipTemplate")
@@ -418,7 +419,7 @@ function UI:UpdateCollapse(total,demo)
                 self.collapseParked=park
             else
                 self.collapseReady=false;self.collapseDisabled=true
-                self.collapseFailure=tostring(err or "клиент не подтвердил положение окна")
+                self.collapseFailure=tostring(err or L("клиент не подтвердил положение окна"))
                 -- A failed park normally leaves the original visible window.
                 -- Only try rollback if it actually moved. No repeated probes.
                 if not self:CollapseBounds(false) and not self.collapseDenied then self:CollapsePadding(self.collapseOffset) end
@@ -426,7 +427,7 @@ function UI:UpdateCollapse(total,demo)
                 self.collapseRecoveryPending=not self:CollapseBounds(false)
                 if not self.collapseWarned then
                     self.collapseWarned=true
-                    S.Print("Автосворачивание недоступно в этом клиенте. Окно восстановится после боя; /gankmark diagnose.")
+                    S.Print(L("Автосворачивание недоступно в этом клиенте. Окно восстановится после боя; /gankmark diagnose."))
                 end
             end
         end
@@ -437,9 +438,9 @@ function UI:UpdateCollapse(total,demo)
     self.collapsed=empty and self.collapseParked or false
     self.visibilityDeferred=visible and S.Combat() and not self.root:IsShown() and not self.backgroundHidden
     if visible and (self.visibilityDeferred or self.collapseRecoveryPending or (self.collapsed and not self.backgroundHidden)) then
-        self.collapseLabel:SetText(self.visibilityDeferred and "После боя" or self.collapseRecoveryPending and ("Игроков: "..(self.liveCount or 0))
-            or (S.Combat() and (self.staleCount or 0)>0 and ("Память: "..self.staleCount) or "Нет игроков"))
-        self.collapseSoundLabel:SetText(S.db.sound and S.db.profile~="silent" and not S.Context:Muted() and "Звук" or "Тихо")
+        self.collapseLabel:SetText(self.visibilityDeferred and L("После боя") or self.collapseRecoveryPending and (L("Игроков: ")..(self.liveCount or 0))
+            or (S.Combat() and (self.staleCount or 0)>0 and (L("Память: ")..self.staleCount) or L("Нет игроков")))
+        self.collapseSoundLabel:SetText(S.db.sound and S.db.profile~="silent" and not S.Context:Muted() and L("Звук") or L("Тихо"))
         self.collapseBar:Show()
     else self.collapseBar:Hide() end
 end
@@ -461,10 +462,10 @@ function UI:Build()
     self.title=text(root,13,34,-12,{0.92,0.82,0.59}); self.title:SetText("GANKMARK")
     self.version=text(root,9,112,-16,{0.63,0.53,0.36}); self.version:SetText(S.VERSION)
     self.subtitle=text(root,11,12,-44,{0.74,0.68,0.55})
-    self.rangeHeader=right(root,10,-16,-44,75); self.rangeHeader:SetText("ДИСТАНЦИЯ")
+    self.rangeHeader=right(root,10,-16,-44,75); self.rangeHeader:SetText(L("ДИСТАНЦИЯ"))
     -- A list filter must never hide the way back to the complete roster.
     -- Create this unprotected control before combat; it never touches row geometry.
-    self.clearFilter=control(root,"Сбросить",-10,78,"Очистить поиск и показать всех доступных противников",function()
+    self.clearFilter=control(root,L("Сбросить"),-10,78,L("Очистить поиск и показать всех доступных противников"),function()
         if GameTooltip:GetOwner()==UI.clearFilter then GameTooltip:Hide() end
         S.Features.SetFilter("")
     end)
@@ -472,7 +473,7 @@ function UI:Build()
     self.clearFilter:Hide()
     local function threatControl(x)
         local b
-        b=control(root,"Угроза: 0",x,78,"Показать угрозу вне текущих строк",function() UI:JumpToThreat(b.threatIdentity or UI.threatChoice) end)
+        b=control(root,L("Угроза: 0"),x,78,L("Показать угрозу вне текущих строк"),function() UI:JumpToThreat(b.threatIdentity or UI.threatChoice) end)
         b:ClearAllPoints();b:SetPoint("TOPRIGHT",root,"TOPRIGHT",x,-39);b:SetSize(78,20)
         b:SetScript("OnEnter",function()
             b.surface:SetColorTexture(0.34,0.15,0.07,1);UI:ThreatTooltip(b)
@@ -487,10 +488,10 @@ function UI:Build()
     -- move any protected row or change the nearest-first ordering.
     self.threat=threatControl(-10);self.threatFiltered=threatControl(-94)
     self.footer=text(root,10,12,-100,{0.68,0.63,0.51})
-    self.sound,self.soundLabel=control(root,"Звук",-119,45,"Звук тревог. В тихом профиле открывает настройки.",function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
-    self.journal=control(root,"Ж",-90,24,"Полевой журнал: люди, заметки и встречи",function() S.Command("journal") end)
-    self.menu=control(root,"Меню",-37,48,"Настройки, поиск и диагностика",function() S.Command("settings") end)
-    self.backgroundButton=control(root,"–",-10,22,"Свернуть к миникарте: в фоне остаются опасности. ЛКМ по значку — вернуть список.",function() S.Command("minimize") end)
+    self.sound,self.soundLabel=control(root,L("Звук"),-119,45,L("Звук тревог. В тихом профиле открывает настройки."),function() S.Command(S.db.profile=="silent" and "settings" or "sound") end)
+    self.journal=control(root,L("Ж"),-90,24,L("Полевой журнал: люди, заметки и встречи"),function() S.Command("journal") end)
+    self.menu=control(root,L("Меню"),-37,48,L("Настройки, поиск и диагностика"),function() S.Command("settings") end)
+    self.backgroundButton=control(root,"–",-10,22,L("Свернуть к миникарте: в фоне остаются опасности. ЛКМ по значку — вернуть список."),function() S.Command("minimize") end)
     local function pager(caption,x,delta)
         local b=CreateFrame("Button",nil,root);b:SetSize(23,22);b:SetPoint("BOTTOMRIGHT",root,"BOTTOMRIGHT",x,5)
         local bg=b:CreateTexture(nil,"BACKGROUND");bg:SetAllPoints(b);bg:SetColorTexture(0.17,0.13,0.075,1)
@@ -620,9 +621,9 @@ function UI:Layout()
 end
 function UI:DemoRecords()
     return {
-        {id="demo1",demo=true,active=true,name="Пример Разбойник",class="ROGUE",className="Разбойник",level=60,hp=3420,maxHP=4600,targetsMe=true,rangeLo=5,rangeHi=10,source="plate",encounters=3,firstZone="Нагорье Арати"},
-        {id="demo2",demo=true,active=true,name="Пример Маг",class="MAGE",className="Маг",level=59,hp=2790,maxHP=3100,rangeLo=20,rangeHi=25,source="target",encounters=1},
-        {id="demo3",demo=true,active=false,name="Пример Воин",class="WARRIOR",className="Воин",level=60,hp=5100,maxHP=5100,remaining=S.defaults.retention,source="target",encounters=2,firstZone="Тернистая долина"},
+        {id="demo1",demo=true,active=true,name=L("Пример Разбойник"),class="ROGUE",className=L("Разбойник"),level=60,hp=3420,maxHP=4600,targetsMe=true,rangeLo=5,rangeHi=10,source="plate",encounters=3,firstZone=L("Нагорье Арати")},
+        {id="demo2",demo=true,active=true,name=L("Пример Маг"),class="MAGE",className=L("Маг"),level=59,hp=2790,maxHP=3100,rangeLo=20,rangeHi=25,source="target",encounters=1},
+        {id="demo3",demo=true,active=false,name=L("Пример Воин"),class="WARRIOR",className=L("Воин"),level=60,hp=5100,maxHP=5100,remaining=S.defaults.retention,source="target",encounters=2,firstZone=L("Тернистая долина")},
     }
 end
 function UI:Render(records)
@@ -651,13 +652,13 @@ function UI:Render(records)
     local filtered=not demo and not background and S.db.filter~=""
     if filtered then
         local cached=0;for _,r in ipairs(records) do if not r.active then cached=cached+1 end end
-        self.subtitle:SetText("Показано "..#records.." из "..searchTotal..(cached>0 and (" / снимков "..cached) or ""))
+        self.subtitle:SetText(L("Показано ")..#records..L(" из ")..searchTotal..(cached>0 and (L(" / снимков ")..cached) or ""))
         self.clearFilter:Show();self.rangeHeader:Hide()
     else
         self.clearFilter:Hide();self.rangeHeader:Show()
-        self.subtitle:SetText(demo and "ПРИМЕР / данные вымышлены" or (background and ("Фон / опасностей "..#records) or ("Наблюдаем "..alive.." / память "..stale))..(S.Combat() and " / БОЙ" or ""))
+        self.subtitle:SetText(demo and L("ПРИМЕР / данные вымышлены") or (background and (L("Фон / опасностей ")..#records) or (L("Наблюдаем ")..alive..L(" / память ")..stale))..(S.Combat() and L(" / БОЙ") or ""))
     end
-    self.soundLabel:SetText(S.db.sound and S.db.profile~="silent" and not S.Context:Muted() and "Звук" or "Тихо")
+    self.soundLabel:SetText(S.db.sound and S.db.profile~="silent" and not S.Context:Muted() and L("Звук") or L("Тихо"))
     local blocked=0
     for index,row in ipairs(self.rows) do
         local r=index<=capacity and records[(self.page-1)*capacity+index] or nil
@@ -678,42 +679,42 @@ function UI:Render(records)
             local prefix=(self.layoutCompact and r.selected and "> " or "")..(watched and "! " or "")..(relations.favorite and "★ " or "")
             -- A light tint keeps blue/dark class names readable on both the
             -- ordinary leather and red targeting highlight. Bars keep class RGB.
-            row.name:SetText(prefix..(r.name or "Имя скрыто")); row.name:SetTextColor(live and (cr*0.72+0.28) or 0.60,live and (cg*0.72+0.28) or 0.57,live and (cb*0.72+0.28) or 0.49)
-            row.range:SetText(live and S.Range.Text(r) or (self.layoutCompact and (math.ceil(r.remaining or S.defaults.retention).."с / память") or "-"))
+            row.name:SetText(prefix..(r.name or L("Имя скрыто"))); row.name:SetTextColor(live and (cr*0.72+0.28) or 0.60,live and (cg*0.72+0.28) or 0.57,live and (cb*0.72+0.28) or 0.49)
+            row.range:SetText(live and S.Range.Text(r) or (self.layoutCompact and (math.ceil(r.remaining or S.defaults.retention)..L("с / память")) or "-"))
             row.range:SetTextColor(live and 0.94 or 0.62,live and 0.87 or 0.57,live and 0.71 or 0.46)
             local level=r.level and r.level>0 and r.level or "??"
-            local familiarity=meetings and meetings>1 and ("встреч: "..meetings) or (meetings==1 and "первая встреча" or (r.demo and "пример" or "наблюдение"))
-            row.info:SetText(level.." ур. / "..(live and (relations.badge or familiarity) or "HP из памяти"))
-            row.state:SetText(not live and ("НЕТ ДАННЫХ "..math.ceil(r.remaining or S.defaults.retention).."с") or (r.targetsMe and "НА ТЕБЯ" or (r.selected and "ЦЕЛЬ" or (watched and "ОПАСНЫЙ" or (knownKiller and "УБИВАЛ ТЕБЯ" or (r.motion=="in" and "БЛИЖЕ" or (r.motion=="out" and "ДАЛЬШЕ" or "")))))))
+            local familiarity=meetings and meetings>1 and (L("встреч: ")..meetings) or (meetings==1 and L("первая встреча") or (r.demo and L("пример") or L("наблюдение")))
+            row.info:SetText(level..L(" ур. / ")..(live and (relations.badge or familiarity) or L("HP из памяти")))
+            row.state:SetText(not live and (L("НЕТ ДАННЫХ ")..math.ceil(r.remaining or S.defaults.retention)..L("с")) or (r.targetsMe and L("НА ТЕБЯ") or (r.selected and L("ЦЕЛЬ") or (watched and L("ОПАСНЫЙ") or (knownKiller and L("УБИВАЛ ТЕБЯ") or (r.motion=="in" and L("БЛИЖЕ") or (r.motion=="out" and L("ДАЛЬШЕ") or "")))))))
             row.state:SetTextColor(r.targetsMe and 1 or 0.83,r.targetsMe and 0.4 or 0.7,r.targetsMe and 0.29 or 0.43)
-            row.compactState:SetText(not live and "СНИМОК" or (r.targetsMe and "НА ТЕБЯ" or (r.selected and "ЦЕЛЬ" or (watched and "МЕТКА" or (knownKiller and "УБИВАЛ" or (r.motion=="in" and "БЛИЖЕ" or ""))))))
+            row.compactState:SetText(not live and L("СНИМОК") or (r.targetsMe and L("НА ТЕБЯ") or (r.selected and L("ЦЕЛЬ") or (watched and L("МЕТКА") or (knownKiller and L("УБИВАЛ") or (r.motion=="in" and L("БЛИЖЕ") or ""))))))
             row.compactState:SetTextColor(r.targetsMe and 1 or 0.92,r.targetsMe and 0.56 or 0.82,r.targetsMe and 0.36 or 0.58)
             row.bg:SetColorTexture(r.targetsMe and 0.20 or (r.selected and 0.16 or 0.070),r.targetsMe and 0.065 or (r.selected and 0.13 or 0.065),r.targetsMe and 0.035 or (r.selected and 0.075 or 0.052),0.95)
             row.rail:SetColorTexture(live and cr or 0.26,live and cg or 0.32,live and cb or 0.36,live and 0.9 or 0.4)
             row.bar:SetAlpha(live and 1 or 0.38); row.bar:SetStatusBarColor(cr*0.42,cg*0.42,cb*0.42,1); S.Health.Draw(row,r)
             if can and live and not demo and not S.Click.failed and not self.collapseRecoveryPending and not self.collapseParked then row.ready=true; row.shield:Hide() elseif live and not demo then blocked=blocked+1 end
         else
-            row.icon:SetAlpha(0); row.iconPlate:SetAlpha(0);row.rule:SetAlpha(0.25);row.classFallback:SetAlpha(0); row.name:SetText(index==1 and not self.frozen and (filtered and "Нет совпадений" or (background and "Нет опасностей" or "Нет наблюдений")) or "")
-            row.name:SetTextColor(0.77,0.70,0.54); row.info:SetText(index==1 and not self.frozen and (filtered and "Нажми «Сбросить» выше" or "Встречи останутся в журнале") or ""); row.range:SetText(""); row.state:SetText("");row.compactState:SetText("")
+            row.icon:SetAlpha(0); row.iconPlate:SetAlpha(0);row.rule:SetAlpha(0.25);row.classFallback:SetAlpha(0); row.name:SetText(index==1 and not self.frozen and (filtered and L("Нет совпадений") or (background and L("Нет опасностей") or L("Нет наблюдений"))) or "")
+            row.name:SetTextColor(0.77,0.70,0.54); row.info:SetText(index==1 and not self.frozen and (filtered and L("Нажми «Сбросить» выше") or L("Встречи останутся в журнале")) or ""); row.range:SetText(""); row.state:SetText("");row.compactState:SetText("")
             row.bg:SetColorTexture(0.07,0.06,0.04,0.28); row.rail:SetColorTexture(0,0,0,0); S.Health.Draw(row,nil); row.hpText:SetText(""); row.bar:SetAlpha(0)
         end
     end
     self:UpdateThreatControl(self.fullRecords,demo,filtered)
-    if not S.db.enabled then self.footer:SetText("Выключено / /gankmark on")
-    elseif S.Context.quiet then self.footer:SetText("БГ: без тревог / скрытие после боя")
+    if not S.db.enabled then self.footer:SetText(L("Выключено / /gankmark on"))
+    elseif S.Context.quiet then self.footer:SetText(L("БГ: без тревог / скрытие после боя"))
     elseif S.Context:Muted() then self.footer:SetText(S.Context:Status())
-    elseif S.Click.failed then self.footer:SetText("Клики недоступны / Меню > Диагностика")
-    elseif S.platesWarning then self.footer:SetText("Пластины выключены / Меню > MAX")
-    elseif S.Click.built<capacity then self.footer:SetText("Подготовка кнопок вне боя...")
-    elseif demo then self.footer:SetText("Пример / /gankmark test - закрыть")
-    elseif blocked>0 then self.footer:SetText("Часть кликов недоступна / /gankmark debug")
-    elseif background then self.footer:SetText("Только опасности / "..self.page.." из "..pages.." / Меню: вернуть окно")
-    elseif filtered then self.footer:SetText("Фильтр: "..S.db.filter.." / "..#records.." из "..searchTotal.." / "..self.page.."-"..pages)
-    elseif self.frozen then self.footer:SetText("Порядок закреплён / "..self.page.." из "..pages)
-    elseif pages>1 then self.footer:SetText("Страница "..self.page.." из "..pages.." / колесо мыши")
-    elseif S.Combat() and self.lastCount<capacity then self.footer:SetText("Новые противники появятся здесь")
-    elseif alive==0 and not demo then self.footer:SetText("Ж: открыть полевой журнал")
-    else self.footer:SetText("ЛКМ: цель / Alt+ПКМ: досье") end
+    elseif S.Click.failed then self.footer:SetText(L("Клики недоступны / Меню > Диагностика"))
+    elseif S.platesWarning then self.footer:SetText(L("Пластины выключены / Меню > MAX"))
+    elseif S.Click.built<capacity then self.footer:SetText(L("Подготовка кнопок вне боя..."))
+    elseif demo then self.footer:SetText(L("Пример / /gankmark test - закрыть"))
+    elseif blocked>0 then self.footer:SetText(L("Часть кликов недоступна / /gankmark debug"))
+    elseif background then self.footer:SetText(L("Только опасности / ")..self.page..L(" из ")..pages..L(" / Меню: вернуть окно"))
+    elseif filtered then self.footer:SetText(L("Фильтр: ")..S.db.filter.." / "..#records..L(" из ")..searchTotal.." / "..self.page.."-"..pages)
+    elseif self.frozen then self.footer:SetText(L("Порядок закреплён / ")..self.page..L(" из ")..pages)
+    elseif pages>1 then self.footer:SetText(L("Страница ")..self.page..L(" из ")..pages..L(" / колесо мыши"))
+    elseif S.Combat() and self.lastCount<capacity then self.footer:SetText(L("Новые противники появятся здесь"))
+    elseif alive==0 and not demo then self.footer:SetText(L("Ж: открыть полевой журнал"))
+    else self.footer:SetText(L("ЛКМ: цель / Alt+ПКМ: досье")) end
     self.pagePrev:SetAlpha(self.page>1 and 1 or 0.35);self.pageNext:SetAlpha(self.page<pages and 1 or 0.35)
     self.root:SetBackdropColor(0.035,0.032,0.023,S.db.opacity)
     if not S.Context:Muted() and S.db.profile~="silent" and S.alertUntil and S.Now()<S.alertUntil then self.root:SetBackdropBorderColor(0.8,0.27,0.16,1)

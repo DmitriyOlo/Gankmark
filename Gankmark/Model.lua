@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L or function(text) return text end
 local Model = { RETENTION = 60 }
 S.Model = Model
 
@@ -78,7 +79,7 @@ function Model.MergeRange(a,b)
     if not valid then
         a.rangeLo,a.rangeHi,a.rangeExact=nil,nil,nil
         a.rangeConflict=true
-        a.rangeEvidence={status="conflict",detail="Несогласованные ответы токенов "..(a.unit or "?").." / "..(b.unit or "?")}
+        a.rangeEvidence={status="conflict",detail=L("Несогласованные ответы токенов ")..(a.unit or "?").." / "..(b.unit or "?")}
         return
     end
     local evidence={status="bounds"}

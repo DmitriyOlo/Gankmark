@@ -12,15 +12,18 @@ import stat
 import sys
 import zipfile
 
+import release_notes
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE_VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 TAG_PATTERN = re.compile(rf"v(?P<version>{CORE_VERSION})(?P<beta>-beta\.[1-9][0-9]*)?")
 MAIN_RUNTIME = (
-    "Compat.lua", "Health.lua", "Range.lua", "Detection.lua",
+    "Compat.lua", "Locale.lua", "LocaleCore.lua", "LocaleBook.lua", "LocalePanels.lua", "LocaleRoster.lua", "LocaleStats.lua",
+    "Health.lua", "Range.lua", "Detection.lua",
     "Model.lua", "Features.lua", "Context.lua", "Memory.lua", "Statistics.lua", "Relations.lua",
     "SocialCapture.lua", "Blacklist.lua", "CombatClick.lua", "UI.lua",
-    "Panels.lua", "Book.lua", "StatisticsUI.lua", "Minimap.lua", "Core.lua",
+    "Panels.lua", "Book.lua", "StatisticsUI.lua", "Minimap.lua", "ReleaseNotes.lua", "WhatsNew.lua", "Core.lua",
 )
 PUBLIC_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "README_RU.md", "CHANGELOG.md")
 FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
@@ -78,6 +81,13 @@ def collect_inputs(tag: str | None) -> tuple[str, str, dict[str, bytes]]:
             raise ValueError(f"Tag version {match['version']} differs from addon version {version}")
         release_type = "beta" if match["beta"] else "release"
 
+    notes = release_notes.sections(read_source("Gankmark/CHANGELOG.md").decode("utf-8"), version)
+    release_notes.validate_tag(tag, version, notes)
+    # The working-tree generated file is reviewed and tested like other Lua.
+    # Never silently package generated content that differs from that source.
+    if read_source("Gankmark/ReleaseNotes.lua").decode("utf-8") != release_notes.lua_notes(version, notes):
+        raise ValueError("ReleaseNotes.lua is stale; run python3 scripts/release_notes.py --write-lua")
+
     payload = {
         "Gankmark/Gankmark.toc": main_toc,
     }
@@ -88,6 +98,8 @@ def collect_inputs(tag: str | None) -> tuple[str, str, dict[str, bytes]]:
 
 def build(tag: str | None, output_dir: Path) -> Path:
     version, release_type, payload = collect_inputs(tag)
+    notes = release_notes.sections(payload["Gankmark/CHANGELOG.md"].decode("utf-8"), version)
+    note_files = release_notes.output_notes(version, notes)
     output_dir.mkdir(parents=True, exist_ok=True)
     archive = output_dir / f"Gankmark-{version}.zip"
     manifest_path = output_dir / "manifest.json"
@@ -95,6 +107,7 @@ def build(tag: str | None, output_dir: Path) -> Path:
     for path in (archive, manifest_path, sums_path):
         if path.is_symlink():
             raise ValueError(f"Refusing to overwrite a symlink: {path.name}")
+    release_notes.write_outputs(output_dir, note_files)
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
         for name, data in payload.items():
             info = zipfile.ZipInfo(name, date_time=FIXED_TIMESTAMP)
@@ -123,11 +136,13 @@ def build(tag: str | None, output_dir: Path) -> Path:
         "archive_sha256": digest(archive_bytes),
         "archive_size": len(archive_bytes),
         "file_count": len(payload),
+        "release_notes": [{"path": name, "size": len(data), "sha256": digest(data)} for name, data in note_files.items()],
         "files": [{"path": name, "size": len(data), "sha256": digest(data)} for name, data in payload.items()],
     }
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     sums_path.write_text(
-        f"{digest(archive_bytes)}  {archive.name}\n{digest(manifest_path.read_bytes())}  {manifest_path.name}\n",
+        f"{digest(archive_bytes)}  {archive.name}\n{digest(manifest_path.read_bytes())}  {manifest_path.name}\n"
+        + "".join(f"{digest(data)}  {name}\n" for name, data in note_files.items()),
         encoding="utf-8",
     )
     print(f"Built {archive.name}: {len(payload)} files, {len(archive_bytes)} bytes")

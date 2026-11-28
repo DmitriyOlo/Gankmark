@@ -1,4 +1,5 @@
 local addonName,S=...
+local L=S.L or function(text) return text end
 local M={}
 S.Minimap=M
 local white="Interface\\Buttons\\WHITE8X8"
@@ -50,17 +51,17 @@ function M:Tooltip()
     if not self.button or not GameTooltip or not S.db then return end
     local tip=GameTooltip
     tip:SetOwner(self.button,"ANCHOR_LEFT");tip:SetText("Gankmark",0.94,0.80,0.52)
-    local status=not S.db.enabled and "Наблюдение выключено" or S.db.background and "В фоне: только опасности" or "Обычный список игроков"
+    local status=not S.db.enabled and L("Наблюдение выключено") or S.db.background and L("В фоне: только опасности") or L("Обычный список игроков")
     tip:AddLine(status,0.92,0.87,0.75,true)
     local restriction=restrictionStatus()
     if restriction then tip:AddLine(restriction,0.96,0.67,0.34,true) end
     if S.db.background and S.db.enabled then
-        tip:AddLine("Наблюдение и журнал продолжают работать.",0.75,0.71,0.62,true)
+        tip:AddLine(L("Наблюдение и журнал продолжают работать."),0.75,0.71,0.62,true)
     end
-    tip:AddLine(S.db.background and "ЛКМ: вернуть обычный список" or "ЛКМ: свернуть в фон",1,0.87,0.60,true)
-    tip:AddLine("ПКМ: настройки / Shift+ЛКМ: журнал",0.92,0.87,0.75,true)
-    tip:AddLine("Перетащи ЛКМ: место вокруг миникарты",0.75,0.71,0.62,true)
-    if not S.db.enabled then tip:AddLine("Включить наблюдение можно в настройках.",0.85,0.65,0.42,true) end
+    tip:AddLine(S.db.background and L("ЛКМ: вернуть обычный список") or L("ЛКМ: свернуть в фон"),1,0.87,0.60,true)
+    tip:AddLine(L("ПКМ: настройки / Shift+ЛКМ: журнал"),0.92,0.87,0.75,true)
+    tip:AddLine(L("Перетащи ЛКМ: место вокруг миникарты"),0.75,0.71,0.62,true)
+    if not S.db.enabled then tip:AddLine(L("Включить наблюдение можно в настройках."),0.85,0.65,0.42,true) end
     tip:Show()
 end
 function M:StopDrag()

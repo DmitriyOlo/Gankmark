@@ -1,4 +1,5 @@
 local addonName,S=...
+local L=S.L or function(text) return text end
 local T={page="overview",period="7d",zonePage=1,drawerPage=1,WIDTH=940,HEIGHT=650}
 S.StatisticsUI=T
 local white="Interface\\Buttons\\WHITE8X8"
@@ -34,7 +35,7 @@ function T:HideTooltip()
 end
 function T:Tooltip(owner,title,body)
     if not GameTooltip then return end
-    self.tooltipOwner=owner;GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(title or "Статистика",1,0.87,0.59)
+    self.tooltipOwner=owner;GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(title or L("Статистика"),1,0.87,0.59)
     if body and body~="" then GameTooltip:AddLine(body,0.92,0.89,0.82,true) end
     GameTooltip:Show()
 end
@@ -70,7 +71,7 @@ local function paintBar(b,row,total,color,group)
     b.name:SetText(row.label);b.value:SetText(whole(row.count).." / "..pct(row.percent));local ratio=total>0 and math.min(1,row.count/total) or 0
     b.fill:SetWidth(math.max(1,b.trackWidth*ratio));shown(b.fill,ratio>0);color=color or C.teal;b.fill:SetColorTexture(color[1],color[2],color[3],1)
     b.tipTitle=row.label
-    b.tipBody=(group=="zones" and (whole(row.count).." сохранённых встреч / "..whole(row.players).." уникальных имён.") or (whole(row.count).." уникальных имён / "..pct(row.percent).." выборки.")).."\nНажми, чтобы посмотреть имена."
+    b.tipBody=(group=="zones" and (whole(row.count)..L(" сохранённых встреч / ")..whole(row.players)..L(" уникальных имён.")) or (whole(row.count)..L(" уникальных имён / ")..pct(row.percent)..L(" выборки.")))..L("\nНажми, чтобы посмотреть имена.")
     b:SetAlpha(row.count>0 and 1 or 0.60)
 end
 local function dayChart(parent,x,y,w,h)
@@ -97,7 +98,7 @@ local function paintDays(chart,days,period)
             local amount=number(d.count);local height=maximum>0 and amount/maximum*(chart.plotHeight-22) or 0
             b.fill:ClearAllPoints();b.fill:SetPoint("TOPLEFT",b,"TOPLEFT",2,-(chart.plotHeight-math.max(1,height)));b.fill:SetHeight(math.max(1,height));shown(b.fill,amount>0)
             b.value:ClearAllPoints();b.value:SetPoint("TOPLEFT",b,"TOPLEFT",0,-math.max(0,chart.plotHeight-height-17));b.value:SetText(not b.inPeriod and "-" or amount>0 and whole(amount) or "")
-            b.day:SetText(d.label or "");b.tipTitle=d.key or d.label;b.tipBody=b.inPeriod and (whole(amount).." сохранённых встреч\n"..whole(d.players).." уникальных имён\nТолько записи выбранного периода.") or "Дата вне выбранного периода. Это не ноль наблюдений: данные этой даты здесь не учитываются."
+            b.day:SetText(d.label or "");b.tipTitle=d.key or d.label;b.tipBody=b.inPeriod and (whole(amount)..L(" сохранённых встреч\n")..whole(d.players)..L(" уникальных имён\nТолько записи выбранного периода.")) or L("Дата вне выбранного периода. Это не ноль наблюдений: данные этой даты здесь не учитываются.")
         end
     end
 end
@@ -120,15 +121,15 @@ function T:Build()
     local grip=frame(root,0,0,690,61);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function() root:StartMoving() end);grip:SetScript("OnDragStop",function() root:StopMovingOrSizing() end)
     rect(root,8,8,924,1,{0.53,0.39,0.20,0.65},"ARTWORK");rect(root,16,64,908,578,C.paper,"BORDER")
-    label(root,"GANKMARK",34,17,210,24,19,C.light);label(root,"АТЛАС ВСТРЕЧ",252,23,250,18,12,C.gold)
-    self.back=button(root,"К журналу",752,18,112,function() if S.Book then if S.Book.Toggle then S.Book:Toggle() else S.Book:Open(nil,false) end end end,true)
+    label(root,"GANKMARK",34,17,210,24,19,C.light);label(root,L("АТЛАС ВСТРЕЧ"),252,23,250,18,12,C.gold)
+    self.back=button(root,L("К журналу"),752,18,112,function() if S.Book then if S.Book.Toggle then S.Book:Toggle() else S.Book:Open(nil,false) end end end,true)
     self.close=button(root,"x",880,18,34,function() T:Hide() end,true)
     self.tabs={};self.periodButtons={};self.pages={};self.cards={}
-    for i,p in ipairs(pages) do local key=p[1];self.tabs[key]=button(root,p[2],34+(i-1)*222,78,208,function() T:SelectPage(key) end) end
-    label(root,"ПЕРИОД",34,124,75,16,10,C.muted)
-    for i,p in ipairs(periods) do local key=p[1];self.periodButtons[key]=button(root,p[2],106+(i-1)*114,114,104,function() T:SetPeriod(key) end) end
+    for i,p in ipairs(pages) do local key=p[1];self.tabs[key]=button(root,L(p[2]),34+(i-1)*222,78,208,function() T:SelectPage(key) end) end
+    label(root,L("ПЕРИОД"),34,124,75,16,10,C.muted)
+    for i,p in ipairs(periods) do local key=p[1];self.periodButtons[key]=button(root,L(p[2]),106+(i-1)*114,114,104,function() T:SetPeriod(key) end) end
     self.periodNote=label(root,"",584,120,318,24,11,C.muted);self.periodNote:SetJustifyH("RIGHT")
-    local cardNames={"УНИКАЛЬНЫЕ ИМЕНА","СОХРАНЁННЫЕ ВСТРЕЧИ","СНОВА ЗА ПЕРИОД","ЛОКАЦИИ"}
+    local cardNames={L("УНИКАЛЬНЫЕ ИМЕНА"),L("СОХРАНЁННЫЕ ВСТРЕЧИ"),L("СНОВА ЗА ПЕРИОД"),L("ЛОКАЦИИ")}
     for i,name in ipairs(cardNames) do
         local f=card(root,34+(i-1)*222,156,208,77);self.cards[i]=f
         rect(f,0,0,3,77,i==3 and C.rust or C.gold,"ARTWORK");label(f,name,13,10,184,15,10,C.muted)
@@ -136,25 +137,25 @@ function T:Build()
     end
     for _,p in ipairs(pages) do self.pages[p[1]]=frame(root,34,252,872,337) end
     local p=self.pages.overview
-    label(p,"РИТМ ВСТРЕЧ",0,0,520,23,15,C.ink);label(p,"14 календарных дней; бледные даты вне периода",0,29,540,17,11,C.muted)
+    label(p,L("РИТМ ВСТРЕЧ"),0,0,520,23,15,C.ink);label(p,L("14 календарных дней; бледные даты вне периода"),0,29,540,17,11,C.muted)
     self.overviewDays=dayChart(p,0,55,548,176)
-    label(p,"ЗНАКОМЫЕ ИМЕНА",580,0,288,23,15,C.ink);label(p,"Чаще встречались за этот период",580,29,288,17,11,C.muted)
+    label(p,L("ЗНАКОМЫЕ ИМЕНА"),580,0,288,23,15,C.ink);label(p,L("Чаще встречались за этот период"),580,29,288,17,11,C.muted)
     self.repeatRows={}
     for i=1,5 do
         local b=button(p,"",580,56+(i-1)*33,292,function() end);b.label:SetJustifyH("LEFT");b.label:SetWidth(228)
         b.count=label(b,"",238,6,46,17,12,C.rust);b.count:SetJustifyH("RIGHT")
         b:SetScript("OnClick",function() if b.person and S.Book then S.Book:Open(b.person.name,false) end end);self.repeatRows[i]=b
     end
-    self.repeatEmpty=label(p,"Повторных встреч пока нет.\nЗдесь появятся знакомые имена.",580,66,284,80,13,C.muted,true)
+    self.repeatEmpty=label(p,L("Повторных встреч пока нет.\nЗдесь появятся знакомые имена."),580,66,284,80,13,C.muted,true)
     self.insights={}
-    for i,title in ipairs({"ЧАЩЕ ДРУГИХ","МЕСТО ВСТРЕЧ","СРЕДНИЙ УРОВЕНЬ"}) do
+    for i,title in ipairs({L("ЧАЩЕ ДРУГИХ"),L("МЕСТО ВСТРЕЧ"),L("СРЕДНИЙ УРОВЕНЬ")}) do
         local f=card(p,(i-1)*296,248,280,79);self.insights[i]=f;label(f,title,12,10,256,14,10,C.muted)
         f.value=label(f,"",12,29,256,24,17,C.ink);f.detail=label(f,"",12,57,256,15,10,C.muted);hover(f)
     end
     p=self.pages.population
-    label(p,"КЛАССЫ",0,0,430,23,15,C.ink);label(p,"Уникальные имена, а не число встреч",0,28,430,17,11,C.muted)
+    label(p,L("КЛАССЫ"),0,0,430,23,15,C.ink);label(p,L("Уникальные имена, а не число встреч"),0,28,430,17,11,C.muted)
     self.classRows={};for i=1,10 do self.classRows[i]=barRow(p,0,55+(i-1)*23,420,23,117) end
-    label(p,"УРОВНИ",466,0,406,23,15,C.ink);label(p,"Последний известный снимок за период",466,28,406,17,11,C.muted)
+    label(p,L("УРОВНИ"),466,0,406,23,15,C.ink);label(p,L("Последний известный снимок за период"),466,28,406,17,11,C.muted)
     self.levelBars={};local step=44
     for i=1,9 do
         local b=CreateFrame("Button",nil,p);b:SetPoint("TOPLEFT",p,"TOPLEFT",466+(i-1)*step,-57);b:SetSize(40,222)
@@ -165,21 +166,21 @@ function T:Build()
     rect(p,466,230,396,1,{0.56,0.45,0.28,0.45},"ARTWORK")
     self.populationFoot=label(p,"",0,298,872,34,11,C.muted,true)
     p=self.pages.locations
-    label(p,"ГДЕ ПЕРЕСЕКАЛИСЬ ПУТИ",0,0,558,23,15,C.ink);label(p,"Встречи / доля от всех встреч периода",0,28,558,17,11,C.muted)
+    label(p,L("ГДЕ ПЕРЕСЕКАЛИСЬ ПУТИ"),0,0,558,23,15,C.ink);label(p,L("Встречи / доля от всех встреч периода"),0,28,558,17,11,C.muted)
     self.zoneRows={};for i=1,8 do self.zoneRows[i]=barRow(p,0,56+(i-1)*29,550,28,226) end
     self.zonePrev=button(p,"<",0,301,32,function() T.zonePage=math.max(1,T.zonePage-1);T:Render() end)
     self.zoneNext=button(p,">",518,301,32,function() T.zonePage=T.zonePage+1;T:Render() end)
     self.zonePager=label(p,"",42,307,468,18,11,C.muted);self.zonePager:SetJustifyH("CENTER")
-    local z=card(p,582,0,290,330);label(z,"САМОЕ ЧАСТОЕ МЕСТО",16,18,258,17,11,C.muted)
+    local z=card(p,582,0,290,330);label(z,L("САМОЕ ЧАСТОЕ МЕСТО"),16,18,258,17,11,C.muted)
     self.zoneLead=label(z,"",16,49,258,60,21,C.ink,true);self.zoneLeadCount=label(z,"",16,122,258,37,25,C.rust)
     self.zoneLeadPeople=label(z,"",16,163,258,39,12,C.muted,true)
     rect(z,16,219,258,1,{0.56,0.45,0.28,0.30},"ARTWORK")
-    label(z,"Локация записывается при новой встрече. Переходы внутри неё не добавляют встреч. Частота не означает опасность.",16,237,258,75,12,C.muted,true)
+    label(z,L("Локация записывается при новой встрече. Переходы внутри неё не добавляют встреч. Частота не означает опасность."),16,237,258,75,12,C.muted,true)
     self.zoneLeadHint=z;hover(z)
     p=self.pages.activity
-    label(p,"КАЛЕНДАРЬ ВСТРЕЧ",0,0,872,23,15,C.ink);self.activityCaption=label(p,"",0,29,872,18,11,C.muted)
+    label(p,L("КАЛЕНДАРЬ ВСТРЕЧ"),0,0,872,23,15,C.ink);self.activityCaption=label(p,"",0,29,872,18,11,C.muted)
     self.activityDays=dayChart(p,0,57,872,154)
-    label(p,"В КАКОЕ ВРЕМЯ ВСТРЕЧАЛИСЬ",0,226,872,19,13,C.ink)
+    label(p,L("В КАКОЕ ВРЕМЯ ВСТРЕЧАЛИСЬ"),0,226,872,19,13,C.ink)
     self.hourCells={}
     for i=1,24 do
         local b=CreateFrame("Button",nil,p);b:SetPoint("TOPLEFT",p,"TOPLEFT",(i-1)*36,-260);b:SetSize(32,52)
@@ -189,11 +190,11 @@ function T:Build()
     self.activityFoot=label(p,"",0,319,872,18,10,C.muted)
     self.empty=frame(root,34,252,872,337);rect(self.empty,0,0,872,337,C.light)
     rect(self.empty,410,40,52,2,C.gold,"ARTWORK");rect(self.empty,435,15,2,52,C.gold,"ARTWORK")
-    label(self.empty,"Здесь появится твоя история встреч",80,108,712,36,23,C.ink):SetJustifyH("CENTER")
+    label(self.empty,L("Здесь появится твоя история встреч"),80,108,712,36,23,C.ink):SetJustifyH("CENTER")
     self.emptyText=label(self.empty,"",128,165,616,89,14,C.muted,true);self.emptyText:SetJustifyH("CENTER")
     self.footer=label(root,"",34,603,828,17,11,C.muted);self.footerHelp=button(root,"?",878,596,28,function() end)
-    self.footerHelp.tipTitle="Как читать статистику"
-    self.footerHelp.tipBody="Считаются только сохранившиеся события встреч. Непрерывное наблюдение одного игрока не создаёт новую встречу на каждом обновлении.\nКлассы и уровни: уникальные имена, последний известный снимок внутри выбранного периода. Неизвестное показано отдельно.\nЛокации: место записи новой встречи. Переходы внутри одной встречи не создают новый счётчик; это не рейтинг опасности. Время — по локальным часам клиента.\nАрхив: до 300 имён и 600 событий разных типов; обычные наблюдения хранятся до 30 дней. Защищённые личными записями имена могут храниться дольше. Здесь нет оценки всего населения мира."
+    self.footerHelp.tipTitle=L("Как читать статистику")
+    self.footerHelp.tipBody=L("Считаются только сохранившиеся события встреч. Непрерывное наблюдение одного игрока не создаёт новую встречу на каждом обновлении.\nКлассы и уровни: уникальные имена, последний известный снимок внутри выбранного периода. Неизвестное показано отдельно.\nЛокации: место записи новой встречи. Переходы внутри одной встречи не создают новый счётчик; это не рейтинг опасности. Время — по локальным часам клиента.\nАрхив: до 300 имён и 600 событий разных типов; обычные наблюдения хранятся до 30 дней. Защищённые личными записями имена могут храниться дольше. Здесь нет оценки всего населения мира.")
     self.storageNote=label(root,"",34,624,872,14,10,C.muted)
     self:BuildDrawer();self:Scale()
 end
@@ -235,15 +236,15 @@ function T:RenderDrawer()
     for _,item in ipairs(self.data[self.group.kind] or {}) do if item.key==self.group.key then row=item;break end end
     if not row or not row.names or #row.names==0 then self:CloseGroup();return end
     self.drawerTitle:SetText(row.label)
-    self.drawerInfo:SetText(whole(#row.names).." уникальных имён / "..(self.data.periodLabel or "")..". Нажми имя, чтобы открыть досье.")
+    self.drawerInfo:SetText(whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")..L(". Нажми имя, чтобы открыть досье."))
     local pagesCount=math.max(1,math.ceil(#row.names/8));self.drawerPage=math.max(1,math.min(self.drawerPage,pagesCount))
     local byName={};for _,p in ipairs(self.data.people or {}) do byName[p.name]=p end
     for i,b in ipairs(self.drawerRows) do
         local name=row.names[(self.drawerPage-1)*8+i];b.personName=name;shown(b,name~=nil)
         if name then
             local p=byName[name] or {};local here=self.group.kind=="zones" and row.encountersByName and row.encountersByName[name]
-            b.label:SetText(name);b.meta:SetText(whole(here or p.count)..(here and " встреч здесь / ур. " or " встреч за период / ур. ")..(p.level and whole(p.level) or "неизвестен"))
-            b.tipTitle=name;b.tipBody="Открыть досье. Уровень — последний известный за выбранный период; в досье сведения могут быть новее."
+            b.label:SetText(name);b.meta:SetText(whole(here or p.count)..(here and L(" встреч здесь / ур. ") or L(" встреч за период / ур. "))..(p.level and whole(p.level) or L("неизвестен")))
+            b.tipTitle=name;b.tipBody=L("Открыть досье. Уровень — последний известный за выбранный период; в досье сведения могут быть новее.")
         end
     end
     self.drawerPager:SetText(whole(self.drawerPage).." / "..whole(pagesCount));self.drawerPrev:SetAlpha(self.drawerPage>1 and 1 or 0.35);self.drawerNext:SetAlpha(self.drawerPage<pagesCount and 1 or 0.35);self.drawer:Show()
@@ -255,18 +256,18 @@ function T:Render()
     for key,b in pairs(self.periodButtons) do selectButton(b,key==self.period) end
     for key,p in pairs(self.pages) do shown(p,key==self.page and sum.encounters>0) end
     self.periodNote:SetText(data.periodLabel or "")
-    self.cards[1].value:SetText(whole(sum.players));self.cards[1].detail:SetText("Без повторного подсчёта имени")
-    self.cards[2].value:SetText(whole(sum.encounters));self.cards[2].detail:SetText("Только события встреч")
-    self.cards[3].value:SetText(pct(sum.repeatPercent));self.cards[3].detail:SetText(whole(sum.repeatPlayers).." имён встречались повторно")
-    self.cards[4].value:SetText(whole(sum.zones));self.cards[4].detail:SetText("С известным названием")
-    self.cards[1].tipTitle="Уникальные имена";self.cards[1].tipBody="Каждое точное имя считается один раз в выбранном периоде. Данные берутся из событий встреч, а не из ручных заметок."
-    self.cards[2].tipTitle="Сохранённые встречи";self.cards[2].tipBody="Число сохранившихся событий встречи за период. Непрерывное наблюдение не создаёт событие на каждом обновлении."
-    self.cards[3].tipTitle="Повторно за период";self.cards[3].tipBody=whole(sum.repeatPlayers).." из "..whole(sum.players).." имён встречались не менее двух раз.\n"..whole(sum.repeatEncounters).." встреч сверх первой для каждого имени."
-    self.cards[4].tipTitle="Локации встреч";self.cards[4].tipBody=whole(cov.unknownZone).." встреч без известной локации. Неизвестное не считается отдельной локацией."
+    self.cards[1].value:SetText(whole(sum.players));self.cards[1].detail:SetText(L("Без повторного подсчёта имени"))
+    self.cards[2].value:SetText(whole(sum.encounters));self.cards[2].detail:SetText(L("Только события встреч"))
+    self.cards[3].value:SetText(pct(sum.repeatPercent));self.cards[3].detail:SetText(whole(sum.repeatPlayers)..L(" имён встречались повторно"))
+    self.cards[4].value:SetText(whole(sum.zones));self.cards[4].detail:SetText(L("С известным названием"))
+    self.cards[1].tipTitle=L("Уникальные имена");self.cards[1].tipBody=L("Каждое точное имя считается один раз в выбранном периоде. Данные берутся из событий встреч, а не из ручных заметок.")
+    self.cards[2].tipTitle=L("Сохранённые встречи");self.cards[2].tipBody=L("Число сохранившихся событий встречи за период. Непрерывное наблюдение не создаёт событие на каждом обновлении.")
+    self.cards[3].tipTitle=L("Повторно за период");self.cards[3].tipBody=whole(sum.repeatPlayers)..L(" из ")..whole(sum.players)..L(" имён встречались не менее двух раз.\n")..whole(sum.repeatEncounters)..L(" встреч сверх первой для каждого имени.")
+    self.cards[4].tipTitle=L("Локации встреч");self.cards[4].tipBody=whole(cov.unknownZone)..L(" встреч без известной локации. Неизвестное не считается отдельной локацией.")
     shown(self.empty,sum.encounters==0)
-    self.emptyText:SetText(not data.clockAvailable and self.period~="all" and "Клиент не предоставил календарное время. Открой «Весь архив»: записи без даты доступны там." or number(cov.archiveEvents)>0 and "В выбранном периоде нет сохранённых встреч. Попробуй «Весь архив» или продолжи наблюдение в мире." or "Наблюдай игроков в мире — Gankmark соберёт классы, уровни, локации и ритм встреч. Личные пометки не превращаются в вымышленные наблюдения.")
-    self.footer:SetText("По сохранившимся записям. Архив: "..whole(cov.archivePeople).."/"..whole(cov.maxPeople).." имён, "..whole(cov.archiveEvents).."/"..whole(cov.maxEvents).." событий.")
-    self.storageNote:SetText(cov.rememberJournal==false and "Сохранение наблюдений выключено: статистика текущего сеанса исчезнет после выхода." or (cov.atCapacity and "Архив достиг лимита: часть более ранних наблюдений могла быть вытеснена." or "Архив ограничен. Это твои наблюдения, а не статистика всего сервера."))
+    self.emptyText:SetText(not data.clockAvailable and self.period~="all" and L("Клиент не предоставил календарное время. Открой «Весь архив»: записи без даты доступны там.") or number(cov.archiveEvents)>0 and L("В выбранном периоде нет сохранённых встреч. Попробуй «Весь архив» или продолжи наблюдение в мире.") or L("Наблюдай игроков в мире — Gankmark соберёт классы, уровни, локации и ритм встреч. Личные пометки не превращаются в вымышленные наблюдения."))
+    self.footer:SetText(L("По сохранившимся записям. Архив: ")..whole(cov.archivePeople).."/"..whole(cov.maxPeople)..L(" имён, ")..whole(cov.archiveEvents).."/"..whole(cov.maxEvents)..L(" событий."))
+    self.storageNote:SetText(cov.rememberJournal==false and L("Сохранение наблюдений выключено: статистика текущего сеанса исчезнет после выхода.") or (cov.atCapacity and L("Архив достиг лимита: часть более ранних наблюдений могла быть вытеснена.") or L("Архив ограничен. Это твои наблюдения, а не статистика всего сервера.")))
     if sum.encounters>0 then
         self:RenderOverview(data);self:RenderPopulation(data);self:RenderLocations(data);self:RenderActivity(data)
     else self:CloseGroup() end
@@ -279,18 +280,18 @@ function T:RenderOverview(data)
     shown(self.repeatEmpty,#repeated==0)
     for i,b in ipairs(self.repeatRows) do
         local p=repeated[i];b.person=p;shown(b,p~=nil)
-        if p then b.label:SetText(p.name);b.count:SetText(whole(p.count));b.tipTitle=p.name;b.tipBody=whole(p.count).." сохранённых встреч за выбранный период.\nНажми, чтобы открыть досье." end
+        if p then b.label:SetText(p.name);b.count:SetText(whole(p.count));b.tipTitle=p.name;b.tipBody=whole(p.count)..L(" сохранённых встреч за выбранный период.\nНажми, чтобы открыть досье.") end
     end
     local topClass,topZone
     for _,r in ipairs(data.classes or {}) do if r.key~="UNKNOWN" and r.count>0 and (not topClass or r.count>topClass.count) then topClass=r end end
     for _,r in ipairs(data.zones or {}) do if not r.unknown then topZone=r;break end end
     local a,b,c=self.insights[1],self.insights[2],self.insights[3]
-    a.value:SetText(topClass and topClass.label or "Класс неизвестен");a.detail:SetText(topClass and whole(topClass.count).." имён / "..pct(topClass.percent).." выборки" or "Пока нет данных о классах")
-    a.tipTitle="Чаще других среди известных классов";a.tipBody="По одному последнему известному снимку на имя внутри периода. Неизвестные классы входят в общий знаменатель."
-    b.value:SetText(topZone and topZone.label or "Место неизвестно");b.detail:SetText(topZone and whole(topZone.count).." встреч / "..whole(topZone.players).." имён" or "Пока нет данных о локациях")
-    b.tipTitle=topZone and topZone.label or "Локации";b.tipBody="Место с наибольшим числом сохранённых встреч за период. Это не оценка опасности."
-    c.value:SetText(data.summary.averageLevel and string.format("%.1f",data.summary.averageLevel) or "Нет данных");c.detail:SetText(whole(data.summary.knownLevels).." имён с известным уровнем")
-    c.tipTitle="Средний известный уровень";c.tipBody="Одно значение на имя: последний известный уровень в событиях выбранного периода. Неизвестные уровни исключены из среднего."
+    a.value:SetText(topClass and topClass.label or L("Класс неизвестен"));a.detail:SetText(topClass and whole(topClass.count)..L(" имён / ")..pct(topClass.percent)..L(" выборки") or L("Пока нет данных о классах"))
+    a.tipTitle=L("Чаще других среди известных классов");a.tipBody=L("По одному последнему известному снимку на имя внутри периода. Неизвестные классы входят в общий знаменатель.")
+    b.value:SetText(topZone and topZone.label or L("Место неизвестно"));b.detail:SetText(topZone and whole(topZone.count)..L(" встреч / ")..whole(topZone.players)..L(" имён") or L("Пока нет данных о локациях"))
+    b.tipTitle=topZone and topZone.label or L("Локации");b.tipBody=L("Место с наибольшим числом сохранённых встреч за период. Это не оценка опасности.")
+    c.value:SetText(data.summary.averageLevel and string.format("%.1f",data.summary.averageLevel) or L("Нет данных"));c.detail:SetText(whole(data.summary.knownLevels)..L(" имён с известным уровнем"))
+    c.tipTitle=L("Средний известный уровень");c.tipBody=L("Одно значение на имя: последний известный уровень в событиях выбранного периода. Неизвестные уровни исключены из среднего.")
 end
 function T:RenderPopulation(data)
     for i,b in ipairs(self.classRows) do local r=data.classes[i];paintBar(b,r,data.summary.players,r and classColors[r.key],"classes") end
@@ -300,33 +301,33 @@ function T:RenderPopulation(data)
         if r then
             local height=maximum>0 and r.count/maximum*148 or 0;b.fill:ClearAllPoints();b.fill:SetPoint("TOPLEFT",b,"TOPLEFT",3,-(173-math.max(1,height)));b.fill:SetHeight(math.max(1,height));shown(b.fill,r.count>0)
             local color=r.key=="UNKNOWN" and C.track or C.gold;b.fill:SetColorTexture(color[1],color[2],color[3],1)
-            b.value:ClearAllPoints();b.value:SetPoint("TOPLEFT",b,"TOPLEFT",0,-(173-height-18));b.value:SetText(whole(r.count));b.caption:SetText(r.key=="UNKNOWN" and "Нет\nданных" or r.label)
-            b.tipTitle=r.label;b.tipBody=whole(r.count).." уникальных имён / "..pct(r.percent).." выборки.\nНажми, чтобы посмотреть имена."
+            b.value:ClearAllPoints();b.value:SetPoint("TOPLEFT",b,"TOPLEFT",0,-(173-height-18));b.value:SetText(whole(r.count));b.caption:SetText(r.key=="UNKNOWN" and L("Нет\nданных") or r.label)
+            b.tipTitle=r.label;b.tipBody=whole(r.count)..L(" уникальных имён / ")..pct(r.percent)..L(" выборки.\nНажми, чтобы посмотреть имена.")
         end
     end
-    self.populationFoot:SetText("Неизвестный класс: "..whole(data.coverage.unknownClass).." имён / неизвестный уровень: "..whole(data.coverage.unknownLevel)..". Доли включают неизвестное; среднее — только известные уровни.")
+    self.populationFoot:SetText(L("Неизвестный класс: ")..whole(data.coverage.unknownClass)..L(" имён / неизвестный уровень: ")..whole(data.coverage.unknownLevel)..L(". Доли включают неизвестное; среднее — только известные уровни."))
 end
 function T:RenderLocations(data)
     local pagesCount=math.max(1,math.ceil(#data.zones/8));self.zonePage=math.max(1,math.min(self.zonePage,pagesCount))
     for i,b in ipairs(self.zoneRows) do paintBar(b,data.zones[(self.zonePage-1)*8+i],data.summary.encounters,C.teal,"zones") end
-    self.zonePager:SetText(whole(self.zonePage).." / "..whole(pagesCount).." — нажми локацию, чтобы увидеть имена")
+    self.zonePager:SetText(whole(self.zonePage).." / "..whole(pagesCount)..L(" — нажми локацию, чтобы увидеть имена"))
     self.zonePrev:SetAlpha(self.zonePage>1 and 1 or 0.35);self.zoneNext:SetAlpha(self.zonePage<pagesCount and 1 or 0.35)
     local top;for _,z in ipairs(data.zones) do if not z.unknown then top=z;break end end
-    self.zoneLead:SetText(top and top.label or "Локация неизвестна");self.zoneLeadCount:SetText(top and whole(top.count).." встреч" or "Нет данных")
-    self.zoneLeadPeople:SetText(top and whole(top.players).." уникальных имён\n"..pct(top.percent).." всех встреч за период" or whole(data.coverage.unknownZone).." встреч без записанной локации")
-    self.zoneLeadHint.tipTitle=top and top.label or "Место не записано";self.zoneLeadHint.tipBody="Одно имя может встречаться в нескольких локациях. Поэтому сумму уникальных имён по локациям нельзя считать общим числом игроков."
+    self.zoneLead:SetText(top and top.label or L("Локация неизвестна"));self.zoneLeadCount:SetText(top and whole(top.count)..L(" встреч") or L("Нет данных"))
+    self.zoneLeadPeople:SetText(top and whole(top.players)..L(" уникальных имён\n")..pct(top.percent)..L(" всех встреч за период") or whole(data.coverage.unknownZone)..L(" встреч без записанной локации"))
+    self.zoneLeadHint.tipTitle=top and top.label or L("Место не записано");self.zoneLeadHint.tipBody=L("Одно имя может встречаться в нескольких локациях. Поэтому сумму уникальных имён по локациям нельзя считать общим числом игроков.")
 end
 function T:RenderActivity(data)
     paintDays(self.activityDays,data.days,self.period)
-    self.activityCaption:SetText(data.clockAvailable and ("14 календарных дней / "..whole(data.summary.activeDays).." дней со встречами за период. Бледные даты — вне периода.") or "Календарное время недоступно. Записи без даты не распределяются по дням и часам.")
+    self.activityCaption:SetText(data.clockAvailable and (L("14 календарных дней / ")..whole(data.summary.activeDays)..L(" дней со встречами за период. Бледные даты — вне периода.")) or L("Календарное время недоступно. Записи без даты не распределяются по дням и часам."))
     local maximum=0;for _,h in ipairs(data.hours or {}) do maximum=math.max(maximum,h.count) end
     for i,b in ipairs(self.hourCells) do
         local h=data.hours and data.hours[i];local count=h and h.count or 0;local ratio=maximum>0 and count/maximum or 0
         b.bg:SetColorTexture(0.79-ratio*0.61,0.71-ratio*0.31,0.56-ratio*0.16,1);b.value:SetText(count>0 and whole(count) or "-")
         local c=ratio>0.55 and C.light or C.ink;b.value:SetTextColor(c[1],c[2],c[3],1)
-        b.tipTitle=string.format("%02d:00–%02d:59",i-1,i-1);b.tipBody=whole(count).." сохранённых встреч за выбранный период.\nЛокальное время клиента; это не оценка онлайна."
+        b.tipTitle=string.format("%02d:00–%02d:59",i-1,i-1);b.tipBody=whole(count)..L(" сохранённых встреч за выбранный период.\nЛокальное время клиента; это не оценка онлайна.")
     end
-    self.activityFoot:SetText("Насыщенность = число встреч. Без даты: "..whole(data.summary.undated).."; они не входят в графики времени. Часы клиента.")
+    self.activityFoot:SetText(L("Насыщенность = число встреч. Без даты: ")..whole(data.summary.undated)..L("; они не входят в графики времени. Часы клиента."))
 end
 function T:Open(page)
     self:Build();if page and self.pages[page] then self.page=page end;self:CloseGroup();self:Scale();self:Render();self.root:Show()

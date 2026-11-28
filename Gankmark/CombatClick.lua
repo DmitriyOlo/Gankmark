@@ -1,4 +1,5 @@
 local addonName, S = ...
+local L = S.L or function(text) return text end
 local Click = { rows = {}, failed = false, built = 0, CHANNELS = 16 }
 S.Click = Click
 
@@ -68,7 +69,7 @@ function Click:Fail(reason)
     self.failed, self.reason = true, tostring(reason)
     -- Insecure shields swallow clicks even if a client refuses to clear a payload.
     if S.UI then S.UI:BlockAll() end
-    S.Print("Клики отключены: " .. self.reason .. ". /gankmark debug; после боя /reload.")
+    S.Print(L("Клики отключены: ") .. self.reason .. L(". /gankmark debug; после боя /reload."))
 end
 
 local function setPadding(channel, x, y)
@@ -89,7 +90,7 @@ local function channelAt(anchor, name)
     tip:SetAlpha(0)
     tip:EnableMouse(false)
     local channel = { tip = tip }
-    if type(tip.SetPadding) ~= "function" then error("GameTooltip:SetPadding недоступен") end
+    if type(tip.SetPadding) ~= "function" then error(L("GameTooltip:SetPadding недоступен")) end
     assert(setPadding(channel, 0, 0))
     local meter = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")
     meter:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 0)
@@ -108,7 +109,7 @@ end
 function Click:BuildRow(index, button)
     if S.Combat() or self.failed or self.rows[index] then return end
     if type(SecureHandlerWrapScript) ~= "function" or type(SecureHandlerSetFrameRef) ~= "function" then
-        self:Fail("защищённые обработчики недоступны")
+        self:Fail(L("защищённые обработчики недоступны"))
         return
     end
     if not self.header then

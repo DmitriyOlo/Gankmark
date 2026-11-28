@@ -1,4 +1,5 @@
 local addonName,S=...
+local L=S.L or function(value) return value end
 local B={mode="dossier",section="episodes",expanded={},drafts={},page=1,eventPage=1,query="",watchedOnly=false,liveOnly=false,sortMode="recent",eventKind="all",period="all",rows={},eventRows={},PAGE=7,EVENTS=6}
 S.Book=B
 local white="Interface\\Buttons\\WHITE8X8"
@@ -53,10 +54,10 @@ function B:RefreshTooltip()
     if self.tooltipSelected~=self.selected or self.tooltipMode~=self.mode or not owner:IsShown() then self:HideTooltip();return end
     if owner==self.noteFrame then
         local body=self:GetNote(self.selected)
-        if body~="" then self:Tooltip(owner,"Личная пометка",body) else self:HideTooltip() end
-    elseif owner==self.storyHit then self:Tooltip(owner,self.storyHeading or "Наблюдения",self.fullStory)
-    elseif owner==self.reasonHit then self:Tooltip(owner,"Основание чёрного списка",self.drawerReason or self.fullReason)
-    elseif owner==self.relationsHit then self:Tooltip(owner,"Метки и наблюдения",self:RelationsDetail(self.selected))
+        if body~="" then self:Tooltip(owner,L("Личная пометка"),body) else self:HideTooltip() end
+    elseif owner==self.storyHit then self:Tooltip(owner,self.storyHeading or L("Наблюдения"),self.fullStory)
+    elseif owner==self.reasonHit then self:Tooltip(owner,L("Основание чёрного списка"),self.drawerReason or self.fullReason)
+    elseif owner==self.relationsHit then self:Tooltip(owner,L("Метки и наблюдения"),self:RelationsDetail(self.selected))
     elseif owner.item then self:FeedTooltip(owner)
     elseif owner.tooltipHeading then self:Tooltip(owner,owner.tooltipHeading,owner.tooltipBody)
     elseif owner==self.sortControl then return
@@ -103,26 +104,26 @@ function B:Build()
     rect(root,29,21,21,1,C.gold,"ARTWORK");rect(root,39,11,1,21,C.gold,"ARTWORK")
     rect(root,34,16,11,11,{0.60,0.44,0.21,0.18},"ARTWORK")
     self.brand=label(root,"GANKMARK",61,14,160,20,17,C.light)
-    self.subtitle=label(root,"ПОЛЕВОЙ ЖУРНАЛ",61,37,270,15,11,C.gold)
-    self.back=button(root,"< К встречам",278,20,128,function() B:Back() end,true)
-    self.reveal=button(root,"Показать в списке",278,20,128,function() B:RevealSelected() end,true)
-    self.tabDossier=button(root,"Досье",416,20,112,function() B:GoDossier(B.selected) end,true)
-    self.tabJournal=button(root,"Встречи",538,20,112,function() if B.returnView then B:Back() else B.mode="journal";B:ResetEvents();B:Render() end end,true)
-    self.tabStatistics=button(root,"Статистика",660,20,112,function() S.Command("stats") end,true)
+    self.subtitle=label(root,L("ПОЛЕВОЙ ЖУРНАЛ"),61,37,270,15,11,C.gold)
+    self.back=button(root,L("< К встречам"),278,20,128,function() B:Back() end,true)
+    self.reveal=button(root,L("Показать в списке"),278,20,128,function() B:RevealSelected() end,true)
+    self.tabDossier=button(root,L("Досье"),416,20,112,function() B:GoDossier(B.selected) end,true)
+    self.tabJournal=button(root,L("Встречи"),538,20,112,function() if B.returnView then B:Back() else B.mode="journal";B:ResetEvents();B:Render() end end,true)
+    self.tabStatistics=button(root,L("Статистика"),660,20,112,function() S.Command("stats") end,true)
     self.close=button(root,"x",790,17,42,function() B:Hide() end,true)
     self.peopleArea=CreateFrame("Frame",nil,root);self.peopleArea:SetSize(246,508);self.peopleArea:SetPoint("TOPLEFT",root,"TOPLEFT",18,-64)
     self.peopleArea:EnableMouseWheel(true);self.peopleArea:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,true) end)
-    self.peopleTitle=label(root,"ЛИЦА И ИМЕНА",34,80,210,19,13,C.rust)
+    self.peopleTitle=label(root,L("ЛИЦА И ИМЕНА"),34,80,210,19,13,C.rust)
     self.peopleCount=label(root,"",34,107,64,15,11,C.muted)
     self.sortControl=button(root,"",104,100,142,function() B:SetSort(B.sortMode=="recent" and "frequent" or B.sortMode=="frequent" and "alpha" or "recent") end)
-    self.sortControl:SetScript("OnEnter",function() B:Tooltip(B.sortControl,"Порядок имён","Нажми, чтобы сменить: недавние встречи, частые встречи, алфавит. Хроника остаётся по времени.") end)
+    self.sortControl:SetScript("OnEnter",function() B:Tooltip(B.sortControl,L("Порядок имён"),L("Нажми, чтобы сменить: недавние встречи, частые встречи, алфавит. Хроника остаётся по времени.")) end)
     self.sortControl:SetScript("OnLeave",function() B:HideTooltip() end)
     local searchBack=CreateFrame("Frame",nil,root,"BackdropTemplate");self.searchBack=searchBack
     searchBack:SetSize(212,27);searchBack:SetPoint("TOPLEFT",root,"TOPLEFT",34,-128)
     searchBack:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1});searchBack:SetBackdropColor(0.94,0.87,0.71,1);searchBack:SetBackdropBorderColor(0.62,0.51,0.34,0.8)
     local e=CreateFrame("EditBox",nil,searchBack);self.search=e
     e:SetSize(164,22);e:SetPoint("TOPLEFT",searchBack,"TOPLEFT",8,-3);e:SetAutoFocus(false);e:SetMaxLetters(48);S.Font(e,12);e:SetTextColor(unpack(C.ink))
-    self.searchHint=label(searchBack,"Имя, класс, твои слова",8,6,164,16,11,C.muted)
+    self.searchHint=label(searchBack,L("Имя, класс, твои слова"),8,6,164,16,11,C.muted)
     self.searchClear=button(searchBack,"x",180,0,30,function() B.query="";B.page=1;B:ResetEvents();B.search:SetText("");B.searchHint:Show();B:Render() end)
     e:EnableMouseWheel(true);e:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,true) end)
     e:SetScript("OnTextChanged",function(box,user)
@@ -131,12 +132,12 @@ function B:Build()
     end)
     e:SetScript("OnEscapePressed",function(box) box:ClearFocus() end)
     e:SetScript("OnEnterPressed",function(box) box:ClearFocus() end)
-    self.filterAll=button(root,"Все",34,162,58,function() B:SetPeopleFilter("all") end)
-    self.filterFavorite=button(root,"Избранное",98,162,80,function() B:SetPeopleFilter("favorite") end);S.Font(self.filterFavorite.label,11)
-    self.filterLive=button(root,"Сейчас",184,162,62,function() B:SetPeopleFilter("live") end)
-    self.tagFilterControl=button(root,"Метка: любая",34,198,176,function() B:OpenTags(nil,true) end)
+    self.filterAll=button(root,L("Все"),34,162,58,function() B:SetPeopleFilter("all") end)
+    self.filterFavorite=button(root,L("Избранное"),98,162,80,function() B:SetPeopleFilter("favorite") end);S.Font(self.filterFavorite.label,11)
+    self.filterLive=button(root,L("Сейчас"),184,162,62,function() B:SetPeopleFilter("live") end)
+    self.tagFilterControl=button(root,L("Метка: любая"),34,198,176,function() B:OpenTags(nil,true) end)
     self.clearFilters=button(root,"x",218,198,28,function() B:ClearFilters() end)
-    self.clearFilters.tooltipHeading="Сбросить фильтры";self.clearFilters.tooltipBody="Убрать поиск и ограничения по меткам, свежим данным, периоду и событиям."
+    self.clearFilters.tooltipHeading=L("Сбросить фильтры");self.clearFilters.tooltipBody=L("Убрать поиск и ограничения по меткам, свежим данным, периоду и событиям.")
     self.clearFilters:SetScript("OnEnter",function() B:Tooltip(B.clearFilters,B.clearFilters.tooltipHeading,B.clearFilters.tooltipBody) end)
     self.clearFilters:SetScript("OnLeave",function() B:HideTooltip() end)
     for i=1,self.PAGE do
@@ -155,8 +156,8 @@ function B:Build()
     self.emptyPeople=label(root,"",42,252,194,164,13,C.muted,true)
     self.peoplePrev=button(root,"<",34,539,34,function() B.page=math.max(1,B.page-1);B:Render() end)
     self.peoplePage=label(root,"",76,546,54,17,11,C.muted);self.peoplePage:SetJustifyH("CENTER")
-    self.currentPerson=button(root,"Цель >",138,539,66,function() if not B.demo and S.OpenCurrentPerson then S.OpenCurrentPerson() end end)
-    self.currentPerson.tooltipHeading="Открыть текущую цель";self.currentPerson.tooltipBody="Сохранить выбранного игрока как личный контакт и открыть его страницу. Это не добавляет встречу или метку Избранное."
+    self.currentPerson=button(root,L("Цель >"),138,539,66,function() if not B.demo and S.OpenCurrentPerson then S.OpenCurrentPerson() end end)
+    self.currentPerson.tooltipHeading=L("Открыть текущую цель");self.currentPerson.tooltipBody=L("Сохранить выбранного игрока как личный контакт и открыть его страницу. Это не добавляет встречу или метку Избранное.")
     self.currentPerson:SetScript("OnEnter",function() B:Tooltip(B.currentPerson,B.currentPerson.tooltipHeading,B.currentPerson.tooltipBody) end)
     self.currentPerson:SetScript("OnLeave",function() B:HideTooltip() end)
     self.peopleNext=button(root,">",212,539,34,function() B.page=B.page+1;B:Render() end)
@@ -168,13 +169,13 @@ function B:Build()
     self.storyHit=CreateFrame("Button",nil,d);self.storyHit:SetSize(508,45);self.storyHit:SetPoint("TOPLEFT",d,"TOPLEFT",0,-78)
     self.story=label(self.storyHit,"",0,0,508,45,12,C.ink,true)
     self.storyMeasure=d:CreateFontString(nil,"OVERLAY");S.Font(self.storyMeasure,13);self.storyMeasure:SetWordWrap(false);self.storyMeasure:Hide()
-    self.storyHit:SetScript("OnEnter",function() if B.fullStory and B.fullStory~="" then B:Tooltip(B.storyHit,B.storyHeading or "Наблюдения",B.fullStory) end end)
+    self.storyHit:SetScript("OnEnter",function() if B.fullStory and B.fullStory~="" then B:Tooltip(B.storyHit,B.storyHeading or L("Наблюдения"),B.fullStory) end end)
     self.storyHit:SetScript("OnLeave",function() B:HideTooltip() end)
     self.relationsHit=CreateFrame("Button",nil,d);self.relationsHit:SetSize(508,32);self.relationsHit:SetPoint("TOPLEFT",d,"TOPLEFT",0,-129)
     self.relationManual=label(self.relationsHit,"",0,0,508,16,12,C.ink)
     self.relationAuto=label(self.relationsHit,"",0,18,508,14,11,C.muted)
     self.relationsHit:SetScript("OnClick",function() B:OpenTags(B.selected) end)
-    self.relationsHit:SetScript("OnEnter",function() B:Tooltip(B.relationsHit,"Метки и наблюдения",B:RelationsDetail(B.selected)) end)
+    self.relationsHit:SetScript("OnEnter",function() B:Tooltip(B.relationsHit,L("Метки и наблюдения"),B:RelationsDetail(B.selected)) end)
     self.relationsHit:SetScript("OnLeave",function() B:HideTooltip() end)
     self.noteFrame=CreateFrame("Button",nil,d);self.noteFrame:SetSize(508,38);self.noteFrame:SetPoint("TOPLEFT",d,"TOPLEFT",0,-168)
     rect(self.noteFrame,0,0,508,38,{0.73,0.60,0.36,0.13})
@@ -183,40 +184,40 @@ function B:Build()
     self.noteFrame:SetScript("OnClick",function() B:EditNote() end)
     self.noteFrame:SetScript("OnEnter",function()
         local body=B:GetNote(B.selected)
-        if body~="" then B:Tooltip(B.noteFrame,"Личная пометка",body) end
+        if body~="" then B:Tooltip(B.noteFrame,L("Личная пометка"),body) end
     end)
     self.noteFrame:SetScript("OnLeave",function() B:HideTooltip() end)
-    self.favorite=button(d,"В избранное",0,212,148,function() B:ToggleRelation("favorite",B.selected) end)
-    self.editTags=button(d,"Метки",156,212,104,function() B:OpenTags(B.selected) end)
-    self.editNote=button(d,"Пометка",268,212,132,function() B:EditNote() end)
-    self.copy=button(d,"Копировать",408,212,100,function()
+    self.favorite=button(d,L("В избранное"),0,212,148,function() B:ToggleRelation("favorite",B.selected) end)
+    self.editTags=button(d,L("Метки"),156,212,104,function() B:OpenTags(B.selected) end)
+    self.editNote=button(d,L("Пометка"),268,212,132,function() B:EditNote() end)
+    self.copy=button(d,L("Копировать"),408,212,100,function()
         if B.demo or not B.selected or not S.Memory.Export or not S.Panels.ShowCopy then return end
         local content=S.Memory.Export(B.selected)
-        if content then S.Panels:ShowCopy("Досье: "..B.selected,content) end
+        if content then S.Panels:ShowCopy(L("Досье: ")..B.selected,content) end
     end)
-    self.periodAll=button(d,"Всё время",0,64,120,function() B.period="all";B:ResetEvents();B:Render() end)
-    self.periodToday=button(d,"Сегодня",128,64,112,function() B.period="today";B:ResetEvents();B:Render() end)
+    self.periodAll=button(d,L("Всё время"),0,64,120,function() B.period="all";B:ResetEvents();B:Render() end)
+    self.periodToday=button(d,L("Сегодня"),128,64,112,function() B.period="today";B:ResetEvents();B:Render() end)
     self.kindButtons={}
-    for i,item in ipairs({{"all","Все"},{"encounter","Встречи"},{"notes","Пометки"},{"target","Цель"},{"attack","Атаки"},{"death","Смерти"}}) do
+    for i,item in ipairs({{"all",L("Все")},{"encounter",L("Встречи")},{"notes",L("Пометки")},{"target",L("Цель")},{"attack",L("Атаки")},{"death",L("Смерти")}}) do
         local key=item[1]
         local b=button(d,item[2],(i-1)*85,98,79,function() B.eventKind=key;B:ResetEvents();B:Render() end)
         self.kindButtons[key]=b
         if key=="target" or key=="attack" then
-            b.tooltipHeading=key=="attack" and "Сохранённая атака" or "Выбрал тебя целью"
-            b.tooltipBody=key=="attack" and "Сохранённые вредоносные действия. Для старых записей имя твоего персонажа может быть неизвестно." or "Наблюдения выбора тебя целью. Сам по себе выбор цели не подтверждает атаку."
+            b.tooltipHeading=key=="attack" and L("Сохранённая атака") or L("Выбрал тебя целью")
+            b.tooltipBody=key=="attack" and L("Сохранённые вредоносные действия. Для старых записей имя твоего персонажа может быть неизвестно.") or L("Наблюдения выбора тебя целью. Сам по себе выбор цели не подтверждает атаку.")
             b:SetScript("OnEnter",function() B:Tooltip(b,b.tooltipHeading,b.tooltipBody) end)
             b:SetScript("OnLeave",function() B:HideTooltip() end)
         end
         if key=="death" then
-            b.tooltipHeading="Подтверждённые смерти";b.tooltipBody="Сохранённые подтверждения того, что этот игрок убивал тебя или твоего персонажа. Личная метка Соперник не создаёт такую запись."
+            b.tooltipHeading=L("Подтверждённые смерти");b.tooltipBody=L("Сохранённые подтверждения того, что этот игрок убивал тебя или твоего персонажа. Личная метка Соперник не создаёт такую запись.")
             b:SetScript("OnEnter",function() B:Tooltip(b,b.tooltipHeading,b.tooltipBody) end);b:SetScript("OnLeave",function() B:HideTooltip() end)
         end
     end
     self.timelineTitle=label(d,"",0,244,508,1,11,C.rust)
     self.timelineRule=rect(d,0,242,508,1,{0.58,0.36,0.18,0.45},"ARTWORK")
-    self.episodesTab=button(d,"Эпизоды",0,250,146,function() B:SetSection("episodes") end)
-    self.recollectionsTab=button(d,"Мои записи",154,250,154,function() B:SetSection("recollections") end)
-    self.addRecollection=button(d,"+ Воспоминание",316,250,192,function() B:EditRecollection() end)
+    self.episodesTab=button(d,L("Эпизоды"),0,250,146,function() B:SetSection("episodes") end)
+    self.recollectionsTab=button(d,L("Мои записи"),154,250,154,function() B:SetSection("recollections") end)
+    self.addRecollection=button(d,L("+ Воспоминание"),316,250,192,function() B:EditRecollection() end)
     self.timelineHelp=label(d,"",0,260,498,122,13,C.muted,true)
     for i=1,self.EVENTS do
         local row=CreateFrame("Button",nil,d);self.eventRows[i]=row
@@ -227,7 +228,7 @@ function B:Build()
         row.dot=rect(row,95,8,3,3,C.rust,"ARTWORK")
         row.title=label(row,"",110,1,398,18,12,C.ink)
         row.body=label(row,"",110,20,398,16,11,C.muted)
-        row.openPerson=button(row,"Досье >",430,15,78,function() if row.item then B:GoDossier(row.item.name) end end)
+        row.openPerson=button(row,L("Досье >"),430,15,78,function() if row.item then B:GoDossier(row.item.name) end end)
         row.openPerson:SetScript("OnEnter",function() B.hoveredEvent=row end)
         row.openPerson:SetScript("OnLeave",function() if B.hoveredEvent==row then B.hoveredEvent=nil end end)
         row:EnableMouseWheel(true);row:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,false) end)
@@ -248,7 +249,7 @@ function B:Build()
     self.eventsPage=label(root,"",686,555,96,17,11,C.muted);self.eventsPage:SetJustifyH("CENTER")
     self.eventsNext=button(root,">",790,548,34,function() B:StepEvents(1) end)
     self.footer=label(root,"",294,555,342,17,11,C.muted)
-    self.demoExit=button(root,"К моим записям",34,548,212,function() B.demo=false;B:RestoreView(B.realView);B.realView=nil;B:Render() end)
+    self.demoExit=button(root,L("К моим записям"),34,548,212,function() B.demo=false;B:RestoreView(B.realView);B.realView=nil;B:Render() end)
     self.demoExit:Hide()
     root:EnableMouseWheel(true)
     root:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta) end)
@@ -288,7 +289,7 @@ function B:CompactText(value,maxLines,availableWidth)
     return table.concat(lines,"\n")
 end
 function B:SetStory(value)
-    self.fullStory=text(value);self.storyHeading="Наблюдения";self.story:SetTextColor(unpack(C.ink));self.story:SetText(self:CompactText(value,2,506))
+    self.fullStory=text(value);self.storyHeading=L("Наблюдения");self.story:SetTextColor(unpack(C.ink));self.story:SetText(self:CompactText(value,2,506))
 end
 function B:RelationTags(name)
     if self.demo then return (self.demoTags and self.demoTags[name]) or {} end
@@ -302,20 +303,20 @@ end
 function B:RelationsDetail(name)
     local lines={}
     for _,tag in ipairs(self:RelationTags(name)) do
-        local source=tag.source=="manual" and "Твоя метка" or tag.source=="confirmed" and "Подтверждено" or "Наблюдение"
+        local source=tag.source=="manual" and L("Твоя метка") or tag.source=="confirmed" and L("Подтверждено") or L("Наблюдение")
         lines[#lines+1]=source..": "..tag.label..(tag.detail and tag.detail~="" and ("\n"..tag.detail) or "")
     end
-    return #lines>0 and table.concat(lines,"\n\n") or "Личных меток и сохранённых наблюдений пока нет. Добавь то, что важно помнить об этом человеке."
+    return #lines>0 and table.concat(lines,"\n\n") or L("Личных меток и сохранённых наблюдений пока нет. Добавь то, что важно помнить об этом человеке.")
 end
 function B:RefreshRelations()
     local manual,automatic={},{}
     for _,tag in ipairs(self:RelationTags(self.selected)) do
         local list=tag.source=="manual" and manual or automatic;list[#list+1]=tag.label
     end
-    self.relationManual:SetText(self:CompactText(#manual>0 and ("Твои метки: "..table.concat(manual," / ")) or "Твои метки: пока нет / нажми, чтобы добавить",1,506))
-    self.relationAuto:SetText(self:CompactText(#automatic>0 and ("Наблюдения: "..table.concat(automatic," / ")) or "Сохранённых наблюдений пока нет",1,506))
+    self.relationManual:SetText(self:CompactText(#manual>0 and (L("Твои метки: ")..table.concat(manual," / ")) or L("Твои метки: пока нет / нажми, чтобы добавить"),1,506))
+    self.relationAuto:SetText(self:CompactText(#automatic>0 and (L("Наблюдения: ")..table.concat(automatic," / ")) or L("Сохранённых наблюдений пока нет"),1,506))
     self.favorite.selected=self:HasRelation(self.selected,"favorite")
-    self.favorite.label:SetText(self.favorite.selected and "В избранном" or "+ В избранное")
+    self.favorite.label:SetText(self.favorite.selected and L("В избранном") or L("+ В избранное"))
     self.favorite.bg:SetColorTexture(0.52,0.28,0.14,self.favorite.selected and 0.25 or 0.06)
     self.favorite:SetAlpha(self.demo and 0.45 or 1)
     self:RefreshTagsDrawer()
@@ -325,8 +326,8 @@ function B:ToggleRelation(key,name)
     local allowed=false;for _,item in ipairs(manualTags) do if item[1]==key then allowed=true;break end end
     if not allowed then return end
     local ok,err=S.Relations.Toggle(name,key)
-    self.tagError=not ok and (err or "Не удалось сохранить метку.") or nil;self.forgetPending=false
-    if not ok and not self.tagsDrawer:IsShown() then self:OpenTags(name);self.tagError=err or "Не удалось сохранить метку." end
+    self.tagError=not ok and (err or L("Не удалось сохранить метку.")) or nil;self.forgetPending=false
+    if not ok and not self.tagsDrawer:IsShown() then self:OpenTags(name);self.tagError=err or L("Не удалось сохранить метку.") end
     self:Render()
 end
 function B:BuildRelationsDrawer()
@@ -337,19 +338,19 @@ function B:BuildRelationsDrawer()
     local paper=CreateFrame("Frame",nil,shield,"BackdropTemplate");self.tagsPaper=paper
     paper:SetSize(620,472);paper:SetPoint("TOPLEFT",shield,"TOPLEFT",120,-60)
     paper:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=2});paper:SetBackdropColor(unpack(C.light));paper:SetBackdropBorderColor(unpack(C.gold))
-    self.tagsTitle=label(paper,"МЕТКИ И НАБЛЮДЕНИЯ",20,18,548,21,15,C.rust)
+    self.tagsTitle=label(paper,L("МЕТКИ И НАБЛЮДЕНИЯ"),20,18,548,21,15,C.rust)
     self.tagsName=label(paper,"",20,49,580,23,15,C.ink)
     self.tagsHelp=label(paper,"",20,78,580,27,11,C.muted,true)
-    self.tagsClose=button(paper,"Готово",444,430,156,function() B:CloseTags() end)
+    self.tagsClose=button(paper,L("Готово"),444,430,156,function() B:CloseTags() end)
     self.tagsX=button(paper,"x",568,12,32,function() B:CloseTags() end)
     self.tagButtons={}
     for i,item in ipairs(manualTags) do
-        local key=item[1];local b=button(paper,item[2],20+((i-1)%2)*296,110+math.floor((i-1)/2)*34,284,function() B:ToggleRelation(key,B.tagTarget) end)
-        b.tooltipHeading=item[2];b.tooltipBody="Твоя личная метка. Нажми, чтобы поставить или снять. Она не подтверждает поступки игрока и не меняет чёрный список."
+        local key=item[1];local b=button(paper,L(item[2]),20+((i-1)%2)*296,110+math.floor((i-1)/2)*34,284,function() B:ToggleRelation(key,B.tagTarget) end)
+        b.tooltipHeading=L(item[2]);b.tooltipBody=L("Твоя личная метка. Нажми, чтобы поставить или снять. Она не подтверждает поступки игрока и не меняет чёрный список.")
         b:SetScript("OnEnter",function() B:Tooltip(b,b.tooltipHeading,b.tooltipBody) end);b:SetScript("OnLeave",function() B:HideTooltip() end)
         self.tagButtons[key]=b
     end
-    self.autoTagsTitle=label(paper,"ПОЧЕМУ ЗНАКОМО ИМЯ / НАЖМИ, ЧТОБЫ ПРОЧИТАТЬ ПОЛНОСТЬЮ",20,184,580,17,11,C.muted)
+    self.autoTagsTitle=label(paper,L("ПОЧЕМУ ЗНАКОМО ИМЯ / НАЖМИ, ЧТОБЫ ПРОЧИТАТЬ ПОЛНОСТЬЮ"),20,184,580,17,11,C.muted)
     self.autoTagRows={}
     for i=1,6 do
         local row=CreateFrame("Button",nil,paper);row:SetSize(580,25);row:SetPoint("TOPLEFT",paper,"TOPLEFT",20,-(207+(i-1)*27))
@@ -365,26 +366,26 @@ function B:BuildRelationsDrawer()
     self.autoTagsEmpty=label(paper,"",20,209,580,48,12,C.muted,true)
     self.reasonHit=CreateFrame("Button",nil,paper);self.reasonHit:SetSize(580,33);self.reasonHit:SetPoint("TOPLEFT",paper,"TOPLEFT",20,-382)
     self.reason=label(self.reasonHit,"",0,0,580,33,11,C.muted,true)
-    self.reasonHit:SetScript("OnEnter",function() local reason=B.drawerReason or B.fullReason;if reason and reason~="" then B:Tooltip(B.reasonHit,"Основание чёрного списка",reason) end end)
+    self.reasonHit:SetScript("OnEnter",function() local reason=B.drawerReason or B.fullReason;if reason and reason~="" then B:Tooltip(B.reasonHit,L("Основание чёрного списка"),reason) end end)
     self.reasonHit:SetScript("OnLeave",function() B:HideTooltip() end)
-    self.danger=button(paper,"В чёрный список",20,430,204,function()
+    self.danger=button(paper,L("В чёрный список"),20,430,204,function()
         local name=B.tagsDrawer:IsShown() and B.tagTarget or B.selected
         if B.demo or not name then return end
         S.Features.ToggleWatch({name=name});B:Render()
     end)
-    self.forgetRelations=button(paper,"Сбросить отношения",232,430,204,function()
+    self.forgetRelations=button(paper,L("Сбросить отношения"),232,430,204,function()
         if B.demo or not B.tagTarget or not S.Relations or not S.Relations.Forget then return end
         if not B.forgetPending then B.forgetPending=true;B:RefreshTagsDrawer();return end
         S.Relations.Forget(B.tagTarget);B.forgetPending=false;B:Render()
     end)
     self.tagFilterButtons={}
-    local filters={{"all","Любая метка"},{"favorite","Избранное"},{"friend","Приятель"},{"helpful","Помогал"},{"rival","Соперник"},{"seen","Встречались"},{"familiar","Знакомое лицо"},{"targeted","Выбирал тебя целью"},{"killed","Подтверждённая смерть"},{"attacked","Сохранённая атака"},{"saved","Сохранён вручную"},{"watch","Чёрный список"}}
+    local filters={{"all",L("Любая метка")},{"favorite",L("Избранное")},{"friend",L("Приятель")},{"helpful",L("Помогал")},{"rival",L("Соперник")},{"seen",L("Встречались")},{"familiar",L("Знакомое лицо")},{"targeted",L("Выбирал тебя целью")},{"killed",L("Подтверждённая смерть")},{"attacked",L("Сохранённая атака")},{"saved",L("Сохранён вручную")},{"watch",L("Чёрный список")}}
     for i,item in ipairs(filters) do
-        local key=item[1];local b=button(paper,item[2],20+((i-1)%2)*296,110+math.floor((i-1)/2)*42,284,function() B:SetRelationFilter(key);B:CloseTags() end)
+        local key=item[1];local b=button(paper,L(item[2]),20+((i-1)%2)*296,110+math.floor((i-1)/2)*42,284,function() B:SetRelationFilter(key);B:CloseTags() end)
         self.tagFilterButtons[key]=b
     end
     self.filterWatch=self.tagFilterButtons.watch
-    self.resetAllFilters=button(paper,"Сбросить все фильтры",20,430,284,function() B:ClearFilters();B:CloseTags() end)
+    self.resetAllFilters=button(paper,L("Сбросить все фильтры"),20,430,284,function() B:ClearFilters();B:CloseTags() end)
     shield:SetScript("OnHide",function() B:HideTooltip();B.hoveredTag=nil;B.forgetPending=false end);shield:Hide()
 end
 function B:OpenTags(name,filter)
@@ -396,12 +397,12 @@ function B:CloseTags() if self.tagsDrawer then self.tagsDrawer:Hide() end end
 function B:RefreshTagsDrawer()
     if not self.tagsDrawer or not self.tagsDrawer:IsShown() then return end
     local filter=self.tagMode=="filter"
-    self.tagsTitle:SetText(filter and "НАЙТИ НУЖНЫЕ ЛИЦА" or "МЕТКИ И НАБЛЮДЕНИЯ")
-    self.tagsName:SetText(filter and "Одна метка — нужный круг людей" or (self.tagTarget or ""))
-    self.tagsHelp:SetText(filter and "Работает вместе с поиском и фильтром Сейчас. Личные метки — твои оценки; наблюдения — сохранённые факты." or self.tagError or (self.forgetPending and "Повторное нажатие удалит личные метки, сохранённый контакт и записи смертей. История встреч, пометка и воспоминания останутся." or "Личные метки сохраняются сразу. Наблюдения ниже нельзя поставить вручную."))
+    self.tagsTitle:SetText(filter and L("НАЙТИ НУЖНЫЕ ЛИЦА") or L("МЕТКИ И НАБЛЮДЕНИЯ"))
+    self.tagsName:SetText(filter and L("Одна метка — нужный круг людей") or (self.tagTarget or ""))
+    self.tagsHelp:SetText(filter and L("Работает вместе с поиском и фильтром Сейчас. Личные метки — твои оценки; наблюдения — сохранённые факты.") or self.tagError or (self.forgetPending and L("Повторное нажатие удалит личные метки, сохранённый контакт и записи смертей. История встреч, пометка и воспоминания останутся.") or L("Личные метки сохраняются сразу. Наблюдения ниже нельзя поставить вручную.")))
     for key,b in pairs(self.tagButtons) do
         if filter then b:Hide() else
-            b:Show();b.selected=self:HasRelation(self.tagTarget,key);b.label:SetText((b.selected and "- " or "+ ")..relationLabels[key]);b.bg:SetColorTexture(0.52,0.28,0.14,b.selected and 0.25 or 0.06);b:SetAlpha(self.demo and 0.45 or 1)
+            b:Show();b.selected=self:HasRelation(self.tagTarget,key);b.label:SetText((b.selected and "- " or "+ ")..L(relationLabels[key]));b.bg:SetColorTexture(0.52,0.28,0.14,b.selected and 0.25 or 0.06);b:SetAlpha(self.demo and 0.45 or 1)
         end
     end
     for key,b in pairs(self.tagFilterButtons) do
@@ -413,36 +414,36 @@ function B:RefreshTagsDrawer()
     for i,row in ipairs(self.autoTagRows) do
         local tag=automatic[i]
         if tag then
-            row.name:SetText(tag.label);row.detail:SetText(self:CompactText(tag.detail or (tag.source=="confirmed" and "Подтверждено" or "Наблюдение клиента"),1,366))
-            row.tooltipHeading=tag.label;row.tooltipBody=(tag.source=="confirmed" and "Подтверждено\n" or tag.source=="manual" and "Сохранено тобой\n" or "Наблюдение\n")..text(tag.detail)..(tag.at and ("\n"..(S.Read(date,"%d.%m.%Y %H:%M",tag.at) or "Дата не записана")) or "");row:Show()
+            row.name:SetText(tag.label);row.detail:SetText(self:CompactText(tag.detail or (tag.source=="confirmed" and L("Подтверждено") or L("Наблюдение клиента")),1,366))
+            row.tooltipHeading=tag.label;row.tooltipBody=(tag.source=="confirmed" and L("Подтверждено\n") or tag.source=="manual" and L("Сохранено тобой\n") or L("Наблюдение\n"))..text(tag.detail)..(tag.at and ("\n"..(S.Read(date,"%d.%m.%Y %H:%M",tag.at) or L("Дата не записана"))) or "");row:Show()
         else row:Hide();row.tooltipHeading=nil end
     end
-    self.autoTagsEmpty:SetText(not filter and #automatic==0 and "Подтверждённых наблюдений пока нет. Метка Соперник сама по себе не подтверждает нападение или убийство." or "")
+    self.autoTagsEmpty:SetText(not filter and #automatic==0 and L("Подтверждённых наблюдений пока нет. Метка Соперник сама по себе не подтверждает нападение или убийство.") or "")
     if filter then self.autoTagsEmpty:Hide() else self.autoTagsEmpty:Show() end
     if not filter then
         self.drawerReason=self:BlacklistReason(self.tagTarget) or ""
-        self.reason:SetText(self.drawerReason~="" and self:CompactText("Чёрный список / "..self.drawerReason,2,578) or "Не в чёрном списке. Личные метки не добавляют игрока в него.")
-        self.danger.label:SetText((self.demo and "Пример чёрного списка") or (watched(self.tagTarget) and "Убрать из чёрного списка" or "В чёрный список"))
+        self.reason:SetText(self.drawerReason~="" and self:CompactText(L("Чёрный список / ")..self.drawerReason,2,578) or L("Не в чёрном списке. Личные метки не добавляют игрока в него."))
+        self.danger.label:SetText((self.demo and L("Пример чёрного списка")) or (watched(self.tagTarget) and L("Убрать из чёрного списка") or L("В чёрный список")))
         self.danger:SetAlpha(self.demo and 0.4 or 1);self.forgetRelations:SetAlpha(self.demo and 0.4 or 1)
-        self.forgetRelations.label:SetText(self.forgetPending and "Подтвердить сброс?" or "Сбросить отношения")
+        self.forgetRelations.label:SetText(self.forgetPending and L("Подтвердить сброс?") or L("Сбросить отношения"))
     end
 end
 function B:BlacklistReason(name)
     if not name then return nil end
     if self.demo then
         local p=self:Person(name)
-        return p and p.watched and "Пример ручной записи в чёрном списке." or nil
+        return p and p.watched and L("Пример ручной записи в чёрном списке.") or nil
     end
     if not watched(name) then return nil end
     local automatic=S.Blacklist and S.Text(S.Read(S.Blacklist.Summary,name))
-    return automatic or "Добавлен тобой в чёрный список вручную."
+    return automatic or L("Добавлен тобой в чёрный список вручную.")
 end
 function B:SetDossierStory(p)
     local history=self.demo and p.story or S.Memory.Summary(p.name)
     local lines,visible={},{}
     if type(history)=="table" then
         lines[1]=text(history.headline);visible[1]=lines[1]
-        local notePrefix="Твоя заметка: "
+        local notePrefix=L("Твоя заметка: ")
         for _,line in ipairs(history.lines or {}) do
             if line~="" then
                 lines[#lines+1]=line
@@ -454,7 +455,7 @@ function B:SetDossierStory(p)
     if type(history)=="table" and history.provenance then self.fullStory=self.fullStory.."\n\n"..history.provenance end
     local reason=self:BlacklistReason(p.name) or (type(history)=="table" and history.reason)
     self.fullReason=reason or ""
-    self.reason:SetText(reason and self:CompactText("Чёрный список / "..reason,2,506) or "Не в чёрном списке")
+    self.reason:SetText(reason and self:CompactText(L("Чёрный список / ")..reason,2,506) or L("Не в чёрном списке"))
     self.reason:SetTextColor(unpack(reason and C.rust or C.muted))
 end
 local viewKeys={"mode","section","selected","page","eventPage","eventOffset","eventAnchor","eventContext","query","watchedOnly","liveOnly","relationFilter","sortMode","period","eventKind"}
@@ -523,15 +524,15 @@ function B:Presence(name)
 end
 function B:PresenceText(name)
     local p=self:Presence(name)
-    if p.state=="live" then return "Есть свежие данные"..(p.targetsMe and " / выбрал тебя целью" or ""),p.state end
-    if p.state=="stale" then return "Снимок / "..math.floor(p.age or 0).." с без данных",p.state end
-    return "Архив / свежих данных нет",p.state
+    if p.state=="live" then return L("Есть свежие данные")..(p.targetsMe and L(" / выбрал тебя целью") or ""),p.state end
+    if p.state=="stale" then return L("Снимок / ")..math.floor(p.age or 0)..L(" с без данных"),p.state end
+    return L("Архив / свежих данных нет"),p.state
 end
 function B:PersonTooltip(row)
     if not row.record then return end
     local p=row.record
-    local lines={(p.className or "Класс неизвестен").." / встреч: "..(p.encounters or 0),
-        "Последняя: "..(p.lastSeen and S.Memory.Age(p.lastSeen) or "без даты").." / "..(p.lastZone or "место не записано"),
+    local lines={(S.ClassName and S.ClassName(p.class,p.className) or p.className or L("Класс неизвестен"))..L(" / встреч: ")..(p.encounters or 0),
+        L("Последняя: ")..(p.lastSeen and S.Memory.Age(p.lastSeen) or L("без даты")).." / "..(p.lastZone or L("место не записано")),
         (self:PresenceText(p.name))}
     -- Hover is an overview. Full provenance and authored text stay available
     -- in the dossier and Tags drawer; never duplicate those paragraphs here.
@@ -540,15 +541,15 @@ function B:PersonTooltip(row)
         if tag.source=="manual" then manual[#manual+1]=tag.label
         elseif tag.key~="seen" and tag.key~="familiar" then history[#history+1]=tag.label end
     end
-    if #manual>0 then lines[#lines+1]="Твои метки: "..table.concat(manual," / ") end
-    if #history>0 then lines[#lines+1]="В истории: "..table.concat(history," / ") end
-    if self:BlacklistReason(p.name) then lines[#lines+1]="В твоём чёрном списке" end
-    lines[#lines+1]="Нажми: досье / подробности в Метках"
+    if #manual>0 then lines[#lines+1]=L("Твои метки: ")..table.concat(manual," / ") end
+    if #history>0 then lines[#lines+1]=L("В истории: ")..table.concat(history," / ") end
+    if self:BlacklistReason(p.name) then lines[#lines+1]=L("В твоём чёрном списке") end
+    lines[#lines+1]=L("Нажми: досье / подробности в Метках")
     self:Tooltip(row,p.name,table.concat(lines,"\n"))
 end
 function B:RefreshPresence()
     if self.mode=="dossier" and self.selected then
-        local value,state=self:PresenceText(self.selected);self.presence:SetText(self.demo and "Пример досье / вымышленные данные" or ((self.outsideFilter and "Досье вне фильтра / " or "")..value))
+        local value,state=self:PresenceText(self.selected);self.presence:SetText(self.demo and L("Пример досье / вымышленные данные") or ((self.outsideFilter and L("Досье вне фильтра / ") or "")..value))
         local c=self.outsideFilter and C.rust or state=="live" and {0.27,0.43,0.22} or (state=="stale" and C.rust or C.muted);self.presence:SetTextColor(unpack(c))
     end
     for _,row in ipairs(self.rows) do
@@ -561,7 +562,7 @@ function B:RefreshPresence()
 end
 function B:EventMatches(e)
     if self.period=="today" then
-        if self.demo then if e.day~="Сегодня" then return false end
+        if self.demo then if e.day~=L("Сегодня") then return false end
         else
             local wall=S.Memory.WallNow and S.Memory.WallNow()
             local today=wall and S.Read(date,"%Y%m%d",wall)
@@ -636,7 +637,7 @@ function B:Feed(name,people)
     if self.demo then
         episodes={}
         for i,e in ipairs(self:Timeline(name)) do
-            episodes[#episodes+1]={kind="episode",id="demo:"..i..":"..e.name,name=e.name,at=e.at,day=e.day,zone=e.zone,title=self:Describe(e),summary="Пример сохранённого эпизода",events={e},count=1}
+            episodes[#episodes+1]={kind="episode",id="demo:"..i..":"..e.name,name=e.name,at=e.at,day=e.day,zone=e.zone,title=self:Describe(e),summary=L("Пример сохранённого эпизода"),events={e},count=1}
         end
     elseif S.Memory.Episodes then episodes=S.Memory.Episodes(name) end
     if episodes then
@@ -665,13 +666,13 @@ function B:FeedTooltip(row)
     if item.kind=="recollection" then
         local r=item.record
         local stamp=r.at and S.Read(date,"%d.%m.%Y %H:%M",r.at)
-        self:Tooltip(row,r.name,(stamp and ("Дата записи: "..stamp) or "Дата записи не сохранена").." / Записано тобой\n"..text(r.zone).."\n\n"..r.text..(r.editedAt and "\n\nЗапись отредактирована; дата записи сохранена." or "").."\nНажми, чтобы изменить воспоминание.")
+        self:Tooltip(row,r.name,(stamp and (L("Дата записи: ")..stamp) or L("Дата записи не сохранена"))..L(" / Записано тобой\n")..text(r.zone).."\n\n"..r.text..(r.editedAt and L("\n\nЗапись отредактирована; дата записи сохранена.") or "")..L("\nНажми, чтобы изменить воспоминание."))
     elseif item.kind=="episode" then
         local first=item.events and item.events[1]
         local body=text(item.title).."\n"..text(item.summary).."\n"..text(item.zone)
         if item.startedAt then body=body.."\n"..(S.Read(date,"%d.%m.%Y %H:%M",item.startedAt) or "") end
         if item.provenance then body=body.."\n"..item.provenance end
-        body=body.."\n"..(self.expanded[item.id] and "Нажми, чтобы свернуть подробности." or "Нажми, чтобы раскрыть исходные записи ("..(item.count or #(item.events or {}))..").")
+        body=body.."\n"..(self.expanded[item.id] and L("Нажми, чтобы свернуть подробности.") or L("Нажми, чтобы раскрыть исходные записи (")..(item.count or #(item.events or {}))..").")
         self:Tooltip(row,item.name,body)
     else
         local e=item.event or item;self:Tooltip(row,e.name,self:EventDetail(e))
@@ -692,7 +693,7 @@ function B:BuildRecollectionEditor()
     local paper=CreateFrame("Frame",nil,shield,"BackdropTemplate");self.memoryPaper=paper
     paper:SetSize(572,410);paper:SetPoint("TOPLEFT",shield,"TOPLEFT",144,-91)
     paper:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=2});paper:SetBackdropColor(unpack(C.light));paper:SetBackdropBorderColor(unpack(C.gold))
-    label(paper,"МОЁ ВОСПОМИНАНИЕ",20,18,492,20,15,C.rust)
+    label(paper,L("МОЁ ВОСПОМИНАНИЕ"),20,18,492,20,15,C.rust)
     self.memoryClose=button(paper,"x",520,12,32,function() B:CloseRecollection() end)
     self.memoryName=label(paper,"",20,48,532,22,15,C.ink)
     self.memoryDate=label(paper,"",20,76,532,30,11,C.muted,true)
@@ -713,9 +714,9 @@ function B:BuildRecollectionEditor()
     end)
     self.memoryStatus=label(paper,"",20,316,444,34,11,C.muted,true)
     self.memoryCount=label(paper,"",470,316,82,17,11,C.muted);self.memoryCount:SetJustifyH("RIGHT")
-    self.memorySave=button(paper,"Сохранить",20,366,152,function() B:SaveRecollection() end)
-    self.memoryCancel=button(paper,"Отменить правки",182,366,176,function() B:CloseRecollection(true) end)
-    self.memoryDelete=button(paper,"Удалить запись",368,366,184,function() B:DeleteRecollection() end)
+    self.memorySave=button(paper,L("Сохранить"),20,366,152,function() B:SaveRecollection() end)
+    self.memoryCancel=button(paper,L("Отменить правки"),182,366,176,function() B:CloseRecollection(true) end)
+    self.memoryDelete=button(paper,L("Удалить запись"),368,366,184,function() B:DeleteRecollection() end)
     shield:SetScript("OnHide",function() B:CaptureRecollectionDraft();e:ClearFocus() end)
     shield:Hide()
 end
@@ -731,9 +732,9 @@ function B:UpdateRecollectionStatus(message)
     self.memoryEdit:SetHeight(math.max(178,height and height+8 or (lines+math.ceil(n/52)+1)*18))
     if self.memoryScroll.UpdateScrollChildRect then self.memoryScroll:UpdateScrollChildRect() end
     self.memoryCount:SetText(n.." / 400");self.memoryCount:SetTextColor(unpack(n>400 and C.rust or C.muted))
-    self.memoryStatus:SetText(message or (n>400 and "Сократи запись до 400 символов. Текст пока в черновике." or "Твои слова, отдельно от наблюдений. Закрытие сохранит черновик до выхода из игры."))
+    self.memoryStatus:SetText(message or (n>400 and L("Сократи запись до 400 символов. Текст пока в черновике.") or L("Твои слова, отдельно от наблюдений. Закрытие сохранит черновик до выхода из игры.")))
     self.memorySave:SetAlpha(n>0 and n<=400 and 1 or 0.4)
-    self.memoryDelete.label:SetText(self.memoryDeletePending and "Удалить навсегда?" or "Удалить запись")
+    self.memoryDelete.label:SetText(self.memoryDeletePending and L("Удалить навсегда?") or L("Удалить запись"))
 end
 function B:EditRecollection(record)
     if self.demo or not self.selected or not S.Memory.SaveRecollection then return end
@@ -743,7 +744,7 @@ function B:EditRecollection(record)
     self.memoryDeletePending=false;self.memoryName:SetText(self.memoryTarget)
     local at;if record then at=record.at else at=S.Memory.WallNow and S.Memory.WallNow() end
     local stamp=at and S.Read(date,"%d.%m.%Y %H:%M",at)
-    self.memoryDate:SetText((stamp and ("Дата записи: "..stamp) or (record and "Дата записи не сохранена" or "Дата записи появится при сохранении"))..(record and record.zone and " / "..record.zone or "")..(record and "\nРедактирование сохраняет исходную дату записи." or "\nНовая датированная запись о встрече."))
+    self.memoryDate:SetText((stamp and (L("Дата записи: ")..stamp) or (record and L("Дата записи не сохранена") or L("Дата записи появится при сохранении")))..(record and record.zone and " / "..record.zone or "")..(record and L("\nРедактирование сохраняет исходную дату записи.") or L("\nНовая датированная запись о встрече.")))
     self.memoryBaseText=(record and record.text) or ""
     self.memoryLoading=true;self.memoryEdit:SetText(self.drafts[self.memoryKey] or self.memoryBaseText);self.memoryLoading=false
     if self.memoryScroll.SetVerticalScroll then self.memoryScroll:SetVerticalScroll(0) end
@@ -757,16 +758,16 @@ end
 function B:SaveRecollection()
     if self.demo or not self.memoryKey or not self.memoryEditor:IsShown() or not self.memoryTarget or not S.Memory.SaveRecollection then return end
     local value=self.memoryEdit:GetText();local n=S.NoteLength and S.NoteLength(value) or #value
-    if n>400 then self:UpdateRecollectionStatus("Сократи запись до 400 символов. Черновик не потерян.");return end
+    if n>400 then self:UpdateRecollectionStatus(L("Сократи запись до 400 символов. Черновик не потерян."));return end
     local saved,err=S.Memory.SaveRecollection(self.memoryTarget,value,self.memoryID)
-    if not saved then self:UpdateRecollectionStatus(err or "Не удалось сохранить запись. Черновик не потерян.");return end
+    if not saved then self:UpdateRecollectionStatus(err or L("Не удалось сохранить запись. Черновик не потерян."));return end
     self.drafts[self.memoryKey]=nil;self.memoryKey=nil;self.memoryEditor:Hide()
     self.selected=saved.name;self.mode="dossier";self.section="recollections";self:ResetEvents();self:Render()
 end
 function B:DeleteRecollection()
     if self.demo or not self.memoryKey or not self.memoryEditor:IsShown() or not self.memoryID or not S.Memory.DeleteRecollection then return end
-    if not self.memoryDeletePending then self.memoryDeletePending=true;self:UpdateRecollectionStatus("Повторное нажатие удалит только это воспоминание. Пометка и история встреч останутся.");return end
-    if not S.Memory.DeleteRecollection(self.memoryID) then self:UpdateRecollectionStatus("Запись уже удалена. Закрой редактор, чтобы обновить страницу.");return end
+    if not self.memoryDeletePending then self.memoryDeletePending=true;self:UpdateRecollectionStatus(L("Повторное нажатие удалит только это воспоминание. Пометка и история встреч останутся."));return end
+    if not S.Memory.DeleteRecollection(self.memoryID) then self:UpdateRecollectionStatus(L("Запись уже удалена. Закрой редактор, чтобы обновить страницу."));return end
     self.drafts[self.memoryKey]=nil;self.memoryKey=nil;self.memoryEditor:Hide();self.memoryDeletePending=false;self:Render()
 end
 function B:Describe(e)
@@ -774,8 +775,8 @@ function B:Describe(e)
     return S.Memory.DescribeEvent(e)
 end
 function B:EventDetail(e)
-    local when=self.demo and (e.day or "Пример") or (e.at and S.Read(date,"%d.%m.%Y %H:%M:%S",e.at) or "Время не записано")
-    return (when or "Время не записано").."\n"..self:Describe(e).."\n"..text(e.zone)
+    local when=self.demo and (e.day or L("Пример")) or (e.at and S.Read(date,"%d.%m.%Y %H:%M:%S",e.at) or L("Время не записано"))
+    return (when or L("Время не записано")).."\n"..self:Describe(e).."\n"..text(e.zone)
 end
 function B:PaintPerson(b)
     local selected=b.record and b.record.name==self.selected and self.mode=="dossier"
@@ -803,7 +804,7 @@ function B:RenderFeed(p,people,journal)
     local episodeCount=0;for _,item in ipairs(items) do if item.kind=="episode" then episodeCount=episodeCount+1 end end
     if journal then
         local overview=self.overview or {total=#people,favorite=0}
-        self.meta:SetText("Весь журнал: "..overview.total.." имён / сегодня: "..(overview.today or "нет даты").." / избранное: "..overview.favorite)
+        self.meta:SetText(L("Весь журнал: ")..overview.total..L(" имён / сегодня: ")..(overview.today or L("нет даты"))..L(" / избранное: ")..overview.favorite)
     end
     local previousDay
     for i,row in ipairs(self.eventRows) do
@@ -816,20 +817,20 @@ function B:RenderFeed(p,people,journal)
         row.rule:ClearAllPoints();row.rule:SetPoint("TOPLEFT",row,"TOPLEFT",0,-(rowHeight-1))
         row.title:SetTextColor(unpack(item and item.kind=="raw" and C.muted or C.ink))
         if item then
-            local day=self.demo and (item.day or e.day or "Пример") or (item.at and (S.Read(date,"%d.%m.%Y",item.at) or S.Memory.Age(item.at)) or "Без даты")
+            local day=self.demo and (item.day or e.day or L("Пример")) or (item.at and (S.Read(date,"%d.%m.%Y",item.at) or S.Memory.Age(item.at)) or L("Без даты"))
             local title,body
             if item.kind=="episode" then
                 local marker=self.expanded[item.id] and "- " or "+ "
                 title=marker..(journal and item.name or text(item.title))
                 body=journal and text(item.title) or text(item.summary)
-                if body=="" then body=(item.count or #(item.events or {})).." исходных записей / нажми, чтобы раскрыть" end
+                if body=="" then body=(item.count or #(item.events or {}))..L(" исходных записей / нажми, чтобы раскрыть") end
             elseif item.kind=="recollection" then
                 local preview=self:CompactText(item.record.text,2,394)
                 title,body=preview:match("^([^\n]*)\n?(.*)$")
-                if not body or body=="" then body="Записано тобой"..(item.zone and " / "..item.zone or "") end
+                if not body or body=="" then body=L("Записано тобой")..(item.zone and " / "..item.zone or "") end
             else
                 title=journal and ((item.kind=="raw" and "  " or "")..self:Describe(e)) or self:Describe(e)
-                body=e.zone or "Место не записано"
+                body=e.zone or L("Место не записано")
                 if journal and item.kind~="raw" then title=e.name;body=self:Describe(e) end
             end
             if journal then
@@ -838,7 +839,7 @@ function B:RenderFeed(p,people,journal)
                 row.body:ClearAllPoints();row.body:SetPoint("TOPLEFT",row,"TOPLEFT",12,-36);row.body:SetWidth(item.kind=="episode" and 410 or 496)
                 row.dot:ClearAllPoints();row.dot:SetPoint("TOPLEFT",row,"TOPLEFT",1,-25)
                 local heading=day..(item.zone and item.zone~="" and (" / "..item.zone) or "")
-                if item.kind=="raw" then heading="Исходная запись / "..(item.at and S.Read(date,"%H:%M:%S",item.at) or day) end
+                if item.kind=="raw" then heading=L("Исходная запись / ")..(item.at and S.Read(date,"%H:%M:%S",item.at) or day) end
                 row.stamp:SetText(heading~=previousDay and heading or "");previousDay=heading
                 if item.kind=="episode" then row.openPerson:Show() end
             else
@@ -846,20 +847,20 @@ function B:RenderFeed(p,people,journal)
                 row.title:ClearAllPoints();row.title:SetPoint("TOPLEFT",row,"TOPLEFT",110,-1);row.title:SetWidth(398)
                 row.body:ClearAllPoints();row.body:SetPoint("TOPLEFT",row,"TOPLEFT",110,-20);row.body:SetWidth(398)
                 row.dot:ClearAllPoints();row.dot:SetPoint("TOPLEFT",row,"TOPLEFT",95,-8)
-                row.stamp:SetText(item.kind=="recollection" and day or (self.demo and (item.day or e.day) or (item.at and S.Memory.Age(item.at) or "Без даты")))
+                row.stamp:SetText(item.kind=="recollection" and day or (self.demo and (item.day or e.day) or (item.at and S.Memory.Age(item.at) or L("Без даты"))))
             end
             row.title:SetText(title or "");row.body:SetText(self:CompactText(body or "",1,journal and (item.kind=="episode" and 410 or 496) or 398));row:Show()
         else row:Hide() end
     end
     self.timelineHelp:ClearAllPoints();self.timelineHelp:SetPoint("TOPLEFT",self.detail,"TOPLEFT",0,-(journal and 154 or 291))
     local empty
-    if not journal and self.section=="recollections" then empty="Пока нет твоих воспоминаний об этом игроке. Запиши, что произошло и чем запомнилась встреча. Дата сохранится вместе с твоими словами."
-    elseif journal and (self.period=="today" or self.eventKind~="all" or self.query~="" or self.watchedOnly or self.liveOnly or self.relationFilter) then empty="По этим условиям эпизодов нет. Измени период, тип событий или поиск."
-    elseif p and not journal then empty="Наблюдений пока нет. Личная пометка и твои воспоминания сохраняются отдельно; история начнётся при встрече."
-    else empty="Здесь будут эпизоды встреч: кто был рядом, где пересеклись пути и какие события удалось подтвердить. Твои слова можно сохранить в досье." end
+    if not journal and self.section=="recollections" then empty=L("Пока нет твоих воспоминаний об этом игроке. Запиши, что произошло и чем запомнилась встреча. Дата сохранится вместе с твоими словами.")
+    elseif journal and (self.period=="today" or self.eventKind~="all" or self.query~="" or self.watchedOnly or self.liveOnly or self.relationFilter) then empty=L("По этим условиям эпизодов нет. Измени период, тип событий или поиск.")
+    elseif p and not journal then empty=L("Наблюдений пока нет. Личная пометка и твои воспоминания сохраняются отдельно; история начнётся при встрече.")
+    else empty=L("Здесь будут эпизоды встреч: кто был рядом, где пересеклись пути и какие события удалось подтвердить. Твои слова можно сохранить в досье.") end
     self.timelineHelp:SetText(#items==0 and empty or "")
     local stats=not journal and not self.demo and self.section=="recollections" and S.Memory.RecollectionStats and S.Memory.RecollectionStats()
-    self.footer:SetText(self.demo and "Пример оформления / ничего не записывается" or (stats and ("Твоих записей: "..stats.count.." / "..stats.max.." во всём журнале") or journal and "Эпизод раскрывает исходные записи" or self.section=="recollections" and "Твои слова / нажми запись, чтобы изменить" or "Смысл встречи / нажми эпизод для подробностей"))
+    self.footer:SetText(self.demo and L("Пример оформления / ничего не записывается") or (stats and (L("Твоих записей: ")..stats.count.." / "..stats.max..L(" во всём журнале")) or journal and L("Эпизод раскрывает исходные записи") or self.section=="recollections" and L("Твои слова / нажми запись, чтобы изменить") or L("Смысл встречи / нажми эпизод для подробностей")))
     self.eventsPrev:SetAlpha(start>1 and 1 or 0.35);self.eventsNext:SetAlpha(start+size<=#items and 1 or 0.35)
 end
 function B:Render()
@@ -882,13 +883,14 @@ function B:Render()
     local p=self.selected and self:Person(self.selected)
     if self.selected and not p and not self.demo then p={name=self.selected,encounters=0} end
     if not p and people[1] then self.selected=people[1].name;p=people[1] end
-    local count=#people;local tail=count%100;local noun=(tail>=11 and tail<=14) and "имён" or count%10==1 and "имя" or (count%10>=2 and count%10<=4) and "имени" or "имён"
-    self.peopleTitle:SetText(self.watchedOnly and "ЧЁРНЫЙ СПИСОК" or self.relationFilter=="favorite" and "ИЗБРАННОЕ" or "ЛИЦА И ИМЕНА")
-    self.peopleCount:SetText(count==self.overview.total and (count.." "..noun) or (count.." из "..self.overview.total))
-    self.sortControl.label:SetText(self.sortMode=="frequent" and "Частые встречи >" or self.sortMode=="alpha" and "По алфавиту >" or "Недавние >")
+    local count=#people;local tail=count%100;local noun=(tail>=11 and tail<=14) and L("имён") or count%10==1 and L("имя") or (count%10>=2 and count%10<=4) and L("имени") or L("имён")
+    if S.LocaleCode and S.LocaleCode()=="enUS" then noun=count==1 and "name" or "names" end
+    self.peopleTitle:SetText(self.watchedOnly and L("ЧЁРНЫЙ СПИСОК") or self.relationFilter=="favorite" and L("ИЗБРАННОЕ") or L("ЛИЦА И ИМЕНА"))
+    self.peopleCount:SetText(count==self.overview.total and (count.." "..noun) or (count..L(" из ")..self.overview.total))
+    self.sortControl.label:SetText(self.sortMode=="frequent" and L("Частые встречи >") or self.sortMode=="alpha" and L("По алфавиту >") or L("Недавние >"))
     self.peoplePage:SetText(self.page.." / "..pages)
     self.searchClear:SetAlpha(self.query~="" and 1 or 0.4)
-    self.tagFilterControl.label:SetText(self:CompactText(self.watchedOnly and "Чёрный список" or ("Метка: "..(relationLabels[self.relationFilter] or "любая")),1,158))
+    self.tagFilterControl.label:SetText(self:CompactText(self.watchedOnly and L("Чёрный список") or (L("Метка: ")..(self.relationFilter and L(relationLabels[self.relationFilter]) or L("любая"))),1,158))
     self.clearFilters:SetAlpha((restricted or self.period~="all" or self.eventKind~="all") and 1 or 0.35)
     if self.outsideFilter and self.mode=="dossier" then self.reveal:Show();self.back:Hide()
     else self.reveal:Hide();if self.returnView and self.mode=="dossier" then self.back:Show() else self.back:Hide() end end
@@ -901,41 +903,41 @@ function B:Render()
         if b.record then
             local r=b.record;local isWatched=self.demo and r.watched or (not self.demo and watched(r.name))
             b.name:SetText((isWatched and "! " or "")..(self:HasRelation(r.name,"favorite") and "★ " or "")..r.name)
-            local detail=self.sortMode=="frequent" and ("встреч: "..(r.encounters or 0)) or self.sortMode=="recent" and (r.lastSeen and S.Memory.Age(r.lastSeen) or "без даты") or ("встреч: "..(r.encounters or 0))
-            b.meta:SetText((r.className or "Класс неизвестен").." / "..detail)
+            local detail=self.sortMode=="frequent" and (L("встреч: ")..(r.encounters or 0)) or self.sortMode=="recent" and (r.lastSeen and S.Memory.Age(r.lastSeen) or L("без даты")) or (L("встреч: ")..(r.encounters or 0))
+            b.meta:SetText((S.ClassName and S.ClassName(r.class,r.className) or r.className or L("Класс неизвестен")).." / "..detail)
             b:Show();self:PaintPerson(b)
         else b:Hide() end
     end
-    self.emptyPeople:SetText(#people==0 and (self.query~="" and "По этому поиску и фильтрам никого нет. Измени слова или сбрось ограничения кнопкой x у метки." or self.relationFilter=="favorite" and "В избранном пока никого нет. Открой любое досье и нажми В избранное. Контакт текущей цели можно открыть кнопкой Цель >." or self.relationFilter and ("С меткой «"..relationLabels[self.relationFilter].."» подходящих имён нет. Попробуй другую метку или сбрось фильтры.") or (self.liveOnly and "Среди досье пока нет игроков со свежими данными. Архивные записи доступны во вкладке Все." or self.watchedOnly and "Чёрный список пока пуст. Личные метки вроде Соперник не добавляют игрока в него." or "Твой круг знакомых начнётся здесь. Выбери игрока и нажми Цель >, чтобы сохранить контакт; встречи добавятся при наблюдении.")) or "")
+    self.emptyPeople:SetText(#people==0 and (self.query~="" and L("По этому поиску и фильтрам никого нет. Измени слова или сбрось ограничения кнопкой x у метки.") or self.relationFilter=="favorite" and L("В избранном пока никого нет. Открой любое досье и нажми В избранное. Контакт текущей цели можно открыть кнопкой Цель >.") or self.relationFilter and (L("С меткой «")..L(relationLabels[self.relationFilter])..L("» подходящих имён нет. Попробуй другую метку или сбрось фильтры.")) or (self.liveOnly and L("Среди досье пока нет игроков со свежими данными. Архивные записи доступны во вкладке Все.") or self.watchedOnly and L("Чёрный список пока пуст. Личные метки вроде Соперник не добавляют игрока в него.") or L("Твой круг знакомых начнётся здесь. Выбери игрока и нажми Цель >, чтобы сохранить контакт; встречи добавятся при наблюдении."))) or "")
     if self.demo then self.demoExit:Show();self.peoplePrev:Hide();self.peopleNext:Hide();self.peoplePage:Hide();self.currentPerson:Hide()
     else self.demoExit:Hide();self.peoplePrev:Show();self.peopleNext:Show();self.peoplePage:Show();self.currentPerson:Show() end
-    self.subtitle:SetText(self.demo and "ПРИМЕР / ДАННЫЕ ВЫМЫШЛЕНЫ" or "ПОЛЕВОЙ ЖУРНАЛ")
+    self.subtitle:SetText(self.demo and L("ПРИМЕР / ДАННЫЕ ВЫМЫШЛЕНЫ") or L("ПОЛЕВОЙ ЖУРНАЛ"))
     local journal=self.mode=="journal"
     if journal then
-        self.identity:SetText("Хроника встреч")
-        self.meta:SetText("Эпизоды встреч и подтверждённые события")
+        self.identity:SetText(L("Хроника встреч"))
+        self.meta:SetText(L("Эпизоды встреч и подтверждённые события"))
         self.storyHit:Hide();self.relationsHit:Hide();self.favorite:Hide();self.editTags:Hide();self.reasonHit:Hide();self.presence:Hide();self.copy:Hide()
         self.noteFrame:Hide();self.editNote:Hide();self.danger:Hide();self.timelineTitle:Hide();self.timelineRule:Hide()
     elseif p then
         self.storyHit:Show();self.relationsHit:Show();self.favorite:Show();self.editTags:Show();self.presence:Show();self.copy:Show();self.copy:SetAlpha(self.demo and 0.4 or 1)
         self.identity:SetText(p.name)
-        local details={p.className or "Класс пока неизвестен"}
-        if p.level and p.level>0 then details[#details+1]=p.level.." ур." end
+        local details={S.ClassName and S.ClassName(p.class,p.className) or p.className or L("Класс пока неизвестен")}
+        if p.level and p.level>0 then details[#details+1]=p.level..L(" ур.") end
         if p.guild and p.guild~="" then details[#details+1]=p.guild end
         self.meta:SetText(table.concat(details," / "))
         self:SetDossierStory(p)
         local personal=self:GetNote(p.name)
         self.noteText:SetTextColor(unpack(personal~="" and C.ink or C.muted))
-        self.noteText:SetText(self:CompactText(personal~="" and personal or "Оставь личную пометку: где запомнился этот игрок и чего от него ждать.",2,480))
-        self.editNote.label:SetText(self.demo and "Пример пометки" or (personal~="" and "Изменить пометку" or "Личная пометка"))
-        self.danger.label:SetText(self.demo and "Пример чёрного списка" or (watched(p.name) and "Убрать из чёрного списка" or "В чёрный список"))
+        self.noteText:SetText(self:CompactText(personal~="" and personal or L("Оставь личную пометку: где запомнился этот игрок и чего от него ждать."),2,480))
+        self.editNote.label:SetText(self.demo and L("Пример пометки") or (personal~="" and L("Изменить пометку") or L("Личная пометка")))
+        self.danger.label:SetText(self.demo and L("Пример чёрного списка") or (watched(p.name) and L("Убрать из чёрного списка") or L("В чёрный список")))
         self.editNote:SetAlpha(self.demo and 0.65 or 1);self.danger:SetAlpha(self.demo and 0.65 or 1)
         self.noteFrame:Show();self.editNote:Show();self.danger:Show();self.timelineTitle:Show();self.timelineRule:Show()
     else
         self.storyHit:Show();self.relationsHit:Hide();self.favorite:Hide();self.editTags:Hide();self.reasonHit:Hide();self.presence:Hide();self.copy:Hide()
-        self.identity:SetText(restricted and "Нет подходящих досье" or "Первые следы впереди")
-        self.meta:SetText("Личный архив людей и встреч")
-        self:SetStory(restricted and "Измени поиск или выбери Все. Личные заметки остаются на своих страницах." or "Продолжай путешествие. Журнал запомнит встречи, а твои заметки помогут узнать знакомое имя в следующий раз.")
+        self.identity:SetText(restricted and L("Нет подходящих досье") or L("Первые следы впереди"))
+        self.meta:SetText(L("Личный архив людей и встреч"))
+        self:SetStory(restricted and L("Измени поиск или выбери Все. Личные заметки остаются на своих страницах.") or L("Продолжай путешествие. Журнал запомнит встречи, а твои заметки помогут узнать знакомое имя в следующий раз."))
         self.noteFrame:Hide();self.editNote:Hide();self.danger:Hide();self.timelineTitle:Hide();self.timelineRule:Hide()
     end
     for _,control in ipairs({self.episodesTab,self.recollectionsTab,self.addRecollection}) do if not journal and p then control:Show() else control:Hide() end end
@@ -996,21 +998,21 @@ end
 function B:Demo()
     self:Build();self:CloseTags();self:CloseRecollection();if not self.demo then self.realView=self:SnapshotView() end;self.returnView=nil;self.relationFilter=nil;self.section="episodes";self.expanded={};self:ResetEvents();self.liveOnly=false;self.sortMode="recent";self.period="all";self.eventKind="all";self.demo=true;self.mode="dossier";self.page=1;self.eventPage=1;self.query="";self.search:SetText("");self.searchHint:Show();self.watchedOnly=false
     self.demoPeople={
-        {name="Ворон Тихий",class="ROGUE",className="Разбойник",level=60,guild="Сумеречный дозор",lastSeen=3,encounters=4,watched=true,story="Ваши пути впервые пересеклись в Предгорьях Хилсбрада. С тех пор записаны четыре встречи. Последняя - у дороги в Альтерак."},
-        {name="Эйра Северная",class="MAGE",className="Маг",level=59,lastSeen=2,encounters=2,story="Впервые замечена в Нагорье Арати. Две встречи на одной дороге; личных пометок пока нет."},
-        {name="Бран Железный",class="WARRIOR",className="Воин",level=60,lastSeen=1,encounters=1,story="Первая встреча в Сумеречном лесу. На этих страницах ещё появятся новые наблюдения."}}
-    self.demoNotes={["Ворон Тихий"]="Держится у переправы. Проверять берег перед переходом."}
+        {name=L("Ворон Тихий"),class="ROGUE",className=L("Разбойник"),level=60,guild=L("Сумеречный дозор"),lastSeen=3,encounters=4,watched=true,story=L("Ваши пути впервые пересеклись в Предгорьях Хилсбрада. С тех пор записаны четыре встречи. Последняя - у дороги в Альтерак.")},
+        {name=L("Эйра Северная"),class="MAGE",className=L("Маг"),level=59,lastSeen=2,encounters=2,story=L("Впервые замечена в Нагорье Арати. Две встречи на одной дороге; личных пометок пока нет.")},
+        {name=L("Бран Железный"),class="WARRIOR",className=L("Воин"),level=60,lastSeen=1,encounters=1,story=L("Первая встреча в Сумеречном лесу. На этих страницах ещё появятся новые наблюдения.")}}
+    self.demoNotes={[L("Ворон Тихий")]=L("Держится у переправы. Проверять берег перед переходом.")}
     self.demoTags={
-        ["Ворон Тихий"]={{key="favorite",label="Избранное",source="manual",detail="Пример личной метки."},{key="familiar",label="Знакомое лицо",source="observation",detail="В примере записаны четыре отдельные встречи."},{key="targeted",label="Выбирал тебя целью",source="observation",detail="Наблюдение цели не подтверждает атаку."}},
-        ["Эйра Северная"]={{key="friend",label="Приятель",source="manual",detail="Пример личной метки."},{key="helpful",label="Помогал",source="manual",detail="Твоя оценка, а не автоматический вывод."},{key="seen",label="Встречались",source="observation",detail="Две встречи в вымышленном примере."}},
-        ["Бран Железный"]={{key="seen",label="Встречались",source="observation",detail="Одно наблюдение в вымышленном примере."}}}
+        [L("Ворон Тихий")]={{key="favorite",label=L("Избранное"),source="manual",detail=L("Пример личной метки.")},{key="familiar",label=L("Знакомое лицо"),source="observation",detail=L("В примере записаны четыре отдельные встречи.")},{key="targeted",label=L("Выбирал тебя целью"),source="observation",detail=L("Наблюдение цели не подтверждает атаку.")}},
+        [L("Эйра Северная")]={{key="friend",label=L("Приятель"),source="manual",detail=L("Пример личной метки.")},{key="helpful",label=L("Помогал"),source="manual",detail=L("Твоя оценка, а не автоматический вывод.")},{key="seen",label=L("Встречались"),source="observation",detail=L("Две встречи в вымышленном примере.")}},
+        [L("Бран Железный")]={{key="seen",label=L("Встречались"),source="observation",detail=L("Одно наблюдение в вымышленном примере.")}}}
     self.demoPeople[1].today=true;self.demoPeople[2].today=true
-    self.demoRecollections={{id=1,name="Ворон Тихий",day="Вчера",text="У переправы пришлось свернуть на север. В следующий раз сначала проверю дальний берег.",zone="Предгорья Хилсбрада",provenance="Записано тобой"}}
+    self.demoRecollections={{id=1,name=L("Ворон Тихий"),day=L("Вчера"),text=L("У переправы пришлось свернуть на север. В следующий раз сначала проверю дальний берег."),zone=L("Предгорья Хилсбрада"),provenance=L("Записано тобой")}}
     self.demoEvents={
-        {name="Ворон Тихий",kind="encounter",day="Сегодня",zone="Альтерак",text="Ваши пути пересеклись снова."},
-        {name="Эйра Северная",kind="encounter",day="Сегодня",zone="Нагорье Арати",text="Снова замечена на дороге."},
-        {name="Ворон Тихий",kind="note",day="Вчера",zone="Предгорья Хилсбрада",text="Ты оставил пометку о переправе."},
-        {name="Ворон Тихий",kind="watch",day="Вчера",zone="Предгорья Хилсбрада",text="Ты добавил игрока в чёрный список."},
-        {name="Ворон Тихий",kind="encounter",day="3 дня назад",zone="Предгорья Хилсбрада",text="Первое наблюдение в полевом журнале."}}
+        {name=L("Ворон Тихий"),kind="encounter",day=L("Сегодня"),zone=L("Альтерак"),text=L("Ваши пути пересеклись снова.")},
+        {name=L("Эйра Северная"),kind="encounter",day=L("Сегодня"),zone=L("Нагорье Арати"),text=L("Снова замечена на дороге.")},
+        {name=L("Ворон Тихий"),kind="note",day=L("Вчера"),zone=L("Предгорья Хилсбрада"),text=L("Ты оставил пометку о переправе.")},
+        {name=L("Ворон Тихий"),kind="watch",day=L("Вчера"),zone=L("Предгорья Хилсбрада"),text=L("Ты добавил игрока в чёрный список.")},
+        {name=L("Ворон Тихий"),kind="encounter",day=L("3 дня назад"),zone=L("Предгорья Хилсбрада"),text=L("Первое наблюдение в полевом журнале.")}}
     self.selected=self.demoPeople[1].name;self:Scale();self:Render();self.root:Show()
 end

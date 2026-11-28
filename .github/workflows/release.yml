@@ -27,32 +27,12 @@ jobs:
           sudo apt-get install -y lua5.1
       - name: Check Lua syntax and behavior
         run: bash scripts/test.sh
+      - name: Check changelog generation
+        run: python3 scripts/test_release_notes.py
       - name: Validate version tag and build
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python3 scripts/build_release.py --tag "$RELEASE_TAG"
-      - name: Prepare release notes
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-          tag = os.environ['RELEASE_TAG']
-          match = re.fullmatch(r'v(\d+\.\d+\.\d+)(?:-beta\.[1-9]\d*)?', tag)
-          if not match:
-              raise SystemExit('Unsupported release tag')
-          version = match.group(1)
-          chunks = re.split(r'(?m)(?=^## )', Path('Gankmark/CHANGELOG.md').read_text())
-          notes = [chunk for chunk in chunks if re.match(r'^## ' + re.escape(version) + r'(?:\s|$)', chunk)]
-          if not notes:
-              raise SystemExit('Add release notes for this version before tagging')
-          if '-beta.' not in tag and any(re.search(r'(?i)\bBeta\b|бета', part.splitlines()[0]) for part in notes):
-              raise SystemExit('Stable tag conflicts with Beta release notes')
-          intro = 'Install the Gankmark folder from the ZIP into Interface/AddOns. / Установи единственную папку Gankmark из ZIP в Interface/AddOns.\n\n'
-          Path('dist/RELEASE_NOTES.md').write_text(intro + '\n'.join(notes), encoding='utf-8')
-          PY
       - name: Keep verified release package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -86,7 +66,7 @@ jobs:
             *-beta.*) channel=(--prerelease --latest=false) ;;
             *) channel=(--latest=true) ;;
           esac
-          gh release create "$RELEASE_TAG" dist/Gankmark-*.zip dist/manifest.json dist/SHA256SUMS \
+          gh release create "$RELEASE_TAG" dist/Gankmark-*.zip dist/manifest.json dist/SHA256SUMS dist/RELEASE_NOTES.enUS.md dist/RELEASE_NOTES.ruRU.md \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Gankmark ${RELEASE_TAG#v}" \
             --notes-file dist/RELEASE_NOTES.md "${channel[@]}"

@@ -1,4 +1,5 @@
 local _, S = ...
+local L=S.L or function(text) return text end
 local F = { journal = {}, cooldown = {}, maxJournal = 200, knownKillerGap = 60 }
 S.Features = F
 local kinds = {new="Обнаружен", ["return"]="Вернулся", target="Выбрал тебя целью", lost="Нет свежих данных", watch="Добавлен в чёрный список", unwatch="Удалён из чёрного списка", attack="Атака по тебе в открытом мире"}
@@ -63,11 +64,11 @@ function F.KnownKillerContext(r)
     local victim,me,name,count,lastAt,source=knownDeath(r)
     if not victim then return nil end
     local zone=S.CleanText(S.Text(field(victim,"lastZone")) or "",100)
-    local stamp=S.Text(S.Read(date,"%d.%m.%Y %H:%M",lastAt)) or "дата недоступна"
-    local description="Раньше убивал тебя: "..count..". Последняя смерть: "..stamp
-        ..(zone~="" and (" / "..zone) or "")..". "..deathSources[source]..". Новая атака не подтверждена."
+    local stamp=S.Text(S.Read(date,"%d.%m.%Y %H:%M",lastAt)) or L("дата недоступна")
+    local description=L("Раньше убивал тебя: ")..count..L(". Последняя смерть: ")..stamp
+        ..(zone~="" and (" / "..zone) or "")..". "..L(deathSources[source])..L(". Новая атака не подтверждена.")
     return {name=name,victimGUID=me,count=count,lastAt=lastAt,zone=zone~="" and zone or nil,source=source,
-        sourceLabel=deathSources[source],text=description}
+        sourceLabel=L(deathSources[source]),text=description}
 end
 function F.IsDanger(r)
     r=S.Public(r)
@@ -91,7 +92,7 @@ function F.RelationContext(name)
         if key and label~="" then
             local source=S.Text(tag.source)
             local detail=S.CleanText(S.Text(tag.detail) or "",700)
-            local copy={key=key,label=label,source=source,sourceLabel=relationSources[source] or "Сохранённая запись",detail=detail}
+            local copy={key=key,label=label,source=source,sourceLabel=L(relationSources[source] or "Сохранённая запись"),detail=detail}
             result.tags[#result.tags+1]=copy
             result.favorite=result.favorite or key=="favorite"
             lines[#lines+1]=label.." / "..copy.sourceLabel..(detail~="" and ("\n"..detail) or "")
@@ -101,15 +102,15 @@ function F.RelationContext(name)
     end
     if #lines>0 then result.text=table.concat(lines,"\n") end
     if best then
-        result.detail=(best.source=="manual" and "Твоя отметка: " or "В истории: ")..best.label
-        result.badge=relationBadges[best.key]
+        result.detail=(best.source=="manual" and L("Твоя отметка: ") or L("В истории: "))..best.label
+        result.badge=relationBadges[best.key] and L(relationBadges[best.key])
     end
     return result
 end
 function F.Log(kind, r)
     -- Store only public metadata; health and unit handles never enter the journal.
     local stamp = type(date)=="function" and S.Read(date,"%d.%m %H:%M:%S") or nil
-    local e={kind=kind, label=kinds[kind] or kind, name=r.name or "Имя скрыто", class=r.className, level=r.level,
+    local e={kind=kind, label=kinds[kind] or kind, name=r.name or L("Имя скрыто"), class=r.className, classToken=r.class, level=r.level,
         zone=S.CleanText(S.Read(GetRealZoneText),100), stamp=stamp or string.format("%02d:%02d",math.floor(S.Now()/60)%60,math.floor(S.Now())%60)}
     table.insert(F.journal,1,e)
     if #F.journal>F.maxJournal then table.remove(F.journal) end
@@ -123,7 +124,7 @@ function F.ToggleWatch(r)
     S.db.watchlist[r.name]=watched or nil
     if S.Memory then S.Memory.Mark(watched and "watch" or "unwatch",r.name) end
     F.Log(watched and "watch" or "unwatch",r)
-    S.Print(r.name..(watched and " - в чёрном списке." or " - удалён из чёрного списка."))
+    S.Print(r.name..(watched and L(" - в чёрном списке.") or L(" - удалён из чёрного списка.")))
     if S.Refresh then S.Refresh() end
     if S.Panels then S.Panels:Sync() end
     return true
@@ -138,7 +139,8 @@ function F.Filter(records)
         local tags=not r.demo and name and S.Relations and S.Relations.Text and S.Relations.Text(name)
         -- Full current annotations are bounded at 400 characters. Tags are a
         -- short cached label list; searching never scans all historical events.
-        local haystack=(name or "").." "..(r.className or "").." "..(r.class or "")
+        local localizedClass=S.ClassName and S.ClassName(r.class,r.className) or r.className
+        local haystack=(name or "").." "..(r.className or "").." "..(localizedClass or "").." "..(r.class or "")
             .." "..S.CleanNote(note).." "..S.CleanText(S.Text(tags) or "",1600)
         if F.Fold(haystack:gsub("%s+"," ")):find(query,1,true) then result[#result+1]=r end
     end
@@ -178,7 +180,7 @@ function F.AlertContext(r,kind)
     local name=S.Text(r.name)
     if not S.ValidName(name) then name=nil end
     local context={name=name,id=S.Text(r.id),kind=kind,watched=F.IsWatched(r),targetsMe=r.targetsMe==true,
-        observedAt=S.Now(),provenance="Наблюдение клиента"}
+        observedAt=S.Now(),provenance=L("Наблюдение клиента")}
     -- A queued banner names the observed player, never whichever row happens
     -- to occupy the same place when the user later opens its dossier.
     if not name then return nil,context end
@@ -190,7 +192,7 @@ function F.AlertContext(r,kind)
     if note~="" then context.note=note end
     if context.watched then
         local reason=S.Blacklist and S.Blacklist.Summary and S.Blacklist.Summary(name)
-        context.reason=reason and ("Сохранённая причина ЧС: "..reason) or "В твоём чёрном списке"
+        context.reason=reason and (L("Сохранённая причина ЧС: ")..reason) or L("В твоём чёрном списке")
     end
     if not context.note and S.Memory and S.Memory.Recollections then
         for _,entry in ipairs(S.Memory.Recollections(name) or {}) do
@@ -200,8 +202,8 @@ function F.AlertContext(r,kind)
             if text~="" then
                 local at,stamp=historicalTime(entry.at)
                 context.recollection={id=entry.id,name=name,text=text,at=at,
-                    zone=S.CleanText(S.Text(entry.zone) or "",100),provenance="Записано тобой"}
-                context.recollectionText="Ты записал"..(stamp and (" "..stamp) or "")..": "..text
+                    zone=S.CleanText(S.Text(entry.zone) or "",100),provenance=L("Записано тобой")}
+                context.recollectionText=L("Ты записал")..(stamp and (" "..stamp) or "")..": "..text
                 break
             end
         end
@@ -213,19 +215,19 @@ function F.AlertContext(r,kind)
         local zone=S.CleanText(S.Text(r.previousEncounterZone) or "",100)
         context.previousEncounterAt=at
         context.previousEncounterZone=zone~="" and zone or nil
-        context.previousEncounterText="Предыдущее наблюдение: "..(stamp or "дата недоступна")
+        context.previousEncounterText=L("Предыдущее наблюдение: ")..(stamp or L("дата недоступна"))
             ..(zone~="" and (" / "..zone) or "")
     end
     local detail
     if context.knownKiller then
-        detail="Раньше убивал тебя / смертей: "..context.knownKiller.count
+        detail=L("Раньше убивал тебя / смертей: ")..context.knownKiller.count
             ..(context.note and (" / "..compact(context.note,70)) or "")
-    elseif context.note then detail="Твоя заметка: "..compact(context.note,100)
+    elseif context.note then detail=L("Твоя заметка: ")..compact(context.note,100)
     elseif context.recollection then detail=compact(context.recollectionText,120)
     elseif context.reason then detail=compact(context.reason,120)
     elseif relations.detail then detail=compact(relations.detail,120)
     elseif context.previousEncounterText then detail=compact(context.previousEncounterText,120)
-    elseif r.familiar then detail="Вы уже встречались" end
+    elseif r.familiar then detail=L("Вы уже встречались") end
     context.detail=detail
     return detail,context
 end
@@ -271,12 +273,12 @@ function F.Consume(events, alerts)
     end
     if best then
         local r=best.record
-        local heading=best.kind=="target" and "ЦЕЛЯТСЯ В ТЕБЯ" or (best.kind=="return" and "ПРОТИВНИК ВЕРНУЛСЯ" or (F.IsWatched(r) and "ОПАСНЫЙ ИГРОК РЯДОМ" or "ОБНАРУЖЕН ПРОТИВНИК"))
-        if best.kind~="target" and best.remembered and not F.IsWatched(r) then heading="СНОВА ЗАМЕЧЕН"
-        elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading="ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ" end
+        local heading=best.kind=="target" and L("ЦЕЛЯТСЯ В ТЕБЯ") or (best.kind=="return" and L("ПРОТИВНИК ВЕРНУЛСЯ") or (F.IsWatched(r) and L("ОПАСНЫЙ ИГРОК РЯДОМ") or L("ОБНАРУЖЕН ПРОТИВНИК")))
+        if best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
+        elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading=L("ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ") end
         local detail,context=F.AlertContext(r,best.kind)
         context.cohortCount=count
-        local name=(r.name or "Имя скрыто")..(count>1 and (" / ещё "..(count-1)) or "")
+        local name=(r.name or L("Имя скрыто"))..(count>1 and (L(" / ещё ")..(count-1)) or "")
         S.Alert(false,heading,name,best.priority,detail,context)
         if best.recallKey then F.cooldown[best.recallKey]=now end
     end
@@ -286,10 +288,12 @@ function F.JournalText(watchedOnly)
     if watchedOnly then
         for name in pairs(S.db.watchlist) do result[#result+1]=name..(S.db.notes[name] and (" / "..S.db.notes[name]) or "") end
         table.sort(result)
-        return #result>0 and table.concat(result,"\n") or "Список пуст. ПКМ по игроку в основном окне - добавить."
+        return #result>0 and table.concat(result,"\n") or L("Список пуст. ПКМ по игроку в основном окне - добавить.")
     end
     for _,e in ipairs(F.journal) do
-        result[#result+1]=e.stamp.."  "..e.label.."  /  "..e.name..(e.class and e.class~="" and ("  ["..e.class.."]") or "")..(e.zone and e.zone~="" and ("  / "..e.zone) or "")
+        local eventLabel=kinds[e.kind] and L(kinds[e.kind]) or e.label or e.kind or ""
+        local class=S.ClassName and S.ClassName(e.classToken,e.class) or e.class
+        result[#result+1]=e.stamp.."  "..eventLabel.."  /  "..e.name..(class and class~="" and ("  ["..class.."]") or "")..(e.zone and e.zone~="" and ("  / "..e.zone) or "")
     end
-    return #result>0 and table.concat(result,"\n") or "В этой сессии встреч ещё не было."
+    return #result>0 and table.concat(result,"\n") or L("В этой сессии встреч ещё не было.")
 end

@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.15.0"
+S.VERSION = "0.16.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -113,7 +113,7 @@ end
 
 S.defaults = { enabled = true, sound = true, locked = false, width = 380, rows = 6, x = -370, y = 170, range = 60, rangeMode = "max", managePlates = true, schema = 11, autoHeight = true, anchorMode = "topleft", opacity = 0.94, compact = false, profile = "all", filter = "", retention = 60,
     quietBG=true, combatRows=3, combatCompact=true, scale=1, tooltips=true, banners=true, rememberJournal=true, rememberDeaths=true, soundChannel="Master", soundGap=3, autoBlacklist=true, background=false, warnKnownKillers=true,
-    minimap=true, minimapAngle=225, minimapRadius=10 }
+    minimap=true, minimapAngle=225, minimapRadius=10, language="auto", newsReadVersion="" }
 
 function S.Settings(input)
     local result = {}
@@ -146,6 +146,8 @@ function S.Settings(input)
     result.opacity = math.max(0.4, math.min(1, S.Number(result.opacity) or 0.92))
     if (S.Number(input.schema) or 0)<8 and result.retention==40 then result.retention=60 end
     result.schema = 11
+    if result.language~="ruRU" and result.language~="enUS" then result.language="auto" end
+    result.newsReadVersion=S.CleanText(result.newsReadVersion,32)
     result.combatRows=math.max(3,math.min(S.MAX_ROWS,math.floor(S.Number(result.combatRows) or 3)))
     result.scale=math.max(0.6,math.min(1.6,S.Number(result.scale) or 1))
     result.minimapAngle=(S.Number(result.minimapAngle) or S.defaults.minimapAngle)%360
@@ -174,7 +176,7 @@ function S.Settings(input)
             local e=input.journal[i]
             if type(e)=="table" and type(e.name)=="string" and type(e.kind)=="string" then
                 result.journal[#result.journal+1]={name=S.CleanText(e.name,64),kind=S.CleanText(e.kind,16),label=S.CleanText(e.label,60),
-                    stamp=S.CleanText(e.stamp,32),class=S.CleanText(e.class,40),zone=S.CleanText(e.zone,100),level=S.Number(e.level)}
+                    stamp=S.CleanText(e.stamp,32),classToken=S.CleanText(e.classToken,32),class=S.CleanText(e.class,40),zone=S.CleanText(e.zone,100),level=S.Number(e.level)}
             end
         end
     end
@@ -235,5 +237,11 @@ end
 function S.Font(widget, size)
     local object = GameFontHighlightSmall or GameFontNormal
     local path = object and S.Text(S.Read(object.GetFont, object)) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    -- Manual Russian on an English client needs a Cyrillic-capable game font.
+    -- SetFont returns false when the path is unavailable; retain the client font.
+    if S.Locale and S.Locale.active=="ruRU" then
+        local ok, result=pcall(widget.SetFont,widget,"Fonts\\FRIZQT___CYR.TTF",size,"")
+        if ok and result~=false then return end
+    end
     widget:SetFont(path, size, "")
 end

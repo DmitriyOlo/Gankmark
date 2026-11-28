@@ -1,4 +1,5 @@
 local _,S=...
+local L=S.L or function(value) return value end
 local M={MAX_PEOPLE=300,MAX_EVENTS=600,MAX_ZONES=12,MAX_RECOLLECTIONS=200,GAP=120,TTL=30*86400,revision=0,liveRevision=0,recollectionRevision=0,runtime={},live={}}
 S.Memory=M
 
@@ -48,13 +49,14 @@ local function wallNow()
     return epoch(S.Read(GetServerTime)) or epoch(S.Read(time))
 end
 M.WallNow=wallNow
+-- Legacy event.stamp stays language-independent in storage. Views use dates/keys.
 local function stamp(at)
     return at and clean(S.Read(date,"%d.%m.%Y %H:%M",at),32) or "Время не записано"
 end
 local function exact(at)
     at=epoch(at)
-    if not at then return "время не записано" end
-    return clean(S.Read(date,"%d.%m.%Y %H:%M:%S",at),32) or "дата недоступна"
+    if not at then return L("время не записано") end
+    return clean(S.Read(date,"%d.%m.%Y %H:%M:%S",at),32) or L("дата недоступна")
 end
 
 -- Authored memories are separate from the disposable observation archive.
@@ -66,7 +68,7 @@ local function recollectionID(value)
 end
 local function recollectionCopy(entry)
     return {id=entry.id,name=entry.name,text=entry.text,at=entry.at,zone=entry.zone,
-        editedAt=entry.editedAt,provenance="Записано тобой"}
+        editedAt=entry.editedAt,provenance=L("Записано тобой")}
 end
 local function recollectionOrder(a,b)
     if (a.at or 0)~=(b.at or 0) then return (a.at or 0)>(b.at or 0) end
@@ -153,20 +155,20 @@ local function authoredStore()
     return db.recollections
 end
 function M.SaveRecollection(name,text,id)
-    if not S.ValidName(name) then return nil,"Не удалось определить имя игрока." end
+    if not S.ValidName(name) then return nil,L("Не удалось определить имя игрока.") end
     text=S.Text(text)
-    if not text or not cleanNote(text) then return nil,"Напиши воспоминание перед сохранением." end
-    if S.NoteLength and S.NoteLength(text)>(S.NOTE_LIMIT or 400) then return nil,"В воспоминании можно сохранить до 400 символов." end
+    if not text or not cleanNote(text) then return nil,L("Напиши воспоминание перед сохранением.") end
+    if S.NoteLength and S.NoteLength(text)>(S.NOTE_LIMIT or 400) then return nil,L("В воспоминании можно сохранить до 400 символов.") end
     text=cleanNote(text)
     local store=authoredStore()
-    if not store then return nil,"Дневник пока не готов. Открой его после загрузки." end
+    if not store then return nil,L("Дневник пока не готов. Открой его после загрузки.") end
     local editing=type(id)~="nil"
     if editing then
         id=recollectionID(id)
-        if not id then return nil,"Не удалось найти эту запись. Открой её заново." end
+        if not id then return nil,L("Не удалось найти эту запись. Открой её заново.") end
         for _,entry in ipairs(store.entries) do
             if entry.id==id then
-                if entry.name~=name then return nil,"Эта запись относится к другому игроку." end
+                if entry.name~=name then return nil,L("Эта запись относится к другому игроку.") end
                 if entry.text~=text then
                     entry.text=text;entry.editedAt=wallNow()
                     M.recollectionRevision=M.recollectionRevision+1;M.revision=M.revision+1
@@ -174,14 +176,14 @@ function M.SaveRecollection(name,text,id)
                 return recollectionCopy(entry)
             end
         end
-        return nil,"Запись уже удалена. Создай новое воспоминание, если хочешь сохранить текст."
+        return nil,L("Запись уже удалена. Создай новое воспоминание, если хочешь сохранить текст.")
     end
     if #store.entries>=M.MAX_RECOLLECTIONS then
-        return nil,"Сохранено "..#store.entries.." воспоминаний. Лимит — "..M.MAX_RECOLLECTIONS..". Удали ненужную запись, чтобы добавить новую."
+        return nil,L("Сохранено ")..#store.entries..L(" воспоминаний. Лимит — ")..M.MAX_RECOLLECTIONS..L(". Удали ненужную запись, чтобы добавить новую.")
     end
     local serial=count(store.serial,MAX_ID)
     for _,entry in ipairs(store.entries) do serial=math.max(serial,recollectionID(entry.id) or 0) end
-    if serial>=MAX_ID then return nil,"Не удалось создать номер записи. Существующие воспоминания сохранены." end
+    if serial>=MAX_ID then return nil,L("Не удалось создать номер записи. Существующие воспоминания сохранены.") end
     local entry={id=serial+1,name=name,text=text,at=wallNow(),zone=clean(S.Read(GetRealZoneText),100)}
     store.serial=entry.id;store.entries[#store.entries+1]=entry
     table.sort(store.entries,recollectionOrder)
@@ -517,7 +519,7 @@ function M.People(query,watchedOnly)
     for name,p in pairs(people) do
         p=presentProfile(name,p)
         local matches=not watchedOnly or (S.db.watchlist and S.db.watchlist[name]==true)
-        local haystack=name.." "..(p.className or "").." "..(p.guild or "").." "..(p.lastZone or "")
+        local haystack=name.." "..(p.className or "").." "..(S.ClassName and S.ClassName(p.class,p.className) or "").." "..(p.guild or "").." "..(p.lastZone or "")
             .." "..(cleanNote(field(object(S.db.notes),name)) or "").." "..(authored.text[name] or "")
         if query~="" and S.Relations then haystack=haystack.." "..S.Relations.Text(name) end
         if matches and (query=="" or fold(haystack):find(query,1,true)) then list[#list+1]=p end
@@ -605,43 +607,43 @@ function M.Attack(name,evidence)
 end
 function M.Age(at)
     at=epoch(at)
-    if not at then return "время не записано" end
+    if not at then return L("время не записано") end
     local now=wallNow()
-    if not now or at>now then return clean(S.Read(date,"%d.%m.%Y",at),32) or "дата недоступна" end
+    if not now or at>now then return clean(S.Read(date,"%d.%m.%Y",at),32) or L("дата недоступна") end
     local seconds=now-at
-    if seconds<60 then return "только что" end
-    if seconds<3600 then return math.floor(seconds/60).." мин назад" end
-    if seconds<86400 then return math.floor(seconds/3600).." ч назад" end
-    if seconds<172800 then return "день назад" end
-    if seconds<7*86400 then return math.floor(seconds/86400).." дн назад" end
-    return clean(S.Read(date,"%d.%m.%Y",at),32) or "более недели назад"
+    if seconds<60 then return L("только что") end
+    if seconds<3600 then return math.floor(seconds/60)..L(" мин назад") end
+    if seconds<86400 then return math.floor(seconds/3600)..L(" ч назад") end
+    if seconds<172800 then return L("день назад") end
+    if seconds<7*86400 then return math.floor(seconds/86400)..L(" дн назад") end
+    return clean(S.Read(date,"%d.%m.%Y",at),32) or L("более недели назад")
 end
 function M.DescribeEvent(e)
     e=object(e)
     if not e then return "" end
     local kind=S.Text(field(e,"kind"));local zone=clean(field(e,"zone"),100)
-    if kind=="encounter" then return "Встреча"..(zone and (": "..zone) or " в неизвестной зоне") end
-    if kind=="target" then return "Выбрал тебя целью" end
-    if kind=="watch" then return "Ты пометил игрока как опасного" end
-    if kind=="unwatch" then return "Ты снял метку опасности" end
-    if kind=="note" then return field(e,"action")=="removed" and "Ты удалил заметку" or "Ты обновил заметку" end
+    if kind=="encounter" then return L("Встреча")..(zone and (": "..zone) or L(" в неизвестной зоне")) end
+    if kind=="target" then return L("Выбрал тебя целью") end
+    if kind=="watch" then return L("Ты пометил игрока как опасного") end
+    if kind=="unwatch" then return L("Ты снял метку опасности") end
+    if kind=="note" then return field(e,"action")=="removed" and L("Ты удалил заметку") or L("Ты обновил заметку") end
     if kind=="attack" then
         local spell=clean(field(e,"spell"),100)
-        return "Атака по тебе в открытом мире"..(spell and (": "..spell) or "")
+        return L("Атака по тебе в открытом мире")..(spell and (": "..spell) or "")
     end
     if kind=="death" then
         local victim=clean(field(e,"victimName"),64)
-        return "Подтверждённая смерть"..(victim and (": "..victim) or " твоего персонажа")
+        return L("Подтверждённая смерть")..(victim and (": "..victim) or L(" твоего персонажа"))
     end
-    return "Запись о встрече"
+    return L("Запись о встрече")
 end
 function M.EventProvenance(e)
     local kind=S.Text(field(object(e),"kind"))
-    if kind=="attack" then return "Сохранённое подтверждение атаки" end
-    if kind=="death" then return "Подтверждённый источник смерти" end
-    if kind=="note" or kind=="watch" or kind=="unwatch" then return "Твоё действие" end
-    if kind=="encounter" or kind=="target" then return "Наблюдение клиента" end
-    return "Сохранённая запись"
+    if kind=="attack" then return L("Сохранённое подтверждение атаки") end
+    if kind=="death" then return L("Подтверждённый источник смерти") end
+    if kind=="note" or kind=="watch" or kind=="unwatch" then return L("Твоё действие") end
+    if kind=="encounter" or kind=="target" then return L("Наблюдение клиента") end
+    return L("Сохранённая запись")
 end
 
 local episodeCache
@@ -681,7 +683,7 @@ local function episodesIndex()
         for _,name in ipairs(S.Relations.Names()) do
             for _,d in ipairs(S.Relations.Deaths(name)) do
                 local e={kind="death",name=name,at=d.at,zone=d.zone,victimName=d.victimName,spell=d.spell,source=d.source,
-                    seq=0,provenance="Подтверждённый источник смерти"}
+                    seq=0,provenance=L("Подтверждённый источник смерти")}
                 index.all[#index.all+1]={id="death:"..d.id,kind="episode",origin="death",name=name,seq=0,at=d.at,startedAt=d.at,
                     zone=d.zone,events={e},count=1,provenance=e.provenance}
             end
@@ -689,18 +691,18 @@ local function episodesIndex()
     end
     for _,episode in ipairs(index.all) do
         if episode.origin=="encounter" then
-            episode.title="Встреча"..(episode.zone and (" / "..episode.zone) or "")
-            episode.summary=episode.count>1 and "Во время этой встречи выбрал тебя целью. Выбор цели не подтверждает атаку."
-                or "Записано наблюдение игрока. Подробности доступны при раскрытии."
+            episode.title=L("Встреча")..(episode.zone and (" / "..episode.zone) or "")
+            episode.summary=episode.count>1 and L("Во время этой встречи выбрал тебя целью. Выбор цели не подтверждает атаку.")
+                or L("Записано наблюдение игрока. Подробности доступны при раскрытии.")
         else
             episode.title=M.DescribeEvent(episode.events[1])
-            if episode.origin=="target" then episode.summary="Выбор тебя целью. Начало встречи не сохранилось; это не подтверждение атаки."
-            elseif episode.origin=="attack" then episode.summary="Сохранено действие против тебя. Кто начал бой и чем он закончился, эта запись не устанавливает."
+            if episode.origin=="target" then episode.summary=L("Выбор тебя целью. Начало встречи не сохранилось; это не подтверждение атаки.")
+            elseif episode.origin=="attack" then episode.summary=L("Сохранено действие против тебя. Кто начал бой и чем он закончился, эта запись не устанавливает.")
             elseif episode.origin=="death" then
                 local e=episode.events[1]
-                episode.summary=(e.source=="party_kill" and "Точное событие убийства" or "Подтверждённый отчёт о смерти")
-                    ..(e.spell and (" / "..e.spell) or "")..". Кто начал бой, не установлено."
-            else episode.summary="Личное действие в досье. Оно не добавляет наблюдений или встреч." end
+                episode.summary=(e.source=="party_kill" and L("Точное событие убийства") or L("Подтверждённый отчёт о смерти"))
+                    ..(e.spell and (" / "..e.spell) or "")..L(". Кто начал бой, не установлено.")
+            else episode.summary=L("Личное действие в досье. Оно не добавляет наблюдений или встреч.") end
         end
     end
     table.sort(index.all,function(a,b)
@@ -730,18 +732,18 @@ local function hasAttack(name)
 end
 function M.SummaryText(name)
     local p=M.Get(name)
-    if not p then return "Истории встреч пока нет. Она начнётся, когда игрок появится рядом." end
+    if not p then return L("Истории встреч пока нет. Она начнётся, когда игрок появится рядом.") end
     if p.encounters==0 then
-        if hasAttack(name) then return "Зафиксирована атака по тебе в открытом мире. Встреч в живом списке пока не записано." end
-        if S.Relations and S.Relations.Has(name,"killed") then return "Есть подтверждённая запись о смерти твоего персонажа. Встреч в живом списке пока не записано." end
-        return "Ты сохранил этого игрока. Подтверждённых наблюдений пока нет."
+        if hasAttack(name) then return L("Зафиксирована атака по тебе в открытом мире. Встреч в живом списке пока не записано.") end
+        if S.Relations and S.Relations.Has(name,"killed") then return L("Есть подтверждённая запись о смерти твоего персонажа. Встреч в живом списке пока не записано.") end
+        return L("Ты сохранил этого игрока. Подтверждённых наблюдений пока нет.")
     end
     local parts={}
-    if p.firstZone then parts[#parts+1]="Первая встреча: "..p.firstZone..(p.firstSeen and (", "..M.Age(p.firstSeen)) or "").."."
-    else parts[#parts+1]="Место первой встречи не записано." end
-    parts[#parts+1]="Встреч в дневнике: "..p.encounters.."."
-    if p.lastZone then parts[#parts+1]="Последний раз: "..p.lastZone..", "..M.Age(p.lastSeen).."." end
-    if p.targets>0 then parts[#parts+1]="Выбирал тебя целью во время встреч: "..p.targets.."." end
+    if p.firstZone then parts[#parts+1]=L("Первая встреча: ")..p.firstZone..(p.firstSeen and (", "..M.Age(p.firstSeen)) or "").."."
+    else parts[#parts+1]=L("Место первой встречи не записано.") end
+    parts[#parts+1]=L("Встреч в дневнике: ")..p.encounters.."."
+    if p.lastZone then parts[#parts+1]=L("Последний раз: ")..p.lastZone..", "..M.Age(p.lastSeen).."." end
+    if p.targets>0 then parts[#parts+1]=L("Выбирал тебя целью во время встреч: ")..p.targets.."." end
     return table.concat(parts," ")
 end
 
@@ -749,7 +751,7 @@ local summaryCache={}
 local summaryRevision
 function M.Summary(name)
     local p=M.Get(name)
-    if not p then return {headline="Истории встреч пока нет",lines={"Сохранённых фактов об этом игроке нет."},provenance="Нет сохранённых данных"} end
+    if not p then return {headline=L("Истории встреч пока нет"),lines={L("Сохранённых фактов об этом игроке нет.")},provenance=L("Нет сохранённых данных")} end
     if summaryRevision~=M.revision then summaryCache={};summaryRevision=M.revision end
     local note=cleanNote(field(object(S.db.notes),name))
     local watched=field(object(S.db.watchlist),name)==true
@@ -762,38 +764,38 @@ function M.Summary(name)
     local authored=M.Recollections(name)
     local attack=hasAttack(name)
     local death=S.Relations and S.Relations.Has(name,"killed")
-    local result={lines={},provenance="Наблюдение клиента",relations=relationText}
-    if attack then result.headline="Зафиксирована атака по тебе"
-    elseif p.encounters>1 then result.headline="Знакомый игрок / встреч: "..p.encounters
-    elseif p.encounters==1 then result.headline="Одна записанная встреча"
-    elseif death then result.headline="Сохранён подтверждённый факт"
-    elseif #authored>0 then result.headline="Личное воспоминание об игроке"
-    else result.headline="Ты сохранил этого игрока" end
+    local result={lines={},provenance=L("Наблюдение клиента"),relations=relationText}
+    if attack then result.headline=L("Зафиксирована атака по тебе")
+    elseif p.encounters>1 then result.headline=L("Знакомый игрок / встреч: ")..p.encounters
+    elseif p.encounters==1 then result.headline=L("Одна записанная встреча")
+    elseif death then result.headline=L("Сохранён подтверждённый факт")
+    elseif #authored>0 then result.headline=L("Личное воспоминание об игроке")
+    else result.headline=L("Ты сохранил этого игрока") end
     if watched then
         result.reason=S.Blacklist and clean(S.Read(S.Blacklist.Summary,name),1200)
-        if not result.reason then result.reason="Твоя метка в чёрном списке. Сама метка не подтверждает нападение." end
+        if not result.reason then result.reason=L("Твоя метка в чёрном списке. Сама метка не подтверждает нападение.") end
     end
-    if note then result.lines[#result.lines+1]="Твоя заметка: "..note end
+    if note then result.lines[#result.lines+1]=L("Твоя заметка: ")..note end
     if p.encounters>0 then
-        result.lines[#result.lines+1]="Первая встреча: "..(p.firstZone or "место не записано")
-            ..(p.firstSeen and (" / "..stamp(p.firstSeen)) or " / время не записано").."."
+        result.lines[#result.lines+1]=L("Первая встреча: ")..(p.firstZone or L("место не записано"))
+            ..(p.firstSeen and (" / "..stamp(p.firstSeen)) or L(" / время не записано")).."."
         if p.encounters>1 then
-            result.lines[#result.lines+1]="Последнее место наблюдения: "..(p.lastZone or "не записано").."."
+            result.lines[#result.lines+1]=L("Последнее место наблюдения: ")..(p.lastZone or L("не записано")).."."
         elseif p.targets>0 then
-            result.lines[#result.lines+1]="Выбирал тебя целью. Это не подтверждение атаки."
+            result.lines[#result.lines+1]=L("Выбирал тебя целью. Это не подтверждение атаки.")
         end
     else
-        result.lines[#result.lines+1]=(attack or death) and "Встреч в живом списке пока не записано." or "Подтверждённых наблюдений пока нет."
+        result.lines[#result.lines+1]=(attack or death) and L("Встреч в живом списке пока не записано.") or L("Подтверждённых наблюдений пока нет.")
     end
     if #authored>0 and #result.lines<3 then
-        result.lines[#result.lines+1]="Твоих воспоминаний: "..#authored..". Последнее: "..stamp(authored[1].at).."."
+        result.lines[#result.lines+1]=L("Твоих воспоминаний: ")..#authored..L(". Последнее: ")..L(stamp(authored[1].at)).."."
     end
-    if #result.lines==0 then result.lines[1]="Подтверждённых наблюдений пока нет." end
-    if attack then result.provenance="Сохранённое подтверждение атаки" end
-    if death then result.provenance="Подтверждённая смерть твоего персонажа" end
-    if p.encounters==0 and not attack and not death and S.Relations and S.Relations.HasAny(name) then result.provenance="Твоя отметка" end
+    if #result.lines==0 then result.lines[1]=L("Подтверждённых наблюдений пока нет.") end
+    if attack then result.provenance=L("Сохранённое подтверждение атаки") end
+    if death then result.provenance=L("Подтверждённая смерть твоего персонажа") end
+    if p.encounters==0 and not attack and not death and S.Relations and S.Relations.HasAny(name) then result.provenance=L("Твоя отметка") end
     if note or #authored>0 or watched then
-        result.provenance=(p.encounters>0 or attack or death) and (result.provenance.." / Записано тобой") or "Записано тобой"
+        result.provenance=(p.encounters>0 or attack or death) and (result.provenance..L(" / Записано тобой")) or L("Записано тобой")
     end
     summaryCache[name]={note=note,watched=watched,automatic=automatic,automaticRevision=automaticRevision,
         recollections=M.recollectionRevision,relations=relationText,result=result}
@@ -803,60 +805,60 @@ end
 function M.Export(name)
     local p=M.Get(name)
     if not p then return nil end
-    local lines={"GANKMARK / ДОСЬЕ",p.name}
-    local identity={p.className or "Класс неизвестен"}
-    if p.level then identity[#identity+1]=p.level.." ур." end
+    local lines={L("GANKMARK / ДОСЬЕ"),p.name}
+    local identity={S.ClassName and S.ClassName(p.class,p.className) or p.className or L("Класс неизвестен")}
+    if p.level then identity[#identity+1]=p.level..L(" ур.") end
     if p.guild then identity[#identity+1]=p.guild end
     lines[#lines+1]=table.concat(identity," / ")
     local presence=M.Presence(name)
     if presence.state=="live" then
-        lines[#lines+1]="Сейчас: есть свежие данные"..(presence.targetsMe and "; выбрал тебя целью" or "")
+        lines[#lines+1]=L("Сейчас: есть свежие данные")..(presence.targetsMe and L("; выбрал тебя целью") or "")
     elseif presence.state=="stale" then
-        lines[#lines+1]="Сейчас: свежих данных нет"..(presence.age and ("; снимку "..presence.age.." с") or "")
-    else lines[#lines+1]="Сейчас: архив; свежего наблюдения нет" end
-    lines[#lines+1]="Чёрный список: "..(field(object(S.db.watchlist),name)==true and "да" or "нет")
+        lines[#lines+1]=L("Сейчас: свежих данных нет")..(presence.age and (L("; снимку ")..presence.age..L(" с")) or "")
+    else lines[#lines+1]=L("Сейчас: архив; свежего наблюдения нет") end
+    lines[#lines+1]=L("Чёрный список: ")..(field(object(S.db.watchlist),name)==true and L("да") or L("нет"))
     local blacklist=S.Blacklist and clean(S.Read(S.Blacklist.Summary,name),1200)
     if blacklist then lines[#lines+1]=blacklist end
     local summary=M.Summary(name)
-    lines[#lines+1]="Кратко: "..summary.headline
-    lines[#lines+1]="Основание: "..summary.provenance
+    lines[#lines+1]=L("Кратко: ")..summary.headline
+    lines[#lines+1]=L("Основание: ")..summary.provenance
     if S.Relations then
         local tags=S.Relations.Tags(name)
         if #tags>0 then
-            lines[#lines+1]="ОТНОШЕНИЯ И СОХРАНЁННЫЕ ФАКТЫ"
-            local origins={manual="Твоя отметка",observation="Наблюдение клиента",confirmed="Подтверждённый источник"}
-            for _,tag in ipairs(tags) do lines[#lines+1]=tag.label.." / "..(origins[tag.source] or "Сохранённые данные")..": "..tag.detail end
+            lines[#lines+1]=L("ОТНОШЕНИЯ И СОХРАНЁННЫЕ ФАКТЫ")
+            local origins={manual=L("Твоя отметка"),observation=L("Наблюдение клиента"),confirmed=L("Подтверждённый источник")}
+            for _,tag in ipairs(tags) do lines[#lines+1]=tag.label.." / "..(origins[tag.source] or L("Сохранённые данные"))..": "..tag.detail end
         end
     end
     if p.encounters>0 then
-        lines[#lines+1]="Первая встреча: "..exact(p.firstSeen).." / "..(p.firstZone or "место не записано")
-        lines[#lines+1]="Последнее наблюдение: "..exact(p.lastSeen).." / "..(p.lastZone or "место не записано")
-        lines[#lines+1]="Всего встреч в досье: "..p.encounters
-        lines[#lines+1]="Встреч с выбором тебя целью: "..p.targets
-    elseif hasAttack(name) or (S.Relations and S.Relations.Has(name,"killed")) then lines[#lines+1]="Встреч в живом списке пока не записано."
-    else lines[#lines+1]="Подтверждённых наблюдений пока нет." end
+        lines[#lines+1]=L("Первая встреча: ")..exact(p.firstSeen).." / "..(p.firstZone or L("место не записано"))
+        lines[#lines+1]=L("Последнее наблюдение: ")..exact(p.lastSeen).." / "..(p.lastZone or L("место не записано"))
+        lines[#lines+1]=L("Всего встреч в досье: ")..p.encounters
+        lines[#lines+1]=L("Встреч с выбором тебя целью: ")..p.targets
+    elseif hasAttack(name) or (S.Relations and S.Relations.Has(name,"killed")) then lines[#lines+1]=L("Встреч в живом списке пока не записано.")
+    else lines[#lines+1]=L("Подтверждённых наблюдений пока нет.") end
     lines[#lines+1]=""
-    lines[#lines+1]="ТЕКУЩАЯ ЗАМЕТКА"
-    lines[#lines+1]=cleanNote(field(object(S.db.notes),name)) or "Заметки нет."
+    lines[#lines+1]=L("ТЕКУЩАЯ ЗАМЕТКА")
+    lines[#lines+1]=cleanNote(field(object(S.db.notes),name)) or L("Заметки нет.")
     lines[#lines+1]=""
     local recollections=M.Recollections(name)
-    lines[#lines+1]="ЛИЧНЫЕ ВОСПОМИНАНИЯ / записей: "..#recollections
-    lines[#lines+1]="Записано тобой. Это авторский текст, а не автоматически подтверждённые события."
-    if #recollections==0 then lines[#lines+1]="Воспоминаний пока нет." end
+    lines[#lines+1]=L("ЛИЧНЫЕ ВОСПОМИНАНИЯ / записей: ")..#recollections
+    lines[#lines+1]=L("Записано тобой. Это авторский текст, а не автоматически подтверждённые события.")
+    if #recollections==0 then lines[#lines+1]=L("Воспоминаний пока нет.") end
     for _,entry in ipairs(recollections) do
-        lines[#lines+1]=exact(entry.at).." / "..(entry.zone or "место не записано")
+        lines[#lines+1]=exact(entry.at).." / "..(entry.zone or L("место не записано"))
         lines[#lines+1]=entry.text
-        if entry.editedAt then lines[#lines+1]="Отредактировано: "..exact(entry.editedAt) end
+        if entry.editedAt then lines[#lines+1]=L("Отредактировано: ")..exact(entry.editedAt) end
         lines[#lines+1]=""
     end
     lines[#lines+1]=""
     local timeline=M.Timeline(name)
-    lines[#lines+1]="СОХРАНЁННАЯ ХРОНИКА / записей: "..#timeline
-    if #timeline==0 then lines[#lines+1]="Записей пока нет." end
+    lines[#lines+1]=L("СОХРАНЁННАЯ ХРОНИКА / записей: ")..#timeline
+    if #timeline==0 then lines[#lines+1]=L("Записей пока нет.") end
     for _,e in ipairs(timeline) do
         lines[#lines+1]=exact(e.at).." / "..M.DescribeEvent(e)..(e.kind~="encounter" and e.zone and (" / "..e.zone) or "").." / "..M.EventProvenance(e)
     end
     lines[#lines+1]=""
-    lines[#lines+1]="Даты по локальному времени клиента. Хроника ограничена сохранёнными наблюдениями; выбор цели не означает атаку или победу."
+    lines[#lines+1]=L("Даты по локальному времени клиента. Хроника ограничена сохранёнными наблюдениями; выбор цели не означает атаку или победу.")
     return table.concat(lines,"\n")
 end

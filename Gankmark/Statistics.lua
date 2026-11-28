@@ -1,4 +1,5 @@
 local _,S=...
+local L=S.L or function(text) return text end
 local A={}
 S.Statistics=A
 
@@ -106,7 +107,7 @@ function A.Build(period,data,now)
     period=periodLabels[period] and period or "all"
     data=archiveSource(data);now=currentTime(now)
     local today=civil(now)
-    local out={period=period,periodLabel=periodLabels[period],now=now,clockAvailable=today~=nil,
+    local out={period=period,periodLabel=L(periodLabels[period]),now=now,clockAvailable=today~=nil,
         summary={encounters=0,players=0,repeatPlayers=0,repeatEncounters=0,repeatPercent=0,zones=0,activeDays=0,knownLevels=0,undated=0},
         classes={},levels={},zones={},days={},hours={},people={},
         coverage={archivePeople=0,archiveEvents=0,undated=0,future=0,invalid=0,duplicates=0,ignored=0,
@@ -178,7 +179,7 @@ function A.Build(period,data,now)
             local zoneKey=event.zone and "zone:"..event.zone or "unknown"
             local zone=zoneRows[zoneKey]
             if not zone then
-                zone=newRow(zoneKey,event.zone or "Локация неизвестна")
+                zone=newRow(zoneKey,event.zone or L("Локация неизвестна"))
                 zone.unknown=not event.zone;zone.players=0;zoneRows[zoneKey]=zone
             end
             zone.count=zone.count+1
@@ -194,10 +195,10 @@ function A.Build(period,data,now)
         end
     end
     local classRows,levelRows={},{}
-    for _,entry in ipairs(classDefinitions) do local row=newRow(entry[1],entry[2]);out.classes[#out.classes+1]=row;classRows[entry[1]]=row end
-    local unknownClass=newRow("UNKNOWN","Класс неизвестен");out.classes[#out.classes+1]=unknownClass;classRows.UNKNOWN=unknownClass
+    for _,entry in ipairs(classDefinitions) do local row=newRow(entry[1],L(entry[2]));out.classes[#out.classes+1]=row;classRows[entry[1]]=row end
+    local unknownClass=newRow("UNKNOWN",L("Класс неизвестен"));out.classes[#out.classes+1]=unknownClass;classRows.UNKNOWN=unknownClass
     for _,entry in ipairs(levelDefinitions) do local row=newRow(entry[1],entry[2]);out.levels[#out.levels+1]=row;levelRows[entry[1]]=row end
-    local unknownLevel=newRow("UNKNOWN","Уровень неизвестен");out.levels[#out.levels+1]=unknownLevel;levelRows.UNKNOWN=unknownLevel
+    local unknownLevel=newRow("UNKNOWN",L("Уровень неизвестен"));out.levels[#out.levels+1]=unknownLevel;levelRows.UNKNOWN=unknownLevel
     local levelValues,levelSum={},0
     for _,p in pairs(people) do
         if p.count>1 then summary.repeatPlayers=summary.repeatPlayers+1;summary.repeatEncounters=summary.repeatEncounters+p.count-1 end
@@ -247,12 +248,12 @@ function A.Get(period)
     local revision=S.Memory and S.Memory.revision or 0
     local remember=not S.db or S.db.rememberJournal~=false
     local cache=A.cache
-    if cache and cache.source==data and cache.revision==revision and cache.period==period
+    if cache and cache.source==data and cache.revision==revision and cache.period==period and cache.locale==(S.Locale and S.Locale.active)
         and cache.day==(day and day.ordinal) and cache.remember==remember
         and (cache.now~=nil)==(now~=nil) and (not now or now>=cache.now)
         and (not cache.nextFutureAt or (now and now<cache.nextFutureAt)) then return cache.result end
     local result=A.Build(period,data,now or false)
-    A.cache={source=data,revision=revision,period=period,day=day and day.ordinal,remember=remember,now=now,
+    A.cache={source=data,revision=revision,period=period,locale=S.Locale and S.Locale.active,day=day and day.ordinal,remember=remember,now=now,
         nextFutureAt=result.coverage.nextFutureAt,result=result}
     return result
 end
