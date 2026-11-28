@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.19.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.19.1 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,7 +14,7 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.19.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.19.1 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
@@ -49,6 +49,8 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - Statistics group subzones by the complete zone/subzone pair and keep legacy missing subzones explicit. Event subzones obey event retention; profile zone-list limits retain their existing meaning.
 - Event-map positions are optional capture-time snapshots of the observer: public map ID and bounded normalized coordinates. Deferred death evidence preserves the death-time snapshot. Never backfill old coordinates, plot a current opponent position from an old event, or present grouped event points as a live radar or zone-danger rating.
 - The event map reads retained encounter and confirmed-death records without changing them. Period and map filters must preserve unknown-location records as an explicit readable group. When map imagery is unavailable, retain the event list rather than inventing a background or pin position. Protect current user drafts when moving between map and dossier.
+- Map pins must have distinct explicit draw layers for their outline, colored body and count, above all map art. Never rely on same-layer creation order. Use font-safe plain separators in map labels; the native client displayed middle dots as missing glyphs. Optional explored-area textures are guarded, bounded and cropped; unavailable detail must preserve base-map/list access.
+- Browse coordinate-free history by recorded zone/subzone labels without assigning map IDs from names. Period totals and selected map/group totals are separate; search filters a read model and does not rewrite or erase history.
 
 ## Localization and release text
 
@@ -57,7 +59,7 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - `Gankmark/CHANGELOG.md` is the release-text source. `scripts/release_notes.py` generates `Gankmark/ReleaseNotes.lua` and combined / language-specific external notes. Regenerate the Lua data after changing the current release entry; the build rejects drift.
 - Release highlights open only on request. Mark a version read only when its news is opened; never interrupt login or combat with release popups.
 - Optional financial support belongs on the project website and distribution pages. Keep the addon free, with no paid features or in-game donation requests. Add real, verified support URLs only; never publish a placeholder funding link.
-- Product text describes Gankmark's own behavior without competitor comparisons or names. Preserve existing required third-party attribution and license notices. Earlier native screenshots are historical evidence, not validation of new 0.19.0 controls, sounds, stealth events or maps.
+- Product text describes Gankmark's own behavior without competitor comparisons or names. Preserve existing required third-party attribution and license notices. Earlier native screenshots are historical evidence. The 0.19 map capture shows a loaded base map and two coordinate-bearing events, and exposed marker-layer and glyph defects. It does not validate the 0.19.1 fixes or all other new controls, sounds and stealth events.
 
 ## Validate and release
 

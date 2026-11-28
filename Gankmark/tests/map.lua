@@ -13,6 +13,7 @@ IsInInstance=function() return false,"none" end
 UnitGUID=function(unit) return unit=="player" and "Player-1-Owner" or nil end
 UnitName=function(unit) if unit=="player" then return "Мой","Персонаж" end end
 local S={};assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
+assert(loadfile(base.."/Features.lua"))("Gankmark",S)
 assert(loadfile(base.."/Map.lua"))("Gankmark",S)
 assert(loadfile(base.."/Memory.lua"))("Gankmark",S)
 assert(loadfile(base.."/Relations.lua"))("Gankmark",S)
@@ -137,4 +138,46 @@ check(clusters.shown<=64 and represented==2500 and clusters.total==2500,"bounded
 check(H.Cluster(many,1447,3).shown<=3,"non-square requested pin limit is respected")
 check(H.Cluster(many,1).total==0 and H.Cluster(many,secret).shown==0,"other or hidden map cannot leak into current canvas")
 check(many[1].id=="event:1" and #many==2500,"clustering does not reorder or mutate input records")
+check(clusters.players==2500 and clusters.encounters==1250 and clusters.deaths==1250,"cluster summary preserves unique names and event-type totals")
+
+-- Native screenshot regression: useful history must not disappear because only
+-- two out of 127 retained events have coordinates from the new version.
+local historical={
+    {seq=1,kind="encounter",name="Один Игрок",at=now,zone="Азшара",subZone="Храбростан",mapID=1,mapX=.1,mapY=.2},
+    {seq=2,kind="encounter",name="Один Игрок",at=now-1,zone="Дуротар",mapID=2,mapX=.3,mapY=.4},
+}
+for i=3,127 do
+    historical[i]={seq=i,kind="encounter",name="Знакомый "..((i-3)%10+1),at=now-i,
+        zone=i<=107 and "Азшара" or "Дуротар",subZone=(i<=72 or i>107) and "Храбростан" or nil}
+end
+M.db={events=historical,people={}};S.db.relations={people={}}
+local useful=H.Build({period="all",now=now})
+check(useful.total==127 and useful.located==2 and useful.unlocated==125 and useful.totalPlayers==11,"global coverage separates records, distinct names and coordinate coverage")
+check(#useful.maps==2 and useful.maps[1].count==1 and useful.maps[1].players==1,"each actual map has its own event and distinct-player count")
+check(useful.maps[1].unlocated==0 and useful.maps[1].located==1,"unknown historical locations never get assigned to a map by matching zone name")
+check(#useful.unlocatedGroups==3,"legacy history groups by full recorded zone/subzone pair")
+local groupA,groupD,withoutSub
+for _,group in ipairs(useful.unlocatedGroups) do
+    if group.zone=="Азшара" and group.subZone=="Храбростан" then groupA=group
+    elseif group.zone=="Дуротар" then groupD=group
+    else withoutSub=group end
+end
+check(groupA.count==70 and groupA.players==10 and groupA.unlocated==70,"legacy location group retains event and distinct-player context")
+check(groupD.count==20 and groupD.key~=groupA.key,"same-named subzones in different zones are not merged")
+check(withoutSub.count==35 and withoutSub.subZone==nil,"old missing subzones remain explicit without fabricated subdivision")
+check(H.Select(useful,{mapID=false}).count==125,"unlocated selection excludes mapped events")
+check(H.Select(useful,{mapID=1}).count==1 and H.Select(useful,{mapID=1}).players==1,"map selection has local context, not misleading period-wide counts")
+local groupSelection=H.Select(useful,{mapID=false,groupKey=groupA.key})
+check(groupSelection.count==70 and groupSelection.players==10 and groupSelection.located==0,"selecting a legacy group keeps its full useful list without any pin")
+check(H.Select(useful,{mapID=false,search="ХРАБРОСТАН"}).count==90,"Unicode case-insensitive search finds recorded subzones")
+check(H.Select(useful,{mapID=false,groupKey=groupA.key,search="ЗНАКОМЫЙ 1"}).count==14,"search intersects group scope literally and retains matching names")
+check(H.Select(useful,{search="Азшара"}).count==106,"search matches saved places across mapped and legacy records")
+local literal={records={{id="literal",kind="encounter",name="Rate% Hunter",zone="Some [place]",at=now}}}
+check(H.Select(literal,{search="%"}).count==1 and H.Select(literal,{search="[place]"}).count==1,"search treats Lua-pattern characters as literal text")
+check(H.Select(literal,{search=".*"}).count==0,"pattern syntax does not broaden a literal search")
+for i=3,127 do check(historical[i].mapID==nil and historical[i].mapX==nil and historical[i].mapY==nil,"legacy source coordinates remain absent after all read views") end
+check(#historical==127 and historical[1].mapX==.1,"selection and summaries never mutate retained history")
+M.db.events={historical[3]}
+local pruned=H.Build({period="all",now=now})
+check(pruned.total==1 and #pruned.maps==0 and #pruned.unlocatedGroups==1,"map follows actual retained events rather than reconstructing pruned history")
 print("map: "..checks.." checks passed")

@@ -8,7 +8,7 @@ local function object(value) value=S.Public(value);return type(value)=="table" a
 local function field(t,key)
     t=object(t);if not t then return nil end
     local ok,value=pcall(rawget,t,key)
-    return ok and S.Public(value) or nil
+    if ok then return S.Public(value) end
 end
 local function integer(value,min,max)
     value=S.Number(value)
@@ -75,6 +75,71 @@ local function newest(a,b)
     if a.name~=b.name then return a.name<b.name end
     return a.id<b.id
 end
+local function fold(value)
+    local fn=S.Features and S.Features.Fold or string.lower
+    return fn(value or "")
+end
+local function locationKey(zone,subZone)
+    -- The separator cannot occur in sanitized location labels. A subzone is
+    -- scoped by its complete zone pair, never matched by its name alone.
+    return (zone or "").."\031"..(subZone or "")
+end
+local function summarize(records,dense)
+    local result={records={},count=0,total=0,players=0,located=0,unlocated=0,encounters=0,deaths=0}
+    local names={}
+    for _,record in ipairs(dense and records or entries(records)) do
+        local name=S.Text(field(record,"name"));local kind=field(record,"kind")
+        if S.ValidName(name) and (kind=="encounter" or kind=="death") then
+            result.records[#result.records+1]=record;result.count=result.count+1
+            if not names[name] then names[name]=true;result.players=result.players+1 end
+            if kind=="death" then result.deaths=result.deaths+1 else result.encounters=result.encounters+1 end
+            if H.Position(record) then result.located=result.located+1 else result.unlocated=result.unlocated+1 end
+            local at=epoch(field(record,"at"))
+            if at then result.firstAt=math.min(result.firstAt or at,at);result.lastAt=math.max(result.lastAt or at,at) end
+        end
+    end
+    result.total=result.count
+    return result
+end
+function H.Summary(records) return summarize(records,false) end
+function H.Select(data,options)
+    data=object(data) or {};options=object(options) or {}
+    local requestedMap=field(options,"mapID")
+    local mapID=integer(requestedMap,1,2147483647)
+    local groupKey=S.Text(field(options,"groupKey"))
+    local query=fold(clean(field(options,"search"),96) or ""):gsub("%s+"," "):match("^%s*(.-)%s*$")
+    local records={}
+    local candidates=field(data,"records")
+    -- Build exposes bounded-scope indexes of the same read-only records. A
+    -- query inside one location need not rescan the entire retained archive.
+    if requestedMap==false and groupKey and object(field(data,"unlocatedGroups")) then
+        candidates={}
+        for _,group in ipairs(entries(field(data,"unlocatedGroups"))) do
+            if field(group,"key")==groupKey then candidates=field(group,"records");break end
+        end
+    elseif requestedMap==false and object(field(data,"unlocatedRecords")) then candidates=field(data,"unlocatedRecords")
+    elseif mapID and object(field(data,"maps")) then
+        candidates={}
+        for _,map in ipairs(entries(field(data,"maps"))) do
+            if field(map,"id")==mapID then candidates=field(map,"records");break end
+        end
+    end
+    -- This only selects already captured read-model records. A zone label
+    -- never assigns a map ID or coordinates to a legacy event.
+    for _,record in ipairs(entries(candidates)) do
+        local position=H.Position(record)
+        local accepted=(requestedMap==nil) or (requestedMap==false and not position)
+            or (mapID and position and position.mapID==mapID)
+        if accepted and groupKey then accepted=field(record,"groupKey")==groupKey end
+        if accepted and query~="" then
+            local search=S.Text(field(record,"searchText")) or fold(table.concat({S.Text(field(record,"name")) or "",
+                S.Text(field(record,"zone")) or "",S.Text(field(record,"subZone")) or "",S.Text(field(record,"victimName")) or ""}," "))
+            accepted=search:find(query,1,true)~=nil
+        end
+        if accepted then records[#records+1]=record end
+    end
+    return summarize(records,true)
+end
 function H.Build(options)
     options=object(options) or {}
     local period=field(options,"period")
@@ -82,7 +147,7 @@ function H.Build(options)
     local kind=field(options,"kind")
     if kind~="encounter" and kind~="death" then kind="all" end
     local now=epoch(field(options,"now")) or epoch(S.Read(GetServerTime)) or epoch(S.Read(time))
-    local result={records={},maps={},total=0,located=0,unlocated=0,excludedFuture=0,invalid=0,now=now,period=period,kind=kind}
+    local result={records={},maps={},unlocatedGroups={},unlocatedRecords={},total=0,located=0,unlocated=0,excludedFuture=0,invalid=0,now=now,period=period,kind=kind}
     local today=now and civil(now)
     local span=period=="today" and 1 or period=="7d" and 7 or 30
     local used,maps={},{}
@@ -101,6 +166,8 @@ function H.Build(options)
             victimName=eventKind=="death" and clean(field(raw,"victimName"),64) or nil,
             victimGUID=eventKind=="death" and clean(field(raw,"victimGUID"),128) or nil,
             source=eventKind=="death" and clean(field(raw,"source"),32) or nil}
+        record.groupKey=locationKey(zone,subZone)
+        record.searchText=fold(table.concat({name,zone or "",subZone or "",record.victimName or ""}," ")):gsub("%s+"," ")
         local position=H.Position(raw)
         if position then
             record.mapID=position.mapID;record.mapX=position.mapX;record.mapY=position.mapY
@@ -109,7 +176,7 @@ function H.Build(options)
             if not map then
                 local api=object(C_Map)
                 local info=object(S.Read(field(api,"GetMapInfo"),position.mapID))
-                map={id=position.mapID,name=clean(field(info,"name"),100) or zone or ("#"..position.mapID),count=0}
+                map={id=position.mapID,name=clean(field(info,"name"),100) or zone or ("#"..position.mapID),count=0,records={}}
                 maps[position.mapID]=map;result.maps[#result.maps+1]=map
             end
             map.count=map.count+1
@@ -145,6 +212,38 @@ function H.Build(options)
         end
     end
     table.sort(result.records,newest)
+    local groups={}
+    for _,record in ipairs(result.records) do
+        if record.mapID then
+            local map=maps[record.mapID];map.records[#map.records+1]=record
+        else
+            result.unlocatedRecords[#result.unlocatedRecords+1]=record
+            local group=groups[record.groupKey]
+            if not group then
+                group={key=record.groupKey,zone=record.zone,subZone=record.subZone,
+                    name=S.LocationText(record.zone,record.subZone) or L("Локация неизвестна"),records={}}
+                groups[record.groupKey]=group;result.unlocatedGroups[#result.unlocatedGroups+1]=group
+            end
+            group.records[#group.records+1]=record
+        end
+    end
+    local summary=summarize(result.records,true)
+    result.totalPlayers=summary.players;result.encounters=summary.encounters;result.deaths=summary.deaths
+    for _,map in ipairs(result.maps) do
+        local totals=summarize(map.records,true)
+        map.players=totals.players;map.located=totals.located;map.unlocated=totals.unlocated
+        map.encounters=totals.encounters;map.deaths=totals.deaths
+    end
+    for _,group in ipairs(result.unlocatedGroups) do
+        local totals=summarize(group.records,true)
+        group.count=totals.count;group.players=totals.players;group.located=0;group.unlocated=totals.unlocated
+        group.encounters=totals.encounters;group.deaths=totals.deaths
+    end
+    table.sort(result.unlocatedGroups,function(a,b)
+        if a.count~=b.count then return a.count>b.count end
+        if a.name~=b.name then return a.name<b.name end
+        return a.key<b.key
+    end)
     table.sort(result.maps,function(a,b)
         if a.count~=b.count then return a.count>b.count end
         if a.name~=b.name then return a.name<b.name end
@@ -153,7 +252,7 @@ function H.Build(options)
     return result
 end
 function H.Cluster(records,mapID,limit)
-    local result={pins={},total=0,shown=0}
+    local result={pins={},total=0,shown=0,players=0,encounters=0,deaths=0}
     mapID=integer(mapID,1,2147483647)
     if not mapID then return result end
     limit=integer(limit,1,128) or H.PIN_LIMIT
@@ -161,7 +260,8 @@ function H.Cluster(records,mapID,limit)
     local groups,eligible={},{}
     for _,record in ipairs(entries(records)) do
         local p=H.Position(record)
-        if p and p.mapID==mapID then eligible[#eligible+1]=record end
+        if p and p.mapID==mapID and S.ValidName(field(record,"name")) and S.Text(field(record,"id"))
+            and (field(record,"kind")=="encounter" or field(record,"kind")=="death") then eligible[#eligible+1]=record end
     end
     table.sort(eligible,newest)
     for _,record in ipairs(eligible) do
@@ -179,5 +279,11 @@ function H.Cluster(records,mapID,limit)
         result.total=result.total+1
     end
     result.shown=#result.pins
+    local summary=summarize(eligible,true)
+    result.players=summary.players;result.encounters=summary.encounters;result.deaths=summary.deaths
+    for _,pin in ipairs(result.pins) do
+        local totals=summarize(pin.records,true)
+        pin.players=totals.players;pin.encounters=totals.encounters;pin.deaths=totals.deaths
+    end
     return result
 end

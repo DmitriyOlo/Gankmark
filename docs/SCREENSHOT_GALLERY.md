@@ -1,3 +1,17 @@
+## Native map correction check: 0.19.1
+
+The supplied 0.19 map screenshot shows a loaded Stranglethorn base map, 127 period events, 2 positioned records and a grouped marker rendered as a pale square. Middle-dot separators appear as missing glyphs. This is evidence of those states and defects only.
+
+After updating, verify in both languages:
+
+- A group of two displays a readable number over the map; selecting it visibly highlights the group and lists its exact members.
+- Explored map details render when the public API supplies them; missing optional imagery preserves the base map and list.
+- Records without coordinates open a wide archive grouped by saved zone/subzone, with searchable names and locations.
+- The selected map/group totals remain distinct from the period totals. Changing period, kind, location or search clears obsolete selection.
+- Long names, places, dates, empty results, list paging and smaller resolutions remain readable; dossier navigation preserves drafts.
+
+Automated checks and synthetic widget renders are not native game screenshots.
+
 # Screenshot gallery / Галерея скриншотов
 
 ## Проверка и новые кадры 0.19.0

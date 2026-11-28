@@ -1,4 +1,6 @@
-# Gankmark 0.19.0 — Release
+# Gankmark 0.19.1 — Release
+
+In **0.19.1**, the map has readable numeric markers, a location picker and search over names and recorded places. History without coordinates uses a separate wide list grouped by zone and subzone. Selected-area totals are separate from the full period; explored map detail is added when the client provides it. Missing historical positions are never guessed.
 
 **Remember the name. Watch your back.**
 

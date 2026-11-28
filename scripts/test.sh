@@ -17,8 +17,8 @@ esac
 for path in Gankmark/*.lua Gankmark/tests/*.lua; do
   "$luac_bin" -p "$path"
 done
-for suite in run memory chronicle book notes alerts blacklist relations social_capture detection startup knownkillers minimap statistics statistics_ui locale locale_book locale_integration locale_panels locale_roster locale_stats whatsnew alert_delivery stealth people map map_ui awareness_integration; do
+for suite in run memory chronicle book notes alerts blacklist relations social_capture detection startup knownkillers minimap statistics statistics_ui locale locale_book locale_integration locale_panels locale_roster locale_stats whatsnew alert_delivery stealth people map map_art map_ui awareness_integration; do
   printf '\nRunning %s\n' "$suite"
   "$lua_bin" "Gankmark/tests/$suite.lua" Gankmark
 done
-printf '\nAll 28 simulated Lua 5.1 suites passed. Live-client validation is separate.\n'
+printf '\nAll 29 simulated Lua 5.1 suites passed. Live-client validation is separate.\n'

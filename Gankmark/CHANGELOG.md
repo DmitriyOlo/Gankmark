@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.19.1 — Gankmark — Release — enUS
+
+- **Readable map markers:** numbered, colored groups with a visible selection state replace blank-looking squares. Map labels use font-safe separators.
+- **Useful history without coordinates:** browse older records by their saved zone and subzone in a full-width list, with names, event types, places and times. Existing records keep their original information.
+- **Find the right place:** choose a map or recorded location from a list and search names and saved places. Search never invents missing coordinates or moves old records onto a current map.
+- **Clearer totals:** distinguish the selected map or group from the entire period, including event counts, distinct names and records without positions.
+- **More complete map detail:** explored-area textures are shown when provided by the client; unavailable or malformed optional detail leaves the base map and event list usable.
+
+Ordinary updates preserve GankmarkDB and storage preferences. Automated and layout checks do not replace an in-game check of the corrected map.
+
+## 0.19.1 — Gankmark — Release — ruRU
+
+- **Читаемые метки карты:** цветные группы с числами и выделением выбранной точки вместо пустых светлых квадратов. В подписях убраны разделители, которые отображались квадратиками.
+- **Полезная история без координат:** старые записи можно просматривать по сохранённым зонам и подзонам в широком списке с именами, типом события, местом и временем. Исходные сведения сохраняются.
+- **Быстрый выбор места:** карта или записанная локация выбирается из списка; поиск работает по именам и сохранённым местам. Неизвестные координаты не выдумываются, старые записи не переносятся в текущую локацию.
+- **Понятные счётчики:** события и уникальные имена выбранной карты или группы отделены от итогов всего периода и числа записей без координат.
+- **Детали исследованных областей:** карта показывает их, когда клиент предоставляет нужные изображения. Если дополнительные данные недоступны или некорректны, основа карты и список событий остаются доступны.
+
+Обычное обновление сохраняет GankmarkDB и настройки хранения. Автоматические проверки и проверка макетов не заменяют проверку исправленной карты в игре.
+
 ## 0.19.0 — Gankmark — Release — enUS
 
 - **Warnings you can distinguish:** separate sound choices and listening previews for different events. Important escalation can sound immediately after an ordinary sighting; duplicates are throttled and global quiet settings remain effective.

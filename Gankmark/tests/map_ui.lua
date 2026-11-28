@@ -12,6 +12,7 @@ CreateFrame=make
 function methods:CreateTexture(name,layer) local t=make("Texture",name,self);t.drawLayer=layer or "ARTWORK";return t end
 function methods:CreateFontString(name,layer) local t=make("FontString",name,self);t.drawLayer=layer or "OVERLAY";return t end
 function methods:SetColorTexture(...) self.color={...} end
+function methods:SetDrawLayer(layer,subLevel) self.drawLayer=layer;self.subLevel=subLevel or 0 end
 function methods:SetTextColor(...) self.textColor={...} end
 function methods:SetBackdrop(value) self.backdrop=value end
 function methods:SetBackdropColor(...) self.backdropColor={...} end
@@ -43,6 +44,8 @@ function methods:EnableMouse(value) self.mouse=value end
 function methods:StartMoving() self.moving=true end
 function methods:StopMovingOrSizing() self.moving=false end
 function methods:SetOwner(owner,anchor) self.owner=owner;self.anchor=anchor end
+function methods:ClearFocus() self.focused=false end
+function methods:SetAutoFocus(value) self.autoFocus=value end
 function methods:GetOwner() return self.owner end
 function methods:AddLine(text) self.lines[#self.lines+1]=text end
 for _,key in ipairs({"SetClampedToScreen","SetMovable","RegisterForDrag"}) do methods[key]=function() end end
@@ -52,6 +55,7 @@ GetTime=function() return now end
 function methods:SetTexture(value) self.texture=value;return value~=999 end
 function methods:SetTexCoord(...) self.texCoords={...} end
 local S={};assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
+assert(loadfile(base.."/Features.lua"))("Gankmark",S)
 for _,file in ipairs({"Locale","LocaleCore","LocaleBook","LocalePanels","LocaleStats","LocaleMap"}) do assert(loadfile(base.."/"..file..".lua"))("Gankmark",S) end
 S.Locale:Initialize({language="enUS"})
 now=1795867200;date=os.date;time=os.time;GetServerTime=function() return now end
@@ -72,7 +76,9 @@ local layers={{layerWidth=1000,layerHeight=668,tileWidth=256,tileHeight=256}}
 local textures={11,12,13,14,15,16,17,18,19,20,21,22}
 C_Map={GetMapInfo=function(id) return {name=id==1 and "Azshara" or "Barrens"} end,
 GetMapArtLayers=function() return layers end,GetMapArtLayerTextures=function() return textures end}
+C_MapExplorationInfo={GetExploredMapTextures=function() return {{textureWidth=256,textureHeight=256,offsetX=0,offsetY=0,fileDataIDs={101}}} end}
 assert(loadfile(base.."/Map.lua"))("Gankmark",S)
+assert(loadfile(base.."/MapArt.lua"))("Gankmark",S)
 assert(loadfile(base.."/MapUI.lua"))("Gankmark",S)
 local V=S.MapUI
 local function click(widget) assert(widget.scripts.OnClick)(widget) end
@@ -86,15 +92,33 @@ check(V.artStatus=="ready" and V.art:IsShown() and not V.fallback:IsShown(),"sup
 check(#V.pins<=64 and V.clustered.total==91,"map draws a bounded pool while keeping every selected event in clusters")
 check(#V.visibleRecords==91 and V.listRows[1].record.name=="Player 1","map list includes retained encounter and evidence records")
 check(V.pinCount.text:find("91 events",1,true),"pin summary reports event count independently of cluster count")
+check(V.mapCount.text=="On this map: 91 events / names: 90" and V.coverage.text=="In this period: 93 / with coordinates: 92 / without: 1","map-local event/name counts are separate from period coverage")
+check(V.overlays[1]:IsVisible() and V.overlays[1].drawLayer=="BORDER" and V.tiles[1].drawLayer=="BACKGROUND","explored map detail renders above base tiles on an explicit layer")
+check(V.pinLayer:GetFrameLevel()>V.art:GetFrameLevel() and V.pins[1]:GetFrameLevel()>V.pinLayer:GetFrameLevel(),"pin canvas and buttons render above map texture frames")
+for _,pin in ipairs(V.pins) do
+    check(pin.border.drawLayer=="BACKGROUND" and pin.fill.drawLayer=="ARTWORK" and pin.fill.subLevel==1 and pin.label.drawLayer=="OVERLAY" and pin.label.subLevel==2,"pin border cannot cover colored fill or event count glyph")
+    check(pin.label:IsVisible() and pin.label.text==tostring(pin.record.count),"every drawn pin has a visible numeric event count, including single events")
+    local anchor=pin.points.CENTER
+    check(anchor.x>=13 and anchor.x<=V.art:GetWidth()-13 and anchor.y<=-13 and anchor.y>=-(V.art:GetHeight()-13),"edge badges remain fully inside map canvas so their numbers are not clipped")
+end
+check(V.listRows[1].detail.text:find("Death / ",1,true) and V.listRows[1].place.text=="Azshara" and V.listRows[1].place:IsVisible(),"list rows expose event, date and saved place without requiring tooltip")
+click(V.mapSelect)
+check(V.mapPicker:IsVisible() and V.mapChoices[1].count.text=="91" and V.mapChoices[2].count.text=="1","map picker visibly compares each saved map by event count")
+click(V.mapChoices[2]);check(V.mapID==2 and not V.mapPicker:IsShown() and V.mapCount.text=="On this map: 1 events / names: 1","choosing a map updates local context rather than displaying global totals")
+V:SelectMap(1)
 local before=#created
 V:Open();check(#created==before and registered==1,"reopening map reuses UI, map tiles, rows and pins")
 click(V.pins[1]);check(V.cluster and #V.visibleRecords==#V.pins[1].record.records and V.cluster.kind=="mixed" and V.clearCluster:IsShown(),"cluster click exposes its exact members including mixed event kinds")
 check(V.listRows[1].tipBody:find("Your position",1,true) and V.listRows[1].tipBody:find("Confirmed death",1,true),"record details retain position meaning and verified death label")
 click(V.listRows[1]);check(opened[#opened]=="Player 1" and not V.frame:IsShown(),"list click opens exact dossier through normal panel policy")
 V:Open();click(V.unknown)
-check(V.mapID==false and V.fallback:IsShown() and V.artStatus=="no_coordinates" and #V.visibleRecords==1,"old records without coordinates remain readable and produce no invented pin")
+check(V.mapID==false and V.groups:IsVisible() and not V.canvas:IsShown() and V.artStatus=="no_coordinates" and #V.visibleRecords==1,"old records use a full location browser instead of an empty map")
 check(V.visibleRecords[1].name=="Old Player","unlocated group does not mix mapped records")
-check(V.fallbackTitle.text=="History without coordinates","actual legacy history receives missing-coordinates explanation")
+check(V.groupRows[1].record.zone=="Azshara" and V.groupRows[1].count.text=="1" and V.listRows[1]:GetWidth()==668,"legacy places and counts are visible beside wider contextual rows")
+click(V.groupRows[1]);check(V.groupKey==V.groupRows[1].record.key and V.selection.count==1,"legacy place can be selected without assigning it map coordinates")
+local beforeSearch=V.data;V.search:SetText("Missing");V.search.scripts.OnTextChanged(V.search)
+check(V.selection.count==0 and V.listEmpty.text:find("No matches",1,true) and V.data==beforeSearch,"search refines existing projection without rebuilding or replacing period totals")
+click(V.searchClear);check(V.selection.count==1,"clearing search restores selected place records")
 click(V.mapPrev);check(V.mapID==2,"previous map from unknown coordinates selects the last available map")
 V:SelectMap(false)
 click(V.mapNext);check(V.mapID==1 and V.artStatus=="ready","map navigation recovers from unlocated history")
@@ -131,10 +155,58 @@ S.db.memory.events=dense;V:Refresh();V:SelectMap(1)
 check(#V.pins<=64 and V.pins[1].label.text=="99+" and V.pins[1].tipTitle=="181 events in this area","dense areas retain exact totals in tooltip while bounded badge remains readable")
 check(V.pins[1].tipBody:find("Nearby records are grouped",1,true),"cluster explanation does not claim all events share one exact position")
 V:SelectMap(false)
-check(V.fallbackTitle.text=="Every record has coordinates" and #V.visibleRecords==0,"empty unknown-coordinate group does not claim older records exist")
+check(V.fallbackTitle.text=="Every record has coordinates" and #V.visibleRecords==0 and V.groups:IsVisible() and not V.canvas:IsShown(),"empty unknown-coordinate group does not fabricate old records or blank-map presentation")
 S.db.memory.events={};S.db.relations={people={}};V:Refresh()
-check(V.data.total==0 and V.fallbackTitle.text=="No records in this period","genuinely empty filtered archive has its own state")
-check(V.fallbackText.text:find("another period",1,true) and not V.fallbackText.text:find("Older records",1,true),"empty archive offers useful filter guidance without inventing history")
+check(V.data.total==0 and V.listEmpty:IsVisible(),"genuinely empty filtered archive exposes readable guidance in the active list")
+check(V.listEmpty.text:find("another period",1,true) and not V.listEmpty.text:find("Older records",1,true),"empty archive offers useful filter guidance without inventing history")
+local legacyHeavy={
+    {seq=1,kind="encounter",name="Known Player",at=now,zone="Azshara",mapID=1,mapX=.2,mapY=.3},
+    {seq=2,kind="encounter",name="Known Player",at=now-1,zone="Barrens",mapID=2,mapX=.4,mapY=.5},
+}
+for i=3,127 do legacyHeavy[i]={seq=i,kind="encounter",name="Old Player "..((i-3)%10+1),at=now-i,
+    zone=i<=107 and "Azshara" or "Barrens",subZone=(i<=72 or i>107) and "Valormok" or nil} end
+S.db.memory.events=legacyHeavy;V:Refresh();V:SelectMap(1)
+check(V.mapCount.text=="On this map: 1 events / names: 1" and V.coverage.text=="In this period: 127 / with coordinates: 2 / without: 125","native two-of-127 case separates selected-map context from legacy coverage")
+check(V.pins[1].label.text=="1" and V.pins[1].label:IsVisible() and V.pins[1].fill.drawLayer=="ARTWORK","single mapped event is a visible numbered colored badge rather than a white or blank pin")
+click(V.unknown)
+check(#V.visibleRecords==125 and #V.data.unlocatedGroups==3 and V.groups:IsVisible() and not V.canvas:IsShown(),"125 old records remain useful across three recorded places without a giant empty map")
+check(V.groupRows[1].record.count==70 and V.groupRows[1].count.text=="70" and V.groupRows[1].sub.text=="Valormok","legacy location sidebar visibly exposes retained subzone and event count")
+click(V.groupRows[1])
+check(V.selection.count==70 and V.selection.players==10 and V.groupHelp.text:find("70 events / names: 10",1,true),"selected legacy place presents its own event and distinct-name totals")
+check(V.listRows[1].place.text=="Azshara / Valormok" and V.listRows[1]:GetWidth()==668 and V.listRows[1].detail.text:find("Encounter / ",1,true),"legacy rows show full saved place and event/date context at readable width")
+V.search:SetText("PLAYER 1");V.search.scripts.OnTextChanged(V.search)
+check(V.selection.count==14 and V.data.total==127 and V.coverage.text:find("127 / with coordinates: 2",1,true),"case-insensitive list search preserves separate period totals")
+click(V.searchClear);click(V.listNext)
+check(V.page==2 and V.listRows[1].record and V.selection.count==70,"legacy browsing pages all retained events beyond first six rows")
+for i=3,127 do check(legacyHeavy[i].mapID==nil and legacyHeavy[i].mapX==nil,"browsing and searching do not fill old saved coordinates") end
+-- Search repaints the existing map without refetching art or rebuilding history.
+V:SelectMap(1);click(V.pins[1])
+local pending={};C_Timer={After=function(delay,fn) check(delay==0.18,"typing is coalesced before updating map selection");pending[#pending+1]=fn end}
+local artCalls,oldBuild,oldArt=0,S.MapHistory.Build,V.MapArt
+S.MapHistory.Build=function() error("search must not rebuild retained history") end
+V.MapArt=function(...) artCalls=artCalls+1;return oldArt(...) end
+local projection=V.data
+V.search:SetText("Missing");V.search.scripts.OnTextChanged(V.search)
+check(V.cluster~=nil and V.selection.count==1,"typing waits for debounce before replacing current selection")
+V.search:SetText("Known");V.search.scripts.OnTextChanged(V.search)
+pending[1]();check(V.cluster~=nil,"obsolete delayed search cannot repaint a later query")
+pending[2]()
+check(V.cluster==nil and V.selection.count==1 and V.clustered.total==1 and V.data==projection and artCalls==0,"search resets stale cluster and synchronizes pins and list without art queries")
+V.search:SetText("Missing");V.search.scripts.OnTextChanged(V.search);pending[#pending]()
+check(V.selection.count==0 and V.clustered.total==0 and not V.pins[1]:IsVisible() and V.listEmpty:IsVisible(),"unmatched search hides old pins and shows empty result guidance")
+V.search:SetText("Known");V.search.scripts.OnTextChanged(V.search)
+local stale=pending[#pending];click(V.searchClear);stale()
+check(V.query=="" and V.selection.count==1 and V.clustered.total==1 and V.pins[1]:IsVisible(),"clear restores pins and list and cancels queued search")
+V.search:SetText("Missing");V.search.scripts.OnTextChanged(V.search)
+local closed=pending[#pending];V:Close();closed()
+check(not V.frame:IsShown() and V.selection.count==1,"delayed callback cannot repaint a closed panel")
+S.MapHistory.Build=oldBuild;V.MapArt=oldArt;C_Timer=nil;V:Open();click(V.searchClear)
+check(V:Status().overlays==1 and V:Status().baseOnly==false,"diagnostic baseOnly remains false when explored detail is drawn")
+local explored=C_MapExplorationInfo.GetExploredMapTextures
+C_MapExplorationInfo.GetExploredMapTextures=function() return {{textureWidth=256,textureHeight=256,offsetX=0,offsetY=0,fileDataIDs={999}}} end
+V:Render()
+check(V.art:IsShown() and V:Status().overlays==0 and V:Status().overlayFailures==1 and V:Status().baseOnly==true,"rejected optional texture retains base map and reports actual drawn detail")
+C_MapExplorationInfo.GetExploredMapTextures=explored;V:Render()
 check(#S.Locale.conflicts==0,"new English catalog does not override existing translations")
 for _,widget in ipairs(created) do
     for _,key in ipairs({"text","tipTitle","tipBody"}) do
