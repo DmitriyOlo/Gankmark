@@ -1,25 +1,34 @@
 name: Publish GitHub release
 
-# Only an explicit version tag publishes a release. Ordinary commits run CI.
+# An explicit version tag or manual dispatch publishes a release. Ordinary commits run CI.
 # This workflow does not upload to CurseForge.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New release tag, e.g. v0.16.0-beta.1'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install Lua 5.1
         run: |
@@ -30,9 +39,21 @@ jobs:
       - name: Check changelog generation
         run: python3 scripts/test_release_notes.py
       - name: Validate version tag and build
+        id: build
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 scripts/build_release.py --tag "$RELEASE_TAG"
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) RELEASE_TAG="$DISPATCH_TAG" ;;
+            push)
+              test "$GITHUB_REF_TYPE" = tag
+              RELEASE_TAG="$GITHUB_REF_NAME"
+              ;;
+            *) echo "Unsupported release event: $GITHUB_EVENT_NAME" >&2; exit 1 ;;
+          esac
+          python3 scripts/build_release.py --tag "$RELEASE_TAG"
+          # The builder validates format, version and Beta/stable channel before output.
+          printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
       - name: Keep verified release package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -57,17 +78,38 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-package --dir dist
           cd dist
           sha256sum --check SHA256SUMS
-      - name: Publish the tagged version
+      - name: Publish the verified version
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
         run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; refusing to replace it." >&2
+            exit 1
+          fi
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              # Do not attach a manually dispatched build to an existing tag.
+              # A failed API request stops the job rather than implying absence.
+              refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" --jq '.[].ref')
+              while IFS= read -r ref; do
+                if test "$ref" = "refs/tags/$RELEASE_TAG"; then
+                  echo "Tag $RELEASE_TAG already exists; use its tag-triggered run or a new version." >&2
+                  exit 1
+                fi
+              done <<< "$refs"
+              tag_args=(--target "$GITHUB_SHA")
+              ;;
+            push) tag_args=(--verify-tag) ;;
+            *) echo "Unsupported release event: $GITHUB_EVENT_NAME" >&2; exit 1 ;;
+          esac
           case "$RELEASE_TAG" in
             *-beta.*) channel=(--prerelease --latest=false) ;;
             *) channel=(--latest=true) ;;
           esac
+          # Creation fails on an existing release; never edit it or clobber its assets.
           gh release create "$RELEASE_TAG" dist/Gankmark-*.zip dist/manifest.json dist/SHA256SUMS dist/RELEASE_NOTES.enUS.md dist/RELEASE_NOTES.ruRU.md \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --repo "$GITHUB_REPOSITORY" "${tag_args[@]}" \
             --title "Gankmark ${RELEASE_TAG#v}" \
             --notes-file dist/RELEASE_NOTES.md "${channel[@]}"
 
