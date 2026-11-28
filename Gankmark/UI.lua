@@ -229,6 +229,7 @@ function UI:DrawTooltip(row)
     if not r.demo then
         GameTooltip:AddLine((watched and L("ПКМ: снять метку") or L("ПКМ: опасный"))..L(" / Shift+ПКМ: заметка"),0.72,0.68,0.57)
         if S.Book then GameTooltip:AddLine(L("Alt+ПКМ: полное досье, записи и основания меток"),0.85,0.77,0.59) end
+        if S.People then GameTooltip:AddLine(L("Ctrl+ПКМ: уведомления и действия с игроком"),0.85,0.77,0.59) end
     end
     GameTooltip:Show()
     self:PositionTooltip()
@@ -550,7 +551,8 @@ end
 function UI:RightClick(row)
     local r=row.record
     if not r or r.demo or not S.ValidName(r.name) then return end
-    if S.Read(IsAltKeyDown)==true and S.Book then self:HideTooltip();S.Book:Open(r.name)
+    if S.Read(IsControlKeyDown)==true and S.People then self:HideTooltip();S.People.Open(r.name)
+    elseif S.Read(IsAltKeyDown)==true and S.Book then self:HideTooltip();S.Book:Open(r.name)
     elseif S.Read(IsShiftKeyDown)==true then self:HideTooltip();S.Panels:ShowNote(r.name)
     else S.Features.ToggleWatch(r) end
 end

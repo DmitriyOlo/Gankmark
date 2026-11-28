@@ -4,9 +4,21 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.18.0 Release. English and Russian interfaces are included.**
+**Current version: 0.19.0 Release. English and Russian interfaces are included.**
 
 [Русское описание](README_RU.md) · [CurseForge project](https://www.curseforge.com/wow/addons/gankmark) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
+
+## Awareness, reminders and event map
+
+Open **Alerts → Rules / Sounds / Banner** to choose signals, listen to them and preview a warning. Warning placement and scale are saved separately from the roster. An important danger, targeting or stealth warning can sound after an ordinary detection without waiting for its cooldown; repeated identical notices are throttled. Global mute, snooze and quiet battleground mode still apply.
+
+Gankmark can record publicly observed **Stealth, Prowl and Vanish casts**. Recording and warnings have separate switches. A disappearing nameplate alone is not evidence of stealth, and the addon cannot reveal an already hidden player. These observations do not add anyone to your blacklist or prove an attack.
+
+Use **More** in a dossier, **Ctrl + right-click** on a roster entry, supported player context menus, or `/gankmark player [Name]` for player actions. Pause ordinary notifications for 15 minutes, until UI reload, or indefinitely while retaining encounters. Current targeting, a manual danger mark and verified past-killer warnings remain distinct from ordinary sightings. Opt in to a reminder for a friendly player to see your saved note when that exact person becomes observable or appears in your group. These reminders run only in the ordinary roster mode with the All alerts profile, respect muting and have a five-minute per-name cooldown. They never send your note to others.
+
+The minimap tooltip now separates current observations from old snapshots and lists the most relevant names. Open **Map** from the journal or `/gankmark map` to explore retained encounters and confirmed deaths by period and map. Map tiles are shown when available, with clustered markers and an event list leading to dossiers. Coordinates mark **your capture-time position**, not the opponent's position. Older events without coordinates remain readable; no coordinates are invented for them.
+
+An isolated window failure no longer stops unrelated refresh stages. Diagnostics retain the first error and a repeat count, while retries are limited. Updating keeps `GankmarkDB`, notes, relationships, storage preferences and schema 11. New UI, sound and client-event behavior still require in-game verification.
 
 ## Features
 
@@ -69,9 +81,9 @@ CI checks changes and builds an artifact. An explicit version tag or manual Acti
 
 ## Validation and feedback
 
-The repository includes simulated Lua 5.1 test suites. New in-game screenshots supplied during release preparation show the Russian journal, dossiers and all four statistics views with 30 names and 35 encounters. These provide native rendering evidence for the shown states; combat interaction, saved-data loading, death recap behavior and the English interface are separate client checks. The capture guide and validation scenarios are recorded in [SCREENSHOT_GALLERY.md](docs/SCREENSHOT_GALLERY.md).
+The repository includes simulated Lua 5.1 test suites. Historical in-game screenshots from the 0.16 series show the Russian journal, dossiers and all four statistics views with 30 names and 35 encounters. These provide native rendering evidence for the shown states; combat interaction, saved-data loading, death recap behavior and the English interface are separate client checks. The capture guide and validation scenarios are recorded in [SCREENSHOT_GALLERY.md](docs/SCREENSHOT_GALLERY.md).
 
-The new subzone capture and views in 0.18.0 need a native client check; earlier screenshots do not demonstrate them.
+The new awareness, reminders and map features in 0.19.0 need a native client check; earlier screenshots do not demonstrate them.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

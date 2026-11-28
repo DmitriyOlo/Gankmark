@@ -1,0 +1,21 @@
+local _,S=...
+S.RegisterLocale({
+    ["Правила"]="Rules",["Звуки"]="Sounds",["Баннер"]="Banner",
+    ["Без звука"]="No sound",["Короткий"]="Short",["Предупреждение"]="Warning",["Тревожный"]="Alarm",
+    ["Новый противник"]="New opponent",["Повторная встреча"]="Repeat encounter",
+    ["Знакомый союзник"]="Familiar ally",
+    ["Метка или прежний убийца"]="Watch or past killer",["Замечена скрытность"]="Stealth observed",
+    ["Слушать"]="Listen",["Звук недоступен или отключён. Проверь канал, громкость и паузу тревог."]="Sound unavailable or muted. Check the channel, volume and alert snooze.",
+    ["Отдельный звук для каждого события. «Без звука» сохраняет баннер."]="Choose a sound for each event. No sound keeps its banner.",
+    ["Важное усиление тревоги звучит сразу; частые повторы сдерживаются."]="An important escalation sounds immediately; frequent duplicates are throttled.",
+    ["Баннер закреплён"]="Banner locked",["Баннер можно двигать"]="Banner movable",
+    ["Показать пример"]="Show preview",["Сбросить баннер"]="Reset banner",["Масштаб баннера"]="Banner scale",
+    ["Сними закрепление и перетащи пример за свободное место. Кнопка досье сохраняет своё действие."]="Unlock and drag the preview by its empty area. The dossier button keeps its action.",
+    ["Положение и масштаб баннера независимы от списка противников."]="Banner position and scale are independent of the opponent list.",
+    ["Пример скрывается через 30 секунд. Настоящее предупреждение заменит его."]="The preview closes after 30 seconds. A real warning replaces it.",
+    ["Пример недоступен во время паузы или действующего предупреждения."]="Preview unavailable while alerts are paused or a warning is active.",
+    ["ПРИМЕР ПРЕДУПРЕЖДЕНИЯ"]="WARNING PREVIEW",
+    ["Наблюдать публичные события скрытности"]="Observe public stealth events",
+    ["Предупреждать о замеченной скрытности"]="Warn about observed stealth",
+    ["Размер и положение сохраняются. Пример не записывается."]="Size and position are saved. This preview is not recorded.",
+})

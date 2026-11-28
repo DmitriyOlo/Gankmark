@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.18.0"
+S.VERSION = "0.19.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -133,7 +133,7 @@ end
 
 S.defaults = { enabled = true, sound = true, locked = false, width = 380, rows = 6, x = -370, y = 170, range = 60, rangeMode = "max", managePlates = true, schema = 11, autoHeight = true, anchorMode = "topleft", opacity = 0.94, compact = false, profile = "all", filter = "", retention = 60,
     quietBG=true, combatRows=3, combatCompact=true, scale=1, tooltips=true, banners=true, rememberJournal=true, rememberDeaths=true, soundChannel="Master", soundGap=3, autoBlacklist=true, background=false, warnKnownKillers=true,
-    minimap=true, minimapAngle=225, minimapRadius=10, language="auto", newsReadVersion="",
+    minimap=true, minimapAngle=225, minimapRadius=10, language="auto", newsReadVersion="", observeStealth=true, warnStealth=true,
     archivePeople=3000, archiveEvents=12000, archiveDays=0, archiveZones=0, archiveRecollections=0, archiveContacts=0, archiveDeaths=0 }
 
 -- Zero means unlimited, never disabled. This pure resolver also works while
@@ -244,6 +244,8 @@ function S.Settings(input)
     result.recollections=S.Memory and S.Memory.SanitizeRecollections and S.Memory.SanitizeRecollections(input.recollections) or {serial=0,entries={}}
     result.relations=S.Relations and S.Relations.Sanitize(input.relations,result) or {people={}}
     result.memory=result.rememberJournal and S.Memory and S.Memory.Sanitize(input.memory,result) or {}
+    if S.Alerts and S.Alerts.NormalizeSettings then S.Alerts.NormalizeSettings(result,input) end
+    if S.People and S.People.NormalizeSettings then S.People.NormalizeSettings(result,input) end
     return result
 end
 

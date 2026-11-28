@@ -1,8 +1,20 @@
-# Gankmark 0.18.0 — Release
+# Gankmark 0.19.0 — Release
 
 **Remember the name. Watch your back.**
 
 Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.1 / Interface 16001**, by **cybersecurity**. **English and Russian interfaces are included.**
+
+## Awareness, reminders and event map
+
+Open **Alerts → Rules / Sounds / Banner** to choose signals, listen to them and preview a warning. Warning placement and scale are saved separately from the roster. An important danger, targeting or stealth warning can sound after an ordinary detection without waiting for its cooldown; repeated identical notices are throttled. Global mute, snooze and quiet battleground mode still apply.
+
+Gankmark can record publicly observed **Stealth, Prowl and Vanish casts**. Recording and warnings have separate switches. A disappearing nameplate alone is not evidence of stealth, and the addon cannot reveal an already hidden player. These observations do not add anyone to your blacklist or prove an attack.
+
+Use **More** in a dossier, **Ctrl + right-click** on a roster entry, supported player context menus, or `/gankmark player [Name]` for player actions. Pause ordinary notifications for 15 minutes, until UI reload, or indefinitely while retaining encounters. Current targeting, a manual danger mark and verified past-killer warnings remain distinct from ordinary sightings. Opt in to a reminder for a friendly player to see your saved note when that exact person becomes observable or appears in your group. These reminders run only in the ordinary roster mode with the All alerts profile, respect muting and have a five-minute per-name cooldown. They never send your note to others.
+
+The minimap tooltip now separates current observations from old snapshots and lists the most relevant names. Open **Map** from the journal or `/gankmark map` to explore retained encounters and confirmed deaths by period and map. Map tiles are shown when available, with clustered markers and an event list leading to dossiers. Coordinates mark **your capture-time position**, not the opponent's position. Older events without coordinates remain readable; no coordinates are invented for them.
+
+An isolated window failure no longer stops unrelated refresh stages. Diagnostics retain the first error and a repeat count, while retries are limited. Updating keeps `GankmarkDB`, notes, relationships, storage preferences and schema 11. New UI, sound and client-event behavior still require in-game verification.
 
 ## What Gankmark does
 
@@ -13,7 +25,7 @@ Open-world PvP warnings and a personal encounter journal for **WoW Forever 1.60.
 - Provides a draggable minimap icon, shown by default, with a saved position and adjustable distance from the minimap edge.
 - Retains clearly marked lost observations for 60 seconds by default. Inactive snapshots leave the ordinary combat view and do not hold its empty panel open.
 
-Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill of your current character when that warning is enabled. Ordinary history, friendship labels and personal notes do not by themselves trigger danger warnings. A past kill does not prove that the player is attacking now.
+The background roster shows currently observed players who target you, are on your manual watch list, or have a verified past kill of your current character when that warning is enabled. A newly confirmed stealth cast can also produce a brief warning without keeping a lost player in the roster. Ordinary history, friendship labels and personal notes do not by themselves trigger danger warnings. A past kill does not prove that the player is attacking now.
 
 The minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved.
 
@@ -51,6 +63,9 @@ Replace `<account>` with your account folder. Do not delete the whole `WTF` dire
 | --- | --- |
 | `/gankmark` | Settings |
 | `/gankmark book` | Field journal |
+| `/gankmark map` | Personal event map: retained encounters and confirmed deaths |
+| `/gankmark player [Full Name]` | Player actions; without a name, uses the selected player or open dossier |
+| Ctrl + right-click on an active roster row | Open player actions without changing the target |
 | `/gankmark stats` | Encounter statistics |
 | `/gankmark news` | Current release highlights |
 | `/gankmark language auto` / `ru` / `en` | Choose a language; apply with an explicit reload |
@@ -117,7 +132,7 @@ Increasing a limit does not restore history already removed by an earlier versio
 
 ## Limits and data
 
-Detection is limited to available client sources; this is not a whole-map radar. Range may be an estimate. A killer is recorded only when a public recap of your own open-world death provides sufficient verified evidence. Unsupported, incomplete or unknown data produces no tag. Target selection is not proof of an attack. Automatic blacklist collection remains disabled, and Gankmark never changes your target automatically.
+Detection is limited to available client sources; this is not a whole-map radar. Range may be an estimate. A killer is recorded only when a public recap of your own open-world death provides sufficient verified evidence. Unsupported, incomplete or unknown data produces no tag. Target selection is not proof of an attack. The watch list is manual, and Gankmark never changes your target automatically.
 
 Development uses simulated tests. New user-supplied in-game screenshots show the Russian journal, dossiers and all four statistics views. They provide evidence for the shown rendering states, not full verification of combat clicks, saved-data loading, death recaps or the English interface. Unavailable panel recovery may be deferred until combat ends. Compatibility with other WoW versions is not claimed.
 

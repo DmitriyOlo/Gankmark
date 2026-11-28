@@ -20,10 +20,11 @@ CORE_VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 TAG_PATTERN = re.compile(rf"v(?P<version>{CORE_VERSION})(?P<beta>-beta\.[1-9][0-9]*)?")
 MAIN_RUNTIME = (
     "Compat.lua", "Locale.lua", "LocaleCore.lua", "LocaleBook.lua", "LocalePanels.lua", "LocaleRoster.lua", "LocaleStats.lua",
+    "LocaleRuntime.lua", "LocaleAlerts.lua", "LocaleStealth.lua", "LocalePeople.lua", "LocaleMap.lua", "Runtime.lua",
     "Health.lua", "Range.lua", "Detection.lua",
-    "Model.lua", "Features.lua", "Context.lua", "Memory.lua", "Statistics.lua", "Relations.lua",
-    "SocialCapture.lua", "Blacklist.lua", "CombatClick.lua", "UI.lua",
-    "Panels.lua", "Book.lua", "StatisticsUI.lua", "Minimap.lua", "ReleaseNotes.lua", "WhatsNew.lua", "Core.lua",
+    "Model.lua", "Features.lua", "Context.lua", "Alerts.lua", "Map.lua", "Memory.lua", "Statistics.lua", "Relations.lua",
+    "SocialCapture.lua", "Stealth.lua", "Blacklist.lua", "CombatClick.lua", "UI.lua",
+    "Panels.lua", "Book.lua", "StatisticsUI.lua", "MapUI.lua", "People.lua", "Minimap.lua", "ReleaseNotes.lua", "WhatsNew.lua", "Core.lua",
 )
 PUBLIC_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "README_RU.md", "CHANGELOG.md")
 FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)

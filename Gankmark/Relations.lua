@@ -78,7 +78,10 @@ local function cleanDeath(raw)
     if not id or not time or not victim or not source or not sources[source] then return nil end
     local name=S.Text(get(raw,"victimName"));if not S.ValidName(name) then name=nil end
     local zone,subZone=S.LocationParts(get(raw,"zone"),get(raw,"subZone"))
-    return {id=id,at=time,victimGUID=victim,victimName=name,zone=zone,subZone=subZone,source=source,spell=text(get(raw,"spell"),100)}
+    local result={id=id,at=time,victimGUID=victim,victimName=name,zone=zone,subZone=subZone,source=source,spell=text(get(raw,"spell"),100)}
+    local position=S.MapHistory and S.MapHistory.Position(raw)
+    if position then result.mapID=position.mapID;result.mapX=position.mapX;result.mapY=position.mapY end
+    return result
 end
 local function cleanVictim(raw)
     raw=obj(raw);if not raw then return nil end
@@ -240,7 +243,8 @@ function R.RecordDeath(payload)
     payload=obj(payload);if not payload then return false,L("Нет подтверждённых сведений о смерти.") end
     local name=S.Text(get(payload,"name"));local source=guid(get(payload,"sourceGUID"));local victim=guid(get(payload,"victimGUID"))
     local d=cleanDeath({id=get(payload,"id") or get(payload,"deathId"),at=get(payload,"at"),source=get(payload,"source"),
-        victimGUID=victim,victimName=get(payload,"victimName"),zone=get(payload,"zone"),subZone=get(payload,"subZone"),spell=get(payload,"spell")})
+        victimGUID=victim,victimName=get(payload,"victimName"),zone=get(payload,"zone"),subZone=get(payload,"subZone"),spell=get(payload,"spell"),
+        mapID=get(payload,"mapID"),mapX=get(payload,"mapX"),mapY=get(payload,"mapY")})
     if not S.ValidName(name) or not source or not victim or source==victim or not d then return false,L("Личность убийцы, жертва или время смерти не подтверждены.") end
     local db=writable();if not db then return false,L("Контакты пока не загружены.") end
     for _,known in ipairs(db.deathIds) do if known.id==d.id then return false,"duplicate" end end

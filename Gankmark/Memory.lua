@@ -9,13 +9,20 @@ end
 local function reached(value,maximum) return maximum>0 and value>=maximum end
 
 local classes={WARRIOR=true,ROGUE=true,MAGE=true,WARLOCK=true,PRIEST=true,DRUID=true,HUNTER=true,SHAMAN=true,PALADIN=true}
-local kinds={encounter=true,target=true,note=true,watch=true,unwatch=true,attack=true}
+local kinds={encounter=true,target=true,note=true,watch=true,unwatch=true,attack=true,stealth=true}
+local stealthSpells={[1784]="stealth",[1785]="stealth",[1786]="stealth",[1787]="stealth",
+    [5215]="prowl",[6783]="prowl",[9913]="prowl",[1856]="vanish",[1857]="vanish"}
 local attackEvents={SWING_DAMAGE=true,RANGE_DAMAGE=true,SPELL_DAMAGE=true,SPELL_PERIODIC_DAMAGE=true,
     DAMAGE_SHIELD=true,DAMAGE_SPLIT=true,SWING_MISSED=true,RANGE_MISSED=true,SPELL_MISSED=true,
     DAMAGE_SHIELD_MISSED=true,SPELL_AURA_APPLIED=true,SPELL_AURA_REFRESH=true,SPELL_INTERRUPT=true}
 local function public(value) return S.Public(value) end
 local function object(value) value=public(value);return type(value)=="table" and value or nil end
 local function field(t,key) if t then return public(t[key]) end end
+local function mapPosition(into,raw)
+    local position=S.MapHistory and S.MapHistory.Position(raw)
+    if position then into.mapID=position.mapID;into.mapX=position.mapX;into.mapY=position.mapY end
+    return into
+end
 -- Saved arrays may contain gaps after a partial import or manual repair. Read
 -- their existing numeric entries in order; ipairs alone silently drops every
 -- later entry, including the user's writing, after the first missing index.
@@ -320,7 +327,10 @@ function M.Sanitize(input,preferences)
             raw=object(raw)
             local name=raw and S.Text(field(raw,"name"));local kind=raw and S.Text(field(raw,"kind"))
             local attack=kind=="attack" and attackEvent(field(raw,"event")) or nil
-            if name and S.ValidName(name) and out.people[name] and kind and kinds[kind] and (kind~="attack" or attack) then
+            local spellID=kind=="stealth" and S.Number(field(raw,"spellID")) or nil
+            local stealthKind=spellID and stealthSpells[spellID] or nil
+            if name and S.ValidName(name) and out.people[name] and kind and kinds[kind] and (kind~="attack" or attack)
+                and (kind~="stealth" or (stealthKind and stealthKind==field(raw,"stealthKind"))) then
                 local at=epoch(field(raw,"at"));local seq=count(field(raw,"seq"));local level=S.Number(field(raw,"level"))
                 if not level or level<1 or level>255 then level=nil else level=math.floor(level) end
                 local action
@@ -331,10 +341,11 @@ function M.Sanitize(input,preferences)
                 -- Notes are private current annotations, not a hidden version
                 -- history. Discard legacy note bodies even on migration.
                 local zone=clean(field(raw,"zone"),100)
-                out.events[#out.events+1]={seq=seq,kind=kind,name=name,at=at,zone=zone,subZone=subZone(zone,field(raw,"subZone")),
+                out.events[#out.events+1]=mapPosition({seq=seq,kind=kind,name=name,at=at,zone=zone,subZone=subZone(zone,field(raw,"subZone")),
                     stamp=at and stamp(at) or "Время не записано",class=normalizeClass(field(raw,"class")),
                     className=clean(field(raw,"className"),48),level=level,action=action,
-                    event=attack,spell=attack and clean(field(raw,"spell"),100) or nil}
+                    event=attack,spell=attack and clean(field(raw,"spell"),100) or nil,
+                    spellID=stealthKind and spellID or nil,stealthKind=stealthKind},raw)
                 out.serial=math.max(out.serial,seq)
             end
         end
@@ -353,6 +364,7 @@ function M.Initialize()
     M.db=M.Sanitize(S.db.rememberJournal~=false and S.db.memory or nil)
     M.data=M.db;S.db.memory=S.db.rememberJournal~=false and M.db or {}
     M.runtime={};M.live={};M.liveRevision=M.liveRevision+1;M.revision=M.revision+1;M.nextPrune=0
+    M.stealthRecent={}
 end
 local function ensure()
     if not M.db then M.Initialize() end
@@ -363,9 +375,9 @@ local function getOrCreate(name)
     if not p then p=profile(name,{});db.people[name]=p end
     return p
 end
-local function addEvent(kind,p,at,zone,action,sub)
+local function addEvent(kind,p,at,zone,action,sub,position)
     local db=ensure();db.serial=db.serial+1
-    local e={seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,subZone=subZone(zone,sub),stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action}
+    local e=mapPosition({seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,subZone=subZone(zone,sub),stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action},position)
     p.lastSeq=e.seq
     table.insert(db.events,1,e)
     local maximum=limits().events
@@ -443,6 +455,7 @@ function M.Update(records)
     local cap=limits()
     updatePresence(records,mono)
     local zone,sub=S.LocationSnapshot()
+    local position,captured
     local seen,activeNames={},{}
     local size -- Count only when a new identity actually needs admission.
     local noOrdinarySlot,noProtectedSlot=false,false
@@ -501,7 +514,8 @@ function M.Update(records)
                 p.encounters=p.encounters+1;p.encounterKnown=priorCount>0;p.encounterTargeted=false;p.encounterStart=now
                 if priorCount==0 then p.firstSeen=now;p.firstZone=zone;p.firstSubZone=sub end
                 r.previousEncounterAt=oldSeen;r.previousEncounterZone=oldZone;r.previousEncounterSubZone=oldSubZone
-                addEvent("encounter",p,now,zone,nil,sub);changed=true
+                if not captured then position=S.MapHistory and S.MapHistory.Capture();captured=true end
+                addEvent("encounter",p,now,zone,nil,sub,position);changed=true
             end
             if now then p.lastSeen=math.max(p.lastSeen or now,now) end
             if rememberZone(p,zone,sub) then changed=true end
@@ -782,6 +796,36 @@ function M.Attack(name,evidence)
     trim(db,wallNow());M.revision=M.revision+1
     return true
 end
+function M.RecordStealth(record,stealthKind,spellID)
+    -- The event owner validates the public caster. Persist only its factual
+    -- snapshot; no target lookup, encounter increment or social inference.
+    record=object(record);stealthKind=S.Text(stealthKind);spellID=S.Number(spellID)
+    local name=record and S.Text(field(record,"name"))
+    if not S.ValidName(name) or field(record,"active")~=true or field(record,"demo")==true
+        or not spellID or stealthSpells[spellID]~=stealthKind then return false end
+    local db=ensure();local mono=S.Now()
+    M.stealthRecent=M.stealthRecent or {}
+    for key,at in pairs(M.stealthRecent) do if mono<at or mono-at>30 then M.stealthRecent[key]=nil end end
+    local key=name..":"..spellID
+    local previous=M.stealthRecent[key]
+    if previous and mono>=previous and mono-previous<1 then return false end
+    local p=db.people[name]
+    if not p then
+        local size=0;for _ in pairs(db.people) do size=size+1 end
+        if reached(size,limits().people) then return false end
+        p=getOrCreate(name)
+    end
+    local zone,sub=S.LocationSnapshot()
+    local position=S.MapHistory and S.MapHistory.Capture()
+    local e=addEvent("stealth",p,wallNow(),zone,nil,sub,position)
+    e.stealthKind=stealthKind;e.spellID=spellID
+    e.class=normalizeClass(field(record,"class"));e.className=clean(field(record,"className"),48)
+    local level=S.Number(field(record,"level"))
+    e.level=level and level>=1 and level<=255 and math.floor(level) or nil
+    M.stealthRecent[key]=mono
+    trim(db,wallNow());M.revision=M.revision+1
+    return true
+end
 function M.Age(at)
     at=epoch(at)
     if not at then return L("время не записано") end
@@ -801,6 +845,7 @@ function M.DescribeEvent(e)
     local kind=S.Text(field(e,"kind"));local zone=location(field(e,"zone"),field(e,"subZone"))
     if kind=="encounter" then return L("Встреча")..(zone and (": "..zone) or L(" в неизвестной зоне")) end
     if kind=="target" then return L("Выбрал тебя целью") end
+    if kind=="stealth" then return L("Обнаружено применение скрытности") end
     if kind=="watch" then return L("Ты пометил игрока как опасного") end
     if kind=="unwatch" then return L("Ты снял метку опасности") end
     if kind=="note" then return field(e,"action")=="removed" and L("Ты удалил заметку") or L("Ты обновил заметку") end
@@ -818,6 +863,7 @@ function M.EventProvenance(e)
     local kind=S.Text(field(object(e),"kind"))
     if kind=="attack" then return L("Сохранённое подтверждение атаки") end
     if kind=="death" then return L("Подтверждённый источник смерти") end
+    if kind=="stealth" then return L("Событие скрытности клиента") end
     if kind=="note" or kind=="watch" or kind=="unwatch" then return L("Твоё действие") end
     if kind=="encounter" or kind=="target" then return L("Наблюдение клиента") end
     return L("Сохранённая запись")
@@ -844,7 +890,8 @@ local function episodesIndex()
     for i=#db.events,1,-1 do
         local e=db.events[i]
         local copy={seq=e.seq,name=e.name,kind=e.kind,at=e.at,zone=e.zone,subZone=e.subZone,stamp=e.stamp,
-            class=e.class,className=e.className,level=e.level,action=e.action,event=e.event,spell=e.spell}
+            class=e.class,className=e.className,level=e.level,action=e.action,event=e.event,spell=e.spell,
+            stealthKind=e.stealthKind,spellID=e.spellID,mapID=e.mapID,mapX=e.mapX,mapY=e.mapY}
         copy.provenance=M.EventProvenance(copy)
         local episode
         if e.kind=="encounter" then
@@ -877,6 +924,7 @@ local function episodesIndex()
             episode.title=M.DescribeEvent(episode.events[1])
             if episode.origin=="target" then episode.summary=L("Выбор тебя целью. Начало встречи не сохранилось; это не подтверждение атаки.")
             elseif episode.origin=="attack" then episode.summary=L("Сохранено действие против тебя. Кто начал бой и чем он закончился, эта запись не устанавливает.")
+            elseif episode.origin=="stealth" then episode.summary=L("Публичное применение способности. Оно не подтверждает нападение или продолжающееся присутствие.")
             elseif episode.origin=="death" then
                 local e=episode.events[1]
                 episode.summary=(e.source=="party_kill" and L("Точное событие убийства") or L("Подтверждённый отчёт о смерти"))

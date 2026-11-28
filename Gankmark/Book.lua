@@ -106,11 +106,12 @@ function B:Build()
     rect(root,34,16,11,11,{0.60,0.44,0.21,0.18},"ARTWORK")
     self.brand=label(root,"GANKMARK",61,14,160,20,17,C.light)
     self.subtitle=label(root,L("ПОЛЕВОЙ ЖУРНАЛ"),61,37,270,15,11,C.gold)
-    self.back=button(root,L("< К встречам"),278,20,128,function() B:Back() end,true)
-    self.reveal=button(root,L("Показать в списке"),278,20,128,function() B:RevealSelected() end,true)
-    self.tabDossier=button(root,L("Досье"),416,20,112,function() B:GoDossier(B.selected) end,true)
-    self.tabJournal=button(root,L("Встречи"),538,20,112,function() if B.returnView then B:Back() else B.mode="journal";B:ResetEvents();B:Render() end end,true)
-    self.tabStatistics=button(root,L("Статистика"),660,20,112,function() S.Command("stats") end,true)
+    self.back=button(root,L("< К встречам"),278,20,116,function() B:Back() end,true)
+    self.reveal=button(root,L("Показать в списке"),278,20,116,function() B:RevealSelected() end,true)
+    self.tabDossier=button(root,L("Досье"),400,20,82,function() B:GoDossier(B.selected) end,true)
+    self.tabJournal=button(root,L("Встречи"),488,20,90,function() if B.returnView then B:Back() else B.mode="journal";B:ResetEvents();B:Render() end end,true)
+    self.tabStatistics=button(root,L("Статистика"),584,20,110,function() S.Command("stats") end,true)
+    self.tabMap=button(root,L("Карта"),700,20,72,function() S.Command("map") end,true)
     self.close=button(root,"x",790,17,42,function() B:Hide() end,true)
     self.peopleArea=CreateFrame("Frame",nil,root);self.peopleArea:SetSize(246,508);self.peopleArea:SetPoint("TOPLEFT",root,"TOPLEFT",18,-64)
     self.peopleArea:EnableMouseWheel(true);self.peopleArea:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,true) end)
@@ -191,21 +192,33 @@ function B:Build()
         if body~="" then B:Tooltip(B.noteFrame,L("Личная пометка"),body) end
     end)
     self.noteFrame:SetScript("OnLeave",function() B:HideTooltip() end)
-    self.favorite=button(d,L("В избранное"),0,212,148,function() B:ToggleRelation("favorite",B.selected) end)
-    self.editTags=button(d,L("Метки"),156,212,104,function() B:OpenTags(B.selected) end)
-    self.editNote=button(d,L("Пометка"),268,212,132,function() B:EditNote() end)
-    self.copy=button(d,L("Копировать"),408,212,100,function()
+    self.favorite=button(d,L("В избранное"),0,212,124,function() B:ToggleRelation("favorite",B.selected) end)
+    self.editTags=button(d,L("Метки"),132,212,70,function() B:OpenTags(B.selected) end)
+    self.editNote=button(d,L("Пометка"),210,212,126,function() B:EditNote() end)
+    self.copy=button(d,L("Копировать"),344,212,94,function()
         if B.demo or not B.selected or not S.Memory.Export or not S.Panels.ShowCopy then return end
         local content=S.Memory.Export(B.selected)
         if content then S.Panels:ShowCopy(L("Досье: ")..B.selected,content) end
     end)
+    self.playerActions=button(d,L("Ещё"),446,212,62,function()
+        if not B.demo and B.selected and S.People then S.People.Open(B.selected) end
+    end)
+    self.playerActions:SetScript("OnEnter",function() B:Tooltip(B.playerActions,L("Действия с игроком"),L("Действия и уведомления")) end)
+    self.playerActions:SetScript("OnLeave",function() B:HideTooltip() end)
     self.periodAll=button(d,L("Всё время"),0,64,120,function() B.period="all";B:ResetEvents();B:Render() end)
     self.periodToday=button(d,L("Сегодня"),128,64,112,function() B.period="today";B:ResetEvents();B:Render() end)
     self.kindButtons={}
-    for i,item in ipairs({{"all",L("Все")},{"encounter",L("Встречи")},{"notes",L("Пометки")},{"target",L("Цель")},{"attack",L("Атаки")},{"death",L("Смерти")}}) do
+    local kindWidths={40,86,72,56,61,65,98}
+    local kindX=0
+    for i,item in ipairs({{"all",L("Все")},{"encounter",L("Встречи")},{"notes",L("Пометки")},{"target",L("Цель")},{"attack",L("Атаки")},{"death",L("Смерти")},{"stealth",L("Скрытность")}}) do
         local key=item[1]
-        local b=button(d,item[2],(i-1)*85,98,79,function() B.eventKind=key;B:ResetEvents();B:Render() end)
+        local b=button(d,item[2],kindX,98,kindWidths[i],function() B.eventKind=key;B:ResetEvents();B:Render() end)
+        kindX=kindX+kindWidths[i]+5
         self.kindButtons[key]=b
+        if key=="stealth" then
+            b:SetScript("OnEnter",function() B:Tooltip(b,L("Наблюдения скрытности"),L("Публично замеченные применения скрытности. Исчезновение игрока само по себе не создаёт запись.")) end)
+            b:SetScript("OnLeave",function() B:HideTooltip() end)
+        end
         if key=="target" or key=="attack" then
             b.tooltipHeading=key=="attack" and L("Сохранённая атака") or L("Выбрал тебя целью")
             b.tooltipBody=key=="attack" and L("Сохранённые вредоносные действия. Для старых записей имя твоего персонажа может быть неизвестно.") or L("Наблюдения выбора тебя целью. Сам по себе выбор цели не подтверждает атаку.")
@@ -931,10 +944,11 @@ function B:Render()
     if journal then
         self.identity:SetText(L("Хроника встреч"))
         self.meta:SetText(L("Эпизоды встреч и подтверждённые события"))
-        self.storyHit:Hide();self.relationsHit:Hide();self.favorite:Hide();self.editTags:Hide();self.reasonHit:Hide();self.presence:Hide();self.copy:Hide()
+        self.storyHit:Hide();self.relationsHit:Hide();self.favorite:Hide();self.editTags:Hide();self.reasonHit:Hide();self.presence:Hide();self.copy:Hide();self.playerActions:Hide()
         self.noteFrame:Hide();self.editNote:Hide();self.danger:Hide();self.timelineTitle:Hide();self.timelineRule:Hide()
     elseif p then
         self.storyHit:Show();self.relationsHit:Show();self.favorite:Show();self.editTags:Show();self.presence:Show();self.copy:Show();self.copy:SetAlpha(self.demo and 0.4 or 1)
+        self.playerActions:Show();self.playerActions:SetAlpha(self.demo and 0.4 or 1)
         self.identity:SetText(p.name)
         local details={S.ClassName and S.ClassName(p.class,p.className) or p.className or L("Класс пока неизвестен")}
         if p.level and p.level>0 then details[#details+1]=p.level..L(" ур.") end
@@ -944,12 +958,12 @@ function B:Render()
         local personal=self:GetNote(p.name)
         self.noteText:SetTextColor(unpack(personal~="" and C.ink or C.muted))
         self.noteText:SetText(self:CompactText(personal~="" and personal or L("Оставь личную пометку: где запомнился этот игрок и чего от него ждать."),2,480))
-        self.editNote.label:SetText(self.demo and L("Пример пометки") or (personal~="" and L("Изменить пометку") or L("Личная пометка")))
+        self.editNote.label:SetText(self.demo and L("Пример пометки") or (personal~="" and L("Править пометку") or L("Личная пометка")))
         self.danger.label:SetText(self.demo and L("Пример чёрного списка") or (watched(p.name) and L("Убрать из чёрного списка") or L("В чёрный список")))
         self.editNote:SetAlpha(self.demo and 0.65 or 1);self.danger:SetAlpha(self.demo and 0.65 or 1)
         self.noteFrame:Show();self.editNote:Show();self.danger:Show();self.timelineTitle:Show();self.timelineRule:Show()
     else
-        self.storyHit:Show();self.relationsHit:Hide();self.favorite:Hide();self.editTags:Hide();self.reasonHit:Hide();self.presence:Hide();self.copy:Hide()
+        self.storyHit:Show();self.relationsHit:Hide();self.favorite:Hide();self.editTags:Hide();self.reasonHit:Hide();self.presence:Hide();self.copy:Hide();self.playerActions:Hide()
         self.identity:SetText(restricted and L("Нет подходящих досье") or L("Первые следы впереди"))
         self.meta:SetText(L("Личный архив людей и встреч"))
         self:SetStory(restricted and L("Измени поиск или выбери Все. Личные заметки остаются на своих страницах.") or L("Продолжай путешествие. Журнал запомнит встречи, а твои заметки помогут узнать знакомое имя в следующий раз."))

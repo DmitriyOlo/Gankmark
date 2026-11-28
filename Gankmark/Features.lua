@@ -2,7 +2,7 @@ local _, S = ...
 local L=S.L or function(text) return text end
 local F = { journal = {}, cooldown = {}, maxJournal = 200, knownKillerGap = 60 }
 S.Features = F
-local kinds = {new="Обнаружен", ["return"]="Вернулся", target="Выбрал тебя целью", lost="Нет свежих данных", watch="Добавлен в чёрный список", unwatch="Удалён из чёрного списка", attack="Атака по тебе в открытом мире"}
+local kinds = {new="Обнаружен", ["return"]="Вернулся", target="Выбрал тебя целью", lost="Нет свежих данных", watch="Добавлен в чёрный список", unwatch="Удалён из чёрного списка", attack="Атака по тебе в открытом мире",stealth="Обнаружено применение скрытности"}
 function F.Initialize()
     F.journal=S.db.rememberJournal and S.db.journal or {}
     F.cooldown={}
@@ -177,7 +177,7 @@ local function historicalTime(value)
     if wall and at>wall then return nil end
     return at,S.Read(date,"%d.%m.%Y %H:%M",at)
 end
-function F.AlertContext(r,kind)
+function F.AlertContext(r,kind,includeArchive)
     local name=S.Text(r.name)
     if not S.ValidName(name) then name=nil end
     local context={name=name,id=S.Text(r.id),kind=kind,watched=F.IsWatched(r),targetsMe=r.targetsMe==true,
@@ -185,7 +185,7 @@ function F.AlertContext(r,kind)
     -- A queued banner names the observed player, never whichever row happens
     -- to occupy the same place when the user later opens its dossier.
     if not name then return nil,context end
-    local relations=not r.demo and F.RelationContext(name) or {tags={}}
+    local relations=includeArchive~=false and not r.demo and F.RelationContext(name) or {tags={}}
     context.relations=relations.tags;context.relationText=relations.text
     context.knownKiller=F.KnownKillerContext(r)
     context.knownKillerText=context.knownKiller and context.knownKiller.text or nil
@@ -195,7 +195,7 @@ function F.AlertContext(r,kind)
         local reason=S.Blacklist and S.Blacklist.Summary and S.Blacklist.Summary(name)
         context.reason=reason and (L("Сохранённая причина ЧС: ")..reason) or L("В твоём чёрном списке")
     end
-    if not context.note and S.Memory and S.Memory.Recollections then
+    if includeArchive~=false and not context.note and S.Memory and S.Memory.Recollections then
         for _,entry in ipairs(S.Memory.Recollections(name) or {}) do
             -- Recollections are newest first. Bind by exact full name even
             -- if an optional provider accidentally returns a wider list.
@@ -211,7 +211,7 @@ function F.AlertContext(r,kind)
     end
     -- Memory.Update captures these BEFORE writing this scan. Its Summary/Get
     -- already describe the new observation and cannot tell us the prior one.
-    local at,stamp=historicalTime(r.previousEncounterAt)
+    local at,stamp=historicalTime(includeArchive~=false and r.previousEncounterAt or nil)
     if at then
         local zone,subZone=S.LocationParts(r.previousEncounterZone,r.previousEncounterSubZone)
         local place=S.LocationText(zone,subZone)
@@ -233,7 +233,7 @@ function F.AlertContext(r,kind)
     context.detail=detail
     return detail,context
 end
-function F.Consume(events, alerts)
+function F.Consume(events, alerts, archiveReady)
     local candidates, now = {}, S.Now()
     local returning={}
     for _,e in ipairs(events) do if e.kind=="return" then returning[e.record.id or e.record.name or e.record]=true end end
@@ -266,7 +266,7 @@ function F.Consume(events, alerts)
         local memoryOnly=remembered and e.kind~="target" and not e.record.targetsMe and not F.IsWatched(e.record)
         local recallKey=memoryOnly and ("known:"..e.record.name) or nil
         local lastRecall=recallKey and F.cooldown[recallKey]
-        if F.Allows(e.record) and (not lastRecall or now-lastRecall>=F.knownKillerGap) then
+        if F.Allows(e.record) and (not S.People or S.People.AllowsAlert(e.record,e.kind)) and (not lastRecall or now-lastRecall>=F.knownKillerGap) then
             e.remembered=remembered;e.recallKey=recallKey
             local identity=remembered and ("name:"..e.record.name) or e.record.id or e.record.name or e.record
             if not identities[identity] then count=count+1;identities[identity]=true end
@@ -278,7 +278,7 @@ function F.Consume(events, alerts)
         local heading=best.kind=="target" and L("ЦЕЛЯТСЯ В ТЕБЯ") or (best.kind=="return" and L("ПРОТИВНИК ВЕРНУЛСЯ") or (F.IsWatched(r) and L("ОПАСНЫЙ ИГРОК РЯДОМ") or L("ОБНАРУЖЕН ПРОТИВНИК")))
         if best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
         elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading=L("ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ") end
-        local detail,context=F.AlertContext(r,best.kind)
+        local detail,context=F.AlertContext(r,best.kind,archiveReady)
         context.cohortCount=count
         local name=(r.name or L("Имя скрыто"))..(count>1 and (L(" / ещё ")..(count-1)) or "")
         S.Alert(false,heading,name,best.priority,detail,context)

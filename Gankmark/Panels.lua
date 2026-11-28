@@ -58,7 +58,10 @@ local function slider(parent,caption,x,y,width,minimum,maximum,command,suffix)
     function c:Commit()
         local value=rounded(bar:GetValue());self.dragging=false
         self.syncing=true;bar:SetValue(value);paint(value);self.syncing=false
-        if value~=self.committed then self.committed=value;S.Command(command.." "..value) end
+        if value~=self.committed then
+            self.committed=value
+            if type(command)=="function" then command(value) else S.Command(command.." "..value) end
+        end
     end
     -- Value changes only preview the number. One release produces one command,
     -- including in combat, where LayoutValue exposes the deferred selection.
@@ -76,7 +79,15 @@ function P:ScaleWindows()
     for _,f in ipairs(self.windows or {}) do
         f:SetScale(math.max(0.1,math.min(1,(w-24)/f.panelWidth,(h-24)/f.panelHeight)))
     end
-    if self.banner then self.banner:SetScale(math.max(0.1,math.min(1,(w-24)/420))) end
+    if self.banner then
+        if S.Alerts then S.Alerts:LayoutBanner(self.banner)
+        else self.banner:SetScale(math.max(0.1,math.min(1,(w-24)/420))) end
+    end
+end
+function P:RegisterPrimaryWindow(frame)
+    if not frame then return end
+    self.primaryWindows=self.primaryWindows or setmetatable({},{__mode="k"})
+    self.primaryWindows[frame]=true
 end
 function P:ActivatePrimaryWindow(active)
     -- Same-strata sibling windows do not form indivisible layer groups: their
@@ -85,8 +96,25 @@ function P:ActivatePrimaryWindow(active)
     for _,other in ipairs(self.windows or {}) do
         if other~=active and other.primaryPanel then other:Hide() end
     end
+    for other in pairs(self.primaryWindows or {}) do if other~=active then other:Hide() end end
     if S.Book and S.Book.root and S.Book.root~=active then S.Book:Hide() end
     if S.WhatsNew and S.WhatsNew.frame and S.WhatsNew.frame~=active then S.WhatsNew.frame:Hide() end
+end
+function P:SelectAlertSection(key)
+    self.activeAlertSection=key
+    for id,section in pairs(self.alertSections or {}) do
+        if id==key then section:Show() else section:Hide() end
+        self.alertSectionButtons[id]:SetActive(id==key)
+    end
+end
+function P:SyncAlerts()
+    if not self.alertScaleControl then return end
+    self.alertScaleControl:Sync((S.Number(S.db.alertScale) or 1)*100)
+    self.alertLock.label:SetText(S.db.alertLocked~=false and L("Баннер закреплён") or L("Баннер можно двигать"))
+    self.alertLock:SetActive(S.db.alertLocked~=false)
+    for category,control in pairs(self.categorySounds or {}) do
+        control.label:SetText(S.Alerts and S.Alerts:SoundLabel(category) or L("Короткий"))
+    end
 end
 local function window(title,width,height,overlay)
     P.windowSerial=(P.windowSerial or 0)+1
@@ -331,25 +359,70 @@ function P:BuildSettings()
     self:SelectWindowSection("size")
     t=self.tabs.alerts
     label(t,L("Только нужные предупреждения"),0,0,15)
-    self.profileAll=button(t,L("Все"),0,-38,128,function() S.Command("profile all") end)
-    self.profileDanger=button(t,L("Важные"),138,-38,128,function() S.Command("profile danger") end)
-    self.profileSilent=button(t,L("Без тревог"),276,-38,128,function() S.Command("profile silent") end)
-    self.profileStatus=label(t,"",0,-76,11,404)
-    label(t,L("Сначала выбор тебя целью; затем ручные метки и прежние убийцы. Краткие потери данных не тревожат."),0,-99,11,404)
-    self.sound=button(t,"",0,-150,196,function() S.Command("sound") end)
-    self.banners=button(t,"",208,-150,196,function() S.Command("banners") end)
-    self.channel=button(t,"",0,-190,196,function() S.Command("channel "..(S.db.soundChannel=="Master" and "SFX" or "Master")) end)
-    button(t,L("Проверить звук"),208,-190,196,function() S.Alert(true,L("ПРОВЕРКА ТРЕВОГИ"),"Gankmark",1) end)
-    self.soundStatus=label(t,"",0,-233,11,404)
-    button(t,L("Интервал -"),0,-264,196,function() S.Command("soundgap "..(S.db.soundGap-1)) end)
-    button(t,L("Интервал +"),208,-264,196,function() S.Command("soundgap "..(S.db.soundGap+1)) end)
-    self.snooze=button(t,L("Пауза на 5 минут"),0,-307,196,function() S.Command("snooze 5") end)
-    button(t,L("Продолжить тревоги"),208,-307,196,function() S.Command("snooze 0") end)
-    self.warnKnownKillers=checkbox(t,L("Предупреждать о прежних убийцах"),0,-347,404,function()
+    self.alertSections={};self.alertSectionButtons={}
+    for i,definition in ipairs({{"rules",L("Правила")},{"sounds",L("Звуки")},{"banner",L("Баннер")}}) do
+        local key=definition[1]
+        self.alertSectionButtons[key]=button(t,definition[2],(i-1)*138,-34,128,function() P:SelectAlertSection(key) end)
+        local page=CreateFrame("Frame",nil,t);page:SetSize(404,346);page:SetPoint("TOPLEFT",t,"TOPLEFT",0,-80)
+        self.alertSections[key]=page
+    end
+    section=self.alertSections.rules
+    self.profileAll=button(section,L("Все"),0,0,128,function() S.Command("profile all") end)
+    self.profileDanger=button(section,L("Важные"),138,0,128,function() S.Command("profile danger") end)
+    self.profileSilent=button(section,L("Без тревог"),276,0,128,function() S.Command("profile silent") end)
+    self.profileStatus=label(section,"",0,-39,11,404)
+    label(section,L("Сначала выбор тебя целью; затем ручные метки и прежние убийцы. Краткие потери данных не тревожат."),0,-66,11,404)
+    self.warnKnownKillers=checkbox(section,L("Предупреждать о прежних убийцах"),0,-126,404,function()
         S.db.warnKnownKillers=not S.db.warnKnownKillers
         S.Refresh();P:Sync()
     end)
-    label(t,L("Пауза глушит звук, баннеры и мигание. Список работает; тихий БГ имеет приоритет."),0,-380,11,404)
+    self.observeStealth=checkbox(section,L("Наблюдать публичные события скрытности"),0,-160,404,function()
+        S.db.observeStealth=not (S.db.observeStealth~=false);S.Refresh();P:Sync()
+    end)
+    self.warnStealth=checkbox(section,L("Предупреждать о замеченной скрытности"),0,-194,404,function()
+        S.db.warnStealth=not (S.db.warnStealth~=false);S.Refresh();P:Sync()
+    end)
+    self.snooze=button(section,L("Пауза на 5 минут"),0,-242,196,function() S.Command("snooze 5") end)
+    button(section,L("Продолжить тревоги"),208,-242,196,function() S.Command("snooze 0") end)
+    label(section,L("Пауза глушит звук, баннеры и мигание. Список работает; тихий БГ имеет приоритет."),0,-286,11,404)
+    section=self.alertSections.sounds
+    self.sound=button(section,"",0,0,196,function() S.Command("sound") end)
+    self.channel=button(section,"",208,0,196,function() S.Command("channel "..(S.db.soundChannel=="Master" and "SFX" or "Master")) end)
+    self.categorySounds={}
+    for i,definition in ipairs({{"new","Новый противник"},{"return","Повторная встреча"},{"watch","Метка или прежний убийца"},{"target","Выбрал тебя целью"},{"stealth","Замечена скрытность"},{"friendly","Знакомый союзник"}}) do
+        local category=definition[1];local y=-40-(i-1)*36
+        label(section,L(definition[2]),0,y-6,11,172)
+        self.categorySounds[category]=button(section,"",180,y,126,function()
+            if S.Alerts then S.Alerts:CycleSound(category);P:SyncAlerts() end
+        end)
+        button(section,L("Слушать"),316,y,88,function()
+            if S.Alerts then local ok=S.Alerts:PreviewSound(category);if not ok then S.Print(L("Звук недоступен или отключён. Проверь канал, громкость и паузу тревог.")) end end
+        end)
+    end
+    self.soundStatus=label(section,"",0,-258,11,404)
+    button(section,L("Интервал -"),0,-291,196,function() S.Command("soundgap "..(S.db.soundGap-1)) end)
+    button(section,L("Интервал +"),208,-291,196,function() S.Command("soundgap "..(S.db.soundGap+1)) end)
+    label(section,L("Отдельный звук для каждого события. «Без звука» сохраняет баннер."),0,-325,11,404)
+    section=self.alertSections.banner
+    self.banners=button(section,"",0,0,196,function() S.Command("banners") end)
+    self.alertLock=button(section,"",208,0,196,function()
+        S.db.alertLocked=not (S.db.alertLocked~=false)
+        if S.Alerts then S.Alerts:LayoutBanner(P.banner) end
+        P:SyncAlerts()
+    end)
+    self.alertPreview=button(section,L("Показать пример"),0,-46,196,function()
+        if S.Alerts then local ok=S.Alerts:PreviewBanner();if not ok then S.Print(L("Пример недоступен во время паузы или действующего предупреждения.")) end end
+    end)
+    self.alertReset=button(section,L("Сбросить баннер"),208,-46,196,function()
+        if S.Alerts then S.Alerts:ResetPlacement();P:SyncAlerts() end
+    end)
+    self.alertScaleControl=slider(section,L("Масштаб баннера"),0,-101,404,60,160,function(value)
+        if S.Alerts then S.Alerts:SetScale(value/100) end
+    end,"%")
+    label(section,L("Сними закрепление и перетащи пример за свободное место. Кнопка досье сохраняет своё действие."),0,-160,11,404)
+    label(section,L("Положение и масштаб баннера независимы от списка противников."),0,-230,11,404)
+    label(section,L("Пример скрывается через 30 секунд. Настоящее предупреждение заменит его."),0,-288,11,404)
+    self:SelectAlertSection("rules")
     t=self.tabs.blacklist
     label(t,L("Люди, которых ты запомнил"),0,0,15)
     label(t,L("Виделись, часто встречаетесь, выбирал тебя целью — метки из истории. Приятель, помогал и соперник — твои отметки в досье."),0,-30,11,404)
@@ -360,7 +433,8 @@ function P:BuildSettings()
     self.rememberDeaths=button(t,"",0,-180,404,function() S.Command("deaths");P:Sync() end)
     self.socialStatus=label(t,"",0,-222,12,404)
     self.socialDetail=label(t,"",0,-249,11,404)
-    self.openBlacklist=button(t,L("Ручной чёрный список"),0,-330,404,function() S.Book:Open(nil,true) end)
+    self.openBlacklist=button(t,L("Ручной чёрный список"),0,-330,196,function() S.Book:Open(nil,true) end)
+    self.openPeople=button(t,L("Уведомления об игроке"),208,-330,196,function() if S.People then S.People.Open() end end)
     label(t,L("История смерти может напомнить о прежнем убийце. Это не новая атака и не ЧС. Настройка — в разделе «Тревоги»."),0,-372,10,404)
     t=self.tabs.data
     label(t,L("Встречи и личные заметки"),0,0,15)
@@ -370,7 +444,8 @@ function P:BuildSettings()
     label(t,L("Наблюдения можно не сохранять. Личные записи, отношения, избранное и ручные метки сохраняются отдельно."),0,-125,11,404)
     self.archiveStatus=label(t,"",0,-166,12,404)
     self.archiveDetail=label(t,"",0,-186,11,404)
-    button(t,L("Заметка о текущей цели"),0,-224,404,function() S.Command("note") end)
+    button(t,L("Заметка о текущей цели"),0,-224,196,function() S.Command("note") end)
+    self.openMap=button(t,L("Карта встреч"),208,-224,196,function() if S.MapUI then S.MapUI:Open() end end)
     self.recollectionStatus=label(t,"",0,-260,11,404)
     self.retentionControl=slider(t,L("Память снимка"),0,-294,264,5,120,"retention",L(" с"))
     self.retentionStatus=self.retentionControl.value
@@ -456,6 +531,7 @@ function P:Sync()
     if not self.settings then return end
     self:SyncLanguage()
     self:SyncStorage()
+    self:SyncAlerts()
     local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
     self.settingsStatus:SetText(S.Context:Status()..(S.Context.visibilityPending and L(" / видимость изменится после боя") or ""))
     self.observation.label:SetText(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))
@@ -474,6 +550,8 @@ function P:Sync()
     self.minimapGapControl:Sync(S.db.minimapRadius)
     self.backgroundHelp:SetText(S.db.warnKnownKillers and L("В фоне видны ручные метки, те, кто выбрал тебя целью, и замеченные снова прежние убийцы. История не означает новую атаку.") or L("В фоне видны игроки с опасной меткой и те, кто выбрал тебя целью. Обычные встречи сохраняются в журнале."))
     self.warnKnownKillers:SetChecked(S.db.warnKnownKillers==true)
+    self.observeStealth:SetChecked(S.db.observeStealth~=false)
+    self.warnStealth:SetChecked(S.db.warnStealth~=false)
     self.sound.label:SetText(S.db.sound and L("Звук: вкл") or L("Звук: выкл"))
     self.compact.label:SetText(S.LayoutValue("compact") and L("Вид: компактный") or L("Вид: полный"))
     self.lock.label:SetText(S.db.locked and L("Окно закреплено") or L("Окно подвижно"))
@@ -750,6 +828,7 @@ function P:BannerTooltip()
         end
         line(data.reason)
         line(data.knownKillerText)
+        line(data.observationText)
         line(data.relationText)
         if data.note then line(L("Твоя заметка: ")..data.note) end
         if data.recollectionText then line(L("Твоя запись: ")..data.recollectionText) end
@@ -769,10 +848,19 @@ function P:OpenBannerDossier()
 end
 function P:Banner(heading,name,priority,detail,context)
     -- A dismissed/suppressed banner must not keep blocking lower priorities.
-    if self.banner and self.banner:IsShown() and self.bannerUntil and S.Now()<self.bannerUntil and priority<(self.bannerPriority or 0) then return end
+    if self.banner and self.banner:IsShown() and self.bannerUntil and S.Now()<self.bannerUntil and priority<(self.bannerPriority or 0) then return false end
     if not self.banner then
         local b=CreateFrame("Frame",nil,UIParent,"BackdropTemplate"); self.banner=b
         b:SetSize(420,98); b:SetPoint("TOP",UIParent,"TOP",0,-140); b:SetFrameStrata("HIGH"); b:EnableMouse(false);b:SetClampedToScreen(true)
+        b:SetMovable(true);b:RegisterForDrag("LeftButton")
+        b:SetScript("OnDragStart",function()
+            if S.db.alertLocked==false and not S.Context:Muted() then b.alertDragging=true;b:StartMoving() end
+        end)
+        b:SetScript("OnDragStop",function()
+            if not b.alertDragging then return end
+            b:StopMovingOrSizing();b.alertDragging=nil
+            if S.Alerts then S.Alerts:SaveBannerPosition(b);S.Alerts:LayoutBanner(b) end
+        end)
         b:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1}); b:SetBackdropColor(0.09,0.07,0.045,0.96); b:SetBackdropBorderColor(0.68,0.48,0.22,1)
         self.bannerTitle=label(b,"",12,-10,14,396); self.bannerName=label(b,"",12,-32,12,304); self.bannerName:SetWordWrap(false)
         self.bannerName:SetTextColor(1,0.94,0.81)
@@ -788,7 +876,11 @@ function P:Banner(heading,name,priority,detail,context)
             P:RefreshBannerAction()
         end)
         b:SetScript("OnHide",function()
-            P.bannerPinnedName=nil;P.bannerPriority=nil;P.bannerContext=nil
+            if b.alertDragging then
+                b:StopMovingOrSizing();b.alertDragging=nil
+                if S.Alerts then S.Alerts:SaveBannerPosition(b) end
+            end
+            P.bannerPinnedName=nil;P.bannerPriority=nil;P.bannerContext=nil;P.bannerPreview=nil
             if GameTooltip:GetOwner()==P.bannerOpen then GameTooltip:Hide() end
         end)
     end
@@ -796,7 +888,7 @@ function P:Banner(heading,name,priority,detail,context)
     context=S.Public(context)
     if type(context)=="table" and S.ValidName(context.name) then
         data={name=context.name,cohortCount=S.Number(context.cohortCount) or 1}
-        for _,key in ipairs({"reason","note","previousEncounterText","recollectionText","relationText","knownKillerText"}) do
+        for _,key in ipairs({"reason","note","previousEncounterText","recollectionText","relationText","knownKillerText","observationText"}) do
             local value=S.Text(context[key]);if value then data[key]=S.CleanText(value,1800,true) end
         end
         local recollection=S.Public(context.recollection)
@@ -815,15 +907,19 @@ function P:Banner(heading,name,priority,detail,context)
     self.bannerPrevious:SetText(previous or "")
     self.banner:SetHeight(previous and 98 or (text~="" and 78 or 58))
     self:RefreshBannerAction()
-    local width=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
-    self.banner:SetScale(math.max(0.1,math.min(1,(width-24)/420)))
+    if S.Alerts then S.Alerts:LayoutBanner(self.banner)
+    else
+        local width=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
+        self.banner:SetScale(math.max(0.1,math.min(1,(width-24)/420)))
+    end
     self.banner:Show()
     if GameTooltip:GetOwner()==self.bannerOpen and self.bannerPinnedName then self:BannerTooltip() end
+    return true
 end
 function P:Tick()
     if self.banner and self.banner:IsShown() then
         local reading=self.bannerPinnedName and self.bannerOpen:IsMouseOver() and S.Now()<(self.bannerStarted or 0)+12
-        if S.Context:Muted() or not S.db.banners or S.db.profile=="silent" or (not reading and S.Now()>=(self.bannerUntil or 0)) then self.banner:Hide() end
+        if S.Context:Muted() or (not self.bannerPreview and (not S.db.banners or S.db.profile=="silent")) or (not reading and not self.banner.alertDragging and S.Now()>=(self.bannerUntil or 0)) then self.banner:Hide() end
     end
     if self.settings and self.settings:IsShown() then self:Sync() end
     self:RefreshJournal()
@@ -878,6 +974,10 @@ function P:UpdateDiagnosis(force)
         L("Защищённый резерв строк: ")..tostring(S.UI.driverReady or false)..L(" / бой: ")..S.db.combatRows,
         L("Контекст: ")..S.Context:Status()..L(" / скрытие отложено: ")..tostring(S.Context.visibilityPending or false),
         L("Фоновый режим: ")..tostring(S.db.background)..L(" / масштаб: ")..math.floor(S.db.scale*100+0.5).."%"}
+    if S.Runtime and S.Runtime.Report then
+        local report=S.Text(S.Read(S.Runtime.Report))
+        if report then lines[#lines+1]=report end
+    end
     lines[#lines+1]=L("Автосворачивание: ")..(S.UI.collapseReady and (S.UI.collapsed and L("свёрнуто") or L("готово")) or L("обычное окно"))
     if S.UI.collapseFailure then lines[#lines+1]=L("Причина: ")..S.UI.collapseFailure end
     lines[#lines+1]=L("Фон: ")..tostring(S.db.background)..L(" / опасностей: ")..tostring(S.UI.backgroundThreatCount or 0)

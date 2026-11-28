@@ -105,7 +105,8 @@ function C.FromRecap(events,death)
     local name=fullName(source)
     if not name then return nil,"unknown_name" end
     return {id=death.id,name=name,at=death.at,zone=death.zone,subZone=death.subZone,source="death_recap",sourceGUID=source,
-        victimGUID=death.victimGUID,victimName=death.victimName,spell=S.CleanText(text(first,"spellName") or "",100)}
+        victimGUID=death.victimGUID,victimName=death.victimName,spell=S.CleanText(text(first,"spellName") or "",100),
+        mapID=death.mapID,mapX=death.mapX,mapY=death.mapY}
 end
 function C.Tick()
     local death=C.pending
@@ -167,10 +168,12 @@ function C.OnEvent(event)
     local now=S.Now()
     local name=S.FullName("player")
     local zone,subZone=S.LocationSnapshot()
+    local position=S.MapHistory and S.MapHistory.Capture()
     C.pending={id="death:"..victim..":"..at..":"..C.sameSecond,at=at,after=prior and prior+1,
         victimGUID=victim,victimName=S.ValidName(name) and name or nil,
         zone=zone,subZone=subZone,
         started=now,deadline=now+C.MAX_WAIT,nextTry=now+0.3,tries=0}
+    if position then C.pending.mapID=position.mapID;C.pending.mapX=position.mapX;C.pending.mapY=position.mapY end
     outcome("pending")
 end
 local descriptions={

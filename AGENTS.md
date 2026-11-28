@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.18.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.19.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,7 +14,7 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.18.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.19.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
@@ -29,14 +29,26 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - The default lost-observation memory is 60 seconds. Inactive snapshots leave the ordinary combat view and must not keep its empty panel expanded. Background mode must continue recording history while showing only qualifying current risks.
 - The minimap icon is shown by default, has a saved draggable position, and controls background mode without disabling observation. Header minimize must show the icon as a recovery route; icon visibility must not control scanning or saved records. Preserve the user's current observation setting.
 - Keep compact positioning, screen-edge placement, scale limits and readable journal text. A hidden panel must not leave invisible mouse interception. Preserve explicit deferred behavior when the client refuses a layout change in combat.
-- Main reading panels (settings, journal, statistics, archive, diagnostics and release news) are mutually exclusive on show; preserve note and dated-memory drafts when changing panels. Transient note/copy overlays are separate. The compact status must fit between the rendered brand and the sound button.
+- Main reading panels (settings, journal, statistics, event map, player actions, archive, diagnostics and release news) are mutually exclusive on show; preserve note and dated-memory drafts when changing panels. Transient note/copy overlays are separate. The compact status must fit between the rendered brand and the sound button.
 - Historical 0.13.1 screenshots show the roster, alerts, settings and journal and exposed overlap defects. New screenshots supplied for the 0.16.1 release show the native Russian journal, dossiers and all four statistics views. Keep this evidence scoped to the states shown; it does not establish full combat, saved-data, death-evidence or English-client correctness. The author explicitly selected the Release channel for 0.16.1; preserve that channel unless later work deliberately changes it.
+
+## Warnings and personal notification preferences
+
+- Public `UNIT_SPELLCAST_SUCCEEDED` events may establish Stealth, Prowl or Vanish only for the allowlisted spell IDs with an exact verified player identity. Never infer stealth from a removed nameplate. The short removal-race cache requires the same currently public GUID; recently reassigned unit tokens must not attribute delayed casts to the new player.
+- Keep `observeStealth` and `warnStealth` independent. A recorded stealth cast is neither an attack nor continued presence, does not increment encounter counts and never creates a manual danger tag. A fresh cast can produce a brief background alert without making a lost roster snapshot active.
+- Route automatic alerts through the shared delivery policy: category-specific sound choice, global sound toggle, silent profile, snooze, quiet battleground mode, duplicate limits and priority protection. An important escalation may bypass an ordinary sound interval; it must not bypass an explicit mute. Banner placement is independent from roster placement. Placement previews create no history, target changes or gameplay cooldowns.
+- Personal ordinary-notification muting is separate from factual collection and manual danger tags. Preserve timed and permanent preferences across updates; session muting expires at UI reload. Do not silently suppress current targeting, manual-watch or verified past-killer warnings as ordinary sightings.
+- Friendly-player reminders require explicit opt-in for an exact name and a current public friendly identity. They run only in ordinary roster mode with the All profile, obey per-name muting, and have a five-minute per-name cooldown. Do not automatically share notes, mark friends as enemies, or infer identities from partial names in context menus. Unsupported player menus keep the dossier/command fallback.
+- The minimap tooltip separates current observations from stale snapshots. Its current-risk reasons must come from current valid records; memory counts do not become evidence that someone remains nearby.
+- Runtime stage boundaries retain the first useful failure and retry at a bounded rate while independent stages can proceed. Never clear SavedVariables to recover a stage, hide a persistent failure, or claim retries guarantee native recovery.
 
 ## Location history
 
 - Persist optional `subZone` independently of `zone`; profiles have paired first/last fields. This is the observer's capture-time location, never proof of another player's exact position. Missing, empty or duplicate subzone labels remain absent. Never backfill old events with a new observation's place.
 - Crossing a zone/subzone boundary during continuous observation updates last location without creating an encounter. Deferred death evidence uses the snapshot captured on PLAYER_DEAD, not the later recap read location. Editing authored memories preserves their original date/place.
 - Statistics group subzones by the complete zone/subzone pair and keep legacy missing subzones explicit. Event subzones obey event retention; profile zone-list limits retain their existing meaning.
+- Event-map positions are optional capture-time snapshots of the observer: public map ID and bounded normalized coordinates. Deferred death evidence preserves the death-time snapshot. Never backfill old coordinates, plot a current opponent position from an old event, or present grouped event points as a live radar or zone-danger rating.
+- The event map reads retained encounter and confirmed-death records without changing them. Period and map filters must preserve unknown-location records as an explicit readable group. When map imagery is unavailable, retain the event list rather than inventing a background or pin position. Protect current user drafts when moving between map and dossier.
 
 ## Localization and release text
 
@@ -45,6 +57,7 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - `Gankmark/CHANGELOG.md` is the release-text source. `scripts/release_notes.py` generates `Gankmark/ReleaseNotes.lua` and combined / language-specific external notes. Regenerate the Lua data after changing the current release entry; the build rejects drift.
 - Release highlights open only on request. Mark a version read only when its news is opened; never interrupt login or combat with release popups.
 - Optional financial support belongs on the project website and distribution pages. Keep the addon free, with no paid features or in-game donation requests. Add real, verified support URLs only; never publish a placeholder funding link.
+- Product text describes Gankmark's own behavior without competitor comparisons or names. Preserve existing required third-party attribution and license notices. Earlier native screenshots are historical evidence, not validation of new 0.19.0 controls, sounds, stealth events or maps.
 
 ## Validate and release
 

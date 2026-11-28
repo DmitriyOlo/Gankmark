@@ -16,7 +16,7 @@ InCombatLockdown=function() return false end
 UnitCanAttack=function() return true end
 UnitDistanceSquared=function() return 100,true end
 local S={}
-for _,file in ipairs({"Compat","Locale","LocaleCore","LocaleBook","LocalePanels","LocaleRoster","LocaleStats","Range","Detection","Model","Features","Context","Memory","Statistics","Relations","SocialCapture","Blacklist"}) do
+for _,file in ipairs({"Compat","Locale","LocaleCore","LocaleBook","LocalePanels","LocaleRoster","LocaleStats","LocaleRuntime","LocaleAlerts","LocaleStealth","LocalePeople","LocaleMap","Range","Detection","Model","Features","Context","Memory","Statistics","Relations","SocialCapture","Blacklist"}) do
     assert(loadfile(base.."/"..file..".lua"))("Gankmark",S)
 end
 check(S.LocaleCode()=="ruRU","client locale used before saved preference")

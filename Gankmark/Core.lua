@@ -5,6 +5,11 @@ local plates, active = S.Detection.plates, false
 local state = S.Model.New()
 local tick, discovery, maintenance = 0, 0, 0
 local dirty=false
+local initializationStarted=false
+local function stage(name,fn,...)
+    if S.Runtime then return S.Runtime.Call(name,fn,...) end
+    return true,fn(...)
+end
 function S.RequestRefresh() dirty=true end
 S.phase="загрузка аддона"
 S.blockedActions={}
@@ -42,7 +47,8 @@ end
 local function plateList() S.Detection.Discover() end
 local function units() return S.Detection.Units(state.byId) end
 
-function S.Alert(force, heading, name, priority, detail, context)
+function S.Alert(force, heading, name, priority, detail, context, category)
+    if S.Alerts then return S.Alerts:Deliver(force,heading,name,priority,detail,context,category) end
     if S.Context:Muted() then return end
     if S.db.profile=="silent" and not force then return end
     local now = S.Now()
@@ -59,21 +65,34 @@ end
 function S.Refresh()
     if not active then return end
     dirty=false
-    S.Context:Update()
+    stage("context",S.Context.Update,S.Context)
     if not S.db.enabled then S.Model.Clear(state) end
-    local list, alerts, transitions = S.Model.Refresh(state, S.db.enabled and units() or {}, S.Now())
-    if S.SocialCapture then S.SocialCapture.Observe(list);S.SocialCapture.Tick() end
-    S.Memory.Update(list)
-    S.Features.Consume(transitions,alerts)
-    S.UI:Render(list)
-    S.Context:ApplyVisibility()
-    if S.Minimap then S.Minimap:Update() end
-    S.Panels:Tick()
-    S.Book:Tick()
-    if S.StatisticsUI then S.StatisticsUI:Tick() end
+    local ready,list,alerts,transitions=stage("model",function()
+        return S.Model.Refresh(state,S.db.enabled and units() or {},S.Now())
+    end)
+    if S.Minimap and S.Minimap.Observe then stage("minimap-observe",S.Minimap.Observe,S.Minimap,ready and list or {}) end
+    if ready then
+        if S.SocialCapture then
+            stage("death-observe",S.SocialCapture.Observe,list)
+            stage("death-capture",S.SocialCapture.Tick)
+        end
+        local recorded=stage("memory",S.Memory.Update,list)
+        if S.Stealth then stage("stealth-observe",S.Stealth.Observe,list) end
+        -- Fresh targeting/visibility facts remain useful even if the archive
+        -- stage failed. Skip only enrichment that depends on that write.
+        stage("features",S.Features.Consume,transitions,alerts,recorded)
+        stage("roster",S.UI.Render,S.UI,list)
+    end
+    stage("visibility",S.Context.ApplyVisibility,S.Context)
+    if S.People then stage("people",S.People.Tick) end
+    if S.Minimap then stage("minimap",S.Minimap.Update,S.Minimap) end
+    stage("panels",S.Panels.Tick,S.Panels)
+    stage("book",S.Book.Tick,S.Book)
+    if S.StatisticsUI then stage("statistics",S.StatisticsUI.Tick,S.StatisticsUI) end
+    if S.MapUI and S.MapUI.Tick then stage("map",S.MapUI.Tick,S.MapUI) end
 end
 
-local function initialize()
+local function initializeBody()
     if active then return end
     if S.Locale then S.Locale:Initialize(GankmarkDB) end
     S.phase="вход: проверка клиента"
@@ -104,22 +123,34 @@ local function initialize()
     S.Features.Initialize()
     if S.Relations then S.Relations.Initialize() end
     S.Memory.Initialize()
+    if S.Stealth then stage("stealth-init",S.Stealth.Initialize) end
     S.Context:Update()
     S.phase="вход: сохранённые отношения"
     S.Blacklist.Initialize()
     if S.SocialCapture then S.SocialCapture.Initialize() end
-    active = true
+    if S.People then stage("people-init",S.People.Initialize) end
     S.phase="вход: дистанция"
-    S.Range.Rebuild()
+    stage("range-init",S.Range.Rebuild)
     S.phase="вход: пластины"
-    if S.db.managePlates then S.Detection.Configure() end
-    plateList()
+    if S.db.managePlates then stage("plates-config",S.Detection.Configure) end
+    stage("plates",plateList)
     S.phase="вход: интерфейс"
     S.UI:Build()
-    if S.Minimap then S.Minimap:Build() end
+    if S.Minimap then stage("minimap-build",S.Minimap.Build,S.Minimap) end
+    active = true
     S.Print("v" .. S.VERSION .. L(". /gankmark - настройки. MAX - запрос дальности клиента; пропавшие хранятся ")..S.db.retention..L(" с."))
     S.Refresh()
     S.phase="работа"
+end
+local function initialize()
+    if initializationStarted then return end
+    initializationStarted=true
+    local ok=stage("startup",initializeBody)
+    if not ok then
+        active=false
+        S.startupError=L("Запуск не завершён. Данные сохранены; после проверки ошибки выполни /reload.")
+        S.Print(S.startupError)
+    end
 end
 
 local function getCVar(name)
@@ -128,6 +159,7 @@ local function getCVar(name)
 end
 
 local function debugReport()
+    if S.Runtime then S.Print(S.Runtime.Report()) end
     S.Print("v" .. S.VERSION .. L(" | клиент ") .. (S.clientVersion or "?") .. " (" .. (S.clientBuild or "?") .. L(") | бой=") .. tostring(S.Combat()))
     S.Print(L("Активных=") .. state.activeCount .. L("; пропавших=") .. state.staleCount .. L("; всего=") .. #state.list .. L(" | кнопок=") .. S.Click.built .. L(" | ошибка=") .. tostring(S.Click.reason or L("нет")))
     S.Print("nameplateShowEnemies=" .. tostring(getCVar("nameplateShowEnemies")) .. "; nameplateShowAll=" .. tostring(getCVar("nameplateShowAll")))
@@ -206,10 +238,16 @@ function S.OpenCurrentPerson()
 end
 
 function S.Command(message)
-    if not active then S.Print(S.startupError or L("Ожидается загрузка подходящего клиента Forever.")); return end
     local command, value = (message or ""):match("^%s*(%S*)%s*(.-)%s*$")
     command = (command or ""):lower()
+    if not active then
+        S.Print(S.startupError or L("Ожидается загрузка подходящего клиента Forever."))
+        if (command=="diagnose" or command=="debug") and S.Runtime then S.Print(S.Runtime.Report()) end
+        return
+    end
     if command == "" or command == "settings" then S.Panels:ToggleSettings(); return
+    elseif command=="map" then if S.MapUI then S.MapUI:Open() end;return
+    elseif command=="player" then if S.People then S.People.Open(value~="" and value or nil) end;return
     elseif command == "minimize" then
         S.db.minimap=true
         -- Minimize changes presentation only. Detection and personal records
@@ -402,6 +440,7 @@ function S.Command(message)
         S.Print(L("book - полевой журнал; dossier Имя - досье; booktest - пример журнала; archive - технический архив прежних версий"))
         S.Print(L("stats — статистика встреч: классы, уровни, локации и активность"))
         S.Print(L("news — что нового; language auto|ru|en — язык интерфейса"))
+        S.Print(L("map — карта личных событий; player [Имя] — действия и уведомления игрока"))
         S.Print(L("person — досье текущей цели; favorites — избранное; favorite Имя — переключить избранное; tags — отношения; deaths on|off — память PvP"))
         S.Print(L("knownkillers on|off — предупреждать при новой встрече с подтверждённым прежним убийцей"))
         S.Print(L("ЛКМ - цель; ПКМ - опасный; колесо - страницы. Статусы БЛИЖЕ / ДАЛЬШЕ показывают изменение расстояния. Под курсором порядок удерживается."))
@@ -415,7 +454,7 @@ SLASH_GANKMARK1 = "/gankmark"
 SLASH_GANKMARK2 = "/fsentry" -- compatibility alias for existing keybinds/macros
 SlashCmdList.GANKMARK = S.Command
 
-events:SetScript("OnEvent", function(_, event, arg1, arg2)
+events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
     -- Startup can trigger forbidden actions before active=true. Always record
     -- the exact operation first; otherwise the most useful diagnostic is lost.
     if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then blockedAction(event,arg1,arg2);return
@@ -423,7 +462,8 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         if arg1 == addonName and IsLoggedIn and IsLoggedIn() then initialize() end
     elseif event == "PLAYER_LOGIN" then initialize()
     elseif not active then return end
-    if active and S.SocialCapture then S.SocialCapture.OnEvent(event,arg1,arg2) end
+    if active and S.SocialCapture then stage("death-events",S.SocialCapture.OnEvent,event,arg1,arg2) end
+    if active and S.Stealth then stage("stealth-events",S.Stealth.OnEvent,event,arg1,arg2,arg3) end
     if event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
         dirty=true
     elseif event == "NAME_PLATE_UNIT_ADDED" then
@@ -466,20 +506,22 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         S.UI:Layout()
         if S.Book.root then S.Book:Scale() end
         S.Panels:ScaleWindows()
+        if S.MapUI and S.MapUI.Scale then stage("map-scale",S.MapUI.Scale,S.MapUI) end
+        if S.People and S.People.Scale then stage("people-scale",S.People.Scale) end
         S.UI:BlockAll()
         for _, row in pairs(S.Click.rows) do row.calibrated = false end
         S.Click:RefreshCalibration()
     else dirty=true end
 end)
 
-for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SPELLS_CHANGED" }) do
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED" }) do
     pcall(events.RegisterEvent, events, event)
 end
 
 events:SetScript("OnUpdate", function(_, elapsed)
     if not active then return end
     if not S.Combat() and not S.Click.failed then
-        S.UI:Build()
+        stage("roster-build",S.UI.Build,S.UI)
         -- Spread protected tooltip construction across frames to avoid a login hitch.
         if S.UI.root then
             for i = 1, math.max(S.db.rows,S.db.combatRows) do
@@ -494,7 +536,7 @@ events:SetScript("OnUpdate", function(_, elapsed)
     tick, discovery, maintenance = tick + elapsed, discovery + elapsed, maintenance + elapsed
     if discovery >= 0.5 then
         discovery = 0
-        if S.db.enabled then plateList() end
+        if S.db.enabled then stage("plates",plateList) end
         S.platesWarning = getCVar("nameplateShowEnemies") ~= "1" or getCVar("nameplateShowAll") ~= "1"
     end
     if maintenance >= 3 then

@@ -620,7 +620,26 @@ do
 end
 UIParent:SetSize(800,600);B:Open(nil,false);check(B.root.scale<1 and 860*B.root.scale<=768 and 592*B.root.scale<=568,"small viewport fits all controls")
 B.grip.scripts.OnDragStart();check(B.root.moving,"cover drag begins");B.grip.scripts.OnDragStop();check(not B.root.moving,"cover drag ends")
+-- The new dossier action must not leak into chronology rows. Fictional demo
+-- identities can illustrate the control but must never reach player settings.
+do
+    local previous,opened=S.People,{}
+    S.People={Open=function(name) opened[#opened+1]=name end}
+    B:Open("Scout 1")
+    check(B.playerActions:IsShown() and B.playerActions.alpha==1,"More is visible and active in a normal selected dossier")
+    click(B.playerActions)
+    check(#opened==1 and opened[1]=="Scout 1","More opens actions for the exact selected dossier identity")
+    B:Open(nil,false)
+    check(B.mode=="journal" and not B.playerActions:IsShown(),"More stays hidden in the journal even when a dossier selection is retained")
+    B:Demo();click(B.playerActions)
+    check(#opened==1 and B.playerActions.alpha<1,"demo More is visibly inactive and cannot open fictional player settings")
+    B:Open("Scout 2");click(B.playerActions)
+    check(#opened==2 and opened[2]=="Scout 2" and B.playerActions:IsShown(),"returning from demo restores actionable More for the newly selected real name")
+    S.People=previous
+end
 people={};events={};episodeFeed={};B.selected=nil;B:Open(nil,false)
 check(B.emptyPeople.text~="" and B.timelineHelp.text~="" and not B.eventRows[1]:IsShown(),"empty archive has helpful states")
+B.mode="dossier";B:Render()
+check(not B.playerActions:IsShown() and B.selected==nil,"an empty dossier has no invisible or misleading More action")
 click(B.close);check(not B.root:IsShown(),"close control hides folio")
 print("Book: "..checks.." checks passed")

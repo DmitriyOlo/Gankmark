@@ -1,0 +1,21 @@
+local _,S=...
+S.RegisterLocale({
+    ["Неизвестная ошибка"]="Unknown error",
+    ["Ошибка модуля: "]="Module error: ",
+    [". Подробности: /gankmark diagnose. Данные не сбрасывались."]=". Details: /gankmark diagnose. Your data was not reset.",
+    ["Восстановлен"]="Recovered",
+    ["повторов: "]="occurrences: ",
+    ["Ошибок модулей не зарегистрировано."]="No module errors recorded.",
+    ["Запуск не завершён. Данные сохранены; после проверки ошибки выполни /reload."]="Startup did not finish. Your data is retained; review the error, then use /reload.",
+    ["map — карта личных событий; player [Имя] — действия и уведомления игрока"]="map - personal event map; player [Name] - player actions and notifications",
+    ["Наблюдения скрытности"]="Stealth observations",
+    ["Скрытность"]="Stealth",
+    ["Публично замеченные применения скрытности. Исчезновение игрока само по себе не создаёт запись."]="Publicly observed stealth casts. A player disappearing alone does not create a record.",
+    ["Действия с игроком"]="Player actions",
+    ["Ещё"]="More",
+    ["Действия и уведомления"]="Actions and notifications",
+    ["Карта"]="Map",
+    ["Править пометку"]="Edit note",
+    ["Ошибка"]="Error",
+    ["Ещё записей: %d. Полная история — в досье."]="More records: %d. Full history is in the dossier.",
+})

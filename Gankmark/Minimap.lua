@@ -47,6 +47,40 @@ end
 function M:HideTooltip()
     if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==self.button then GameTooltip:Hide() end
 end
+function M:Observe(records)
+    records=S.Public(records)
+    self.observedRecords=type(records)=="table" and records or {}
+end
+function M:Summary()
+    local result={active=0,stale=0,important=0,names={}}
+    if not S.db or not S.db.enabled then return result end
+    local unique={}
+    -- Current detection remains authoritative even when roster rendering is
+    -- temporarily unavailable. An explicit empty observation clears certainty.
+    for _,raw in ipairs(self.observedRecords or (S.UI and S.UI.fullRecords) or {}) do
+        local r=S.Public(raw)
+        if type(r)=="table" and S.Public(r.demo)~=true then
+            local name=S.Text(r.name)
+            if S.ValidName(name) and (not unique[name] or S.Public(r.active)==true) then unique[name]=r end
+        end
+    end
+    for name,r in pairs(unique) do
+        if S.Public(r.active)==true then
+            result.active=result.active+1
+            local priority,reason=0,nil
+            if S.Public(r.targetsMe)==true then priority,reason=3,"Сейчас выбрал тебя целью"
+            elseif S.Features and S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) then priority,reason=2,"Подтверждённый убийца из истории"
+            elseif S.Features and S.Features.IsWatched and S.Features.IsWatched(r) then priority,reason=1,"Твоя опасная метка" end
+            if reason then
+                result.important=result.important+1
+                result.names[#result.names+1]={name=name,priority=priority,reason=reason}
+                table.sort(result.names,function(a,b) if a.priority~=b.priority then return a.priority>b.priority end;return a.name<b.name end)
+                if #result.names>3 then table.remove(result.names) end
+            end
+        else result.stale=result.stale+1 end
+    end
+    return result
+end
 function M:Tooltip()
     if not self.button or not GameTooltip or not S.db then return end
     local tip=GameTooltip
@@ -57,6 +91,14 @@ function M:Tooltip()
     if restriction then tip:AddLine(restriction,0.96,0.67,0.34,true) end
     if S.db.background and S.db.enabled then
         tip:AddLine(L("Наблюдение и журнал продолжают работать."),0.75,0.71,0.62,true)
+    end
+    if S.db.enabled then
+        local summary=self:Summary()
+        tip:AddLine(L("Сейчас наблюдаем: ")..summary.active..L(" / старых снимков: ")..summary.stale,0.92,0.87,0.75,true)
+        tip:AddLine(L("Сейчас требуют внимания: ")..summary.important,summary.important>0 and 1 or 0.75,0.73,0.46,true)
+        for _,entry in ipairs(summary.names) do tip:AddLine(entry.name.." — "..L(entry.reason),1,0.78,0.52,true) end
+        if summary.important>#summary.names then tip:AddLine(L("Ещё важных имён: ")..(summary.important-#summary.names),0.85,0.78,0.62,true) end
+        if summary.stale>0 then tip:AddLine(L("Снимки — прошлые данные, а не присутствие рядом."),0.75,0.71,0.62,true) end
     end
     tip:AddLine(S.db.background and L("ЛКМ: вернуть обычный список") or L("ЛКМ: свернуть в фон"),1,0.87,0.60,true)
     tip:AddLine(L("ПКМ: настройки / Shift+ЛКМ: журнал"),0.92,0.87,0.75,true)
@@ -161,9 +203,14 @@ function M:Update()
     if not b:IsShown() then b:Show() end
     local mode=not S.db.enabled and "off" or S.db.background and "background" or "list"
     local restriction=restrictionStatus()
-    if mode~=self.mode or restriction~=self.restriction then
-        self.mode,self.restriction=mode,restriction
+    local summary=self:Summary()
+    local parts={tostring(summary.active),tostring(summary.stale),tostring(summary.important)}
+    for _,entry in ipairs(summary.names) do parts[#parts+1]=entry.name..":"..entry.priority end
+    local signature=table.concat(parts,"|")
+    if mode~=self.mode or restriction~=self.restriction or signature~=self.summarySignature then
+        self.mode,self.restriction,self.summarySignature=mode,restriction,signature
         if mode=="off" then self.dot:SetVertexColor(0.45,0.43,0.38)
+        elseif summary.important>0 and not restriction then self.dot:SetVertexColor(1,0.35,0.12)
         elseif mode=="background" then self.dot:SetVertexColor(0.90,0.65,0.23)
         else self.dot:SetVertexColor(0.73,0.20,0.12) end
         if S.Read(GameTooltip and GameTooltip.GetOwner,GameTooltip)==b then self:Tooltip() end

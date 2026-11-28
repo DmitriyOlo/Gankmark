@@ -3,7 +3,7 @@
 ## Notes: Enemy roster, relationship tags, favorites, dossiers and encounter memories. /gankmark
 ## Notes-ruRU: Противники рядом, отношения, избранное, досье, эпизоды встреч и личные записи. /gankmark
 ## Author: cybersecurity
-## Version: 0.18.0
+## Version: 0.19.0
 ## SavedVariables: GankmarkDB
 
 Compat.lua
@@ -13,22 +13,33 @@ LocaleBook.lua
 LocalePanels.lua
 LocaleRoster.lua
 LocaleStats.lua
+LocaleRuntime.lua
+LocaleAlerts.lua
+LocaleStealth.lua
+LocalePeople.lua
+LocaleMap.lua
+Runtime.lua
 Health.lua
 Range.lua
 Detection.lua
 Model.lua
 Features.lua
 Context.lua
+Alerts.lua
+Map.lua
 Memory.lua
 Statistics.lua
 Relations.lua
 SocialCapture.lua
+Stealth.lua
 Blacklist.lua
 CombatClick.lua
 UI.lua
 Panels.lua
 Book.lua
 StatisticsUI.lua
+MapUI.lua
+People.lua
 Minimap.lua
 ReleaseNotes.lua
 WhatsNew.lua

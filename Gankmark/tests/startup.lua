@@ -4,19 +4,26 @@ local base=arg and arg[1] or "."
 local checks=0
 local function check(condition,message) assert(condition,message);checks=checks+1 end
 local wall=1800000000
-local function boot(current,legacy,bridge,loggedIn)
-    local messages,counts={}, {build=0,refresh=0,configure=0,range=0,probes=0}
+local function boot(current,legacy,bridge,loggedIn,options)
+    options=options or {}
+    local messages,counts={}, {build=0,refresh=0,configure=0,range=0,probes=0,memory=0,minimap=0,features=0,banners=0}
+    local mono=100
     local env=setmetatable({GankmarkDB=current,ForeverSentryDB=legacy,GankmarkLegacyBridge=bridge}, {__index=_G})
     env._G=env
     env.GetBuildInfo=function() return "1.60.1","71037","test",16001 end
     env.IsLoggedIn=function() return loggedIn==true end
-    env.GetTime=function() return 100 end
+    env.GetTime=function() return mono end
     env.GetServerTime=function() return wall end
     env.time=env.GetServerTime;env.date=os.date
     env.InCombatLockdown=function() return false end
     env.IsInInstance=function() return false,"none" end
     env.GetRealZoneText=function() return "Тестовая зона" end
-    env.UnitGUID=function(unit) return unit=="player" and "Player-1-SELF" or nil end
+    env.UnitGUID=function(unit) return unit=="player" and "Player-1-SELF" or options.observeTarget and unit=="target" and "Player-1-OTHER" or nil end
+    env.UnitName=function(unit) return options.observeTarget and unit=="target" and "Observed Opponent" or nil end
+    env.UnitExists=function(unit) return options.observeTarget and unit=="target" or false end
+    env.UnitIsPlayer=env.UnitExists;env.UnitIsVisible=env.UnitExists
+    env.UnitIsUnit=function(a,b) return options.observeTarget and a=="targettarget" and b=="player" or false end
+    env.UnitFactionGroup=function(unit) return unit=="player" and "Alliance" or "Horde" end
     env.SlashCmdList={}
     env.DEFAULT_CHAT_FRAME={AddMessage=function(_,message) messages[#messages+1]=message end}
     local function unsupportedProbe()
@@ -34,19 +41,44 @@ local function boot(current,legacy,bridge,loggedIn)
     local function load(name)
         local chunk=assert(loadfile(base.."/"..name..".lua"));setfenv(chunk,env);chunk("Gankmark",S)
     end
-    for _,name in ipairs({"Compat","Model","Features","Context","Memory","Relations","Blacklist"}) do load(name) end
-    S.Detection={plates={},Discover=function() end,Units=function() return {} end,
-        Configure=function() counts.configure=counts.configure+1 end}
-    S.Range={Rebuild=function() counts.range=counts.range+1 end}
-    S.UI={Build=function() counts.build=counts.build+1 end,
-        Render=function() counts.refresh=counts.refresh+1 end}
-    S.Panels={Tick=function() end,Sync=function() end}
+    for _,name in ipairs({"Compat","Runtime","Model","Features","Context","Memory","Relations","Blacklist"}) do load(name) end
+    local memoryUpdate=S.Memory.Update
+    S.Memory.Update=function(list)
+        counts.memory=counts.memory+1
+        if options.failMemory then error("injected capture failure") end
+        return memoryUpdate(list)
+    end
+    local consume=S.Features.Consume
+    S.Features.Consume=function(...)
+        counts.features=counts.features+1;return consume(...)
+    end
+    S.Detection={plates={},Discover=function() end,Units=function() return options.observeTarget and {"target"} or {} end,
+        Configure=function() counts.configure=counts.configure+1 end,Source=function() return "target" end,sourcePriority={target=1}}
+    S.Range={Rebuild=function() counts.range=counts.range+1 end,Get=function() end}
+    S.Health={Sample=function() end}
+    S.UI={Build=function()
+            counts.build=counts.build+1
+            if options.failBuild then error("injected initial UI construction failure") end
+        end,
+        Render=function()
+            counts.refresh=counts.refresh+1
+            if options.failRender then error("injected roster render failure") end
+        end}
+    S.Panels={Tick=function() end,Sync=function() end,Banner=function(_,heading,name,priority)
+        counts.banners=counts.banners+1;counts.lastBannerPriority=priority;counts.lastBannerName=name
+    end}
     S.Book={Tick=function() end}
     S.Click={failed=true,built=0}
+    if options.failMinimap then
+        S.Minimap={Build=function() end,Update=function()
+            counts.minimap=counts.minimap+1;error("injected optional minimap failure")
+        end}
+    end
     load("Core")
     local frame=S.TestHooks.eventFrame
     local function event(name,first,second) frame.scripts.OnEvent(frame,name,first,second) end
-    return {S=S,env=env,counts=counts,messages=messages,event=event,frame=frame}
+    return {S=S,env=env,counts=counts,messages=messages,event=event,frame=frame,
+        advance=function(seconds) mono=mono+seconds end}
 end
 
 local fresh=boot()
@@ -131,5 +163,69 @@ for _,invalid in ipairs({false,true,7,"damaged"}) do
     broken.event("PLAYER_ENTERING_WORLD")
     check(broken.env.GankmarkDB==invalid and broken.counts.refresh==0 and broken.counts.probes==0,"updates and world events remain inactive after invalid data")
 end
+
+-- A failed essential UI build must not leave a half-active scanner or repeat
+-- initialization against a database that already contains this session's data.
+local failedUI=boot({notes={["Сохранённый Игрок"]="Не терять"}},nil,nil,false,{failBuild=true})
+local started,startError=pcall(failedUI.event,"PLAYER_LOGIN")
+check(started,"initial UI failure is reported without escaping the event handler: "..tostring(startError))
+check(failedUI.S.startupError~=nil and failedUI.counts.build==1,"essential UI failure leaves an explicit inactive startup error")
+check(failedUI.S.db.notes["Сохранённый Игрок"]=="Не терять","UI startup failure keeps saved authored data")
+local partialDB=failedUI.S.db
+partialDB.notes["После Ошибки"]="Сохраняется"
+failedUI.event("PLAYER_LOGIN");failedUI.event("ADDON_LOADED","Gankmark")
+check(failedUI.S.db==partialDB and failedUI.env.GankmarkDB==partialDB and failedUI.counts.build==1,"duplicate login cannot restart a partial initialization")
+failedUI.frame.scripts.OnUpdate(failedUI.frame,1)
+check(failedUI.counts.refresh==0 and partialDB.notes["После Ошибки"]=="Сохраняется","partial initialization does not activate update/render or reset data")
+
+-- A cosmetic optional-module error must not stop capture, and a fast scan loop
+-- must not turn the same failure into hundreds of chat messages or retries.
+local degraded=boot({notes={["Сохранённый Игрок"]="Не терять"}},nil,nil,false,{failMinimap=true})
+check(pcall(degraded.event,"PLAYER_LOGIN"),"optional minimap failure does not escape startup")
+check(degraded.S.startupError==nil and degraded.counts.memory==1 and degraded.counts.refresh==1,"optional failure keeps essential runtime active")
+local baselineMessages=#degraded.messages
+for _=1,15 do degraded.S.Refresh() end
+check(degraded.counts.memory==16 and degraded.counts.refresh==16,"recording and roster updates continue despite optional failure")
+check(degraded.counts.minimap==1 and #degraded.messages==baselineMessages,"repeated optional failure is throttled and does not spam chat")
+degraded.advance(6);degraded.S.Refresh()
+check(degraded.counts.minimap==2 and degraded.counts.memory==17,"optional stage is retried after its backoff without interrupting recording")
+check(#degraded.messages==baselineMessages and degraded.S.db.notes["Сохранённый Игрок"]=="Не терять","retry preserves notes and does not repeat the first-error notice")
+
+local brokenRenderer=boot(nil,nil,nil,false,{failRender=true})
+check(pcall(brokenRenderer.event,"PLAYER_LOGIN"),"render failure is isolated after the required UI construction")
+local captured=brokenRenderer.counts.memory
+brokenRenderer.S.Refresh()
+check(brokenRenderer.counts.memory==captured+1,"a failed render stage does not suppress the next capture cycle")
+
+local captureOptions={failMemory=true,observeTarget=true}
+local brokenCapture=boot(nil,nil,nil,false,captureOptions)
+check(pcall(brokenCapture.event,"PLAYER_LOGIN"),"capture failure does not escape the event handler")
+check(brokenCapture.counts.memory==1 and brokenCapture.counts.features==1,"failed archive capture does not suppress fresh live alert processing")
+check(brokenCapture.counts.banners==1 and brokenCapture.counts.lastBannerPriority==5
+    and brokenCapture.counts.lastBannerName=="Observed Opponent","the real model targeting transition still reaches a live banner during capture failure")
+captureOptions.failMemory=false
+brokenCapture.S.Refresh()
+check(brokenCapture.counts.memory==1 and brokenCapture.counts.features==2,"capture backoff keeps live observation policy available")
+brokenCapture.advance(6);brokenCapture.S.Refresh()
+check(brokenCapture.counts.memory==2 and brokenCapture.counts.features==3,"capture recovery resumes enrichment without interrupting live policy")
+
+local runtime=fresh.S.Runtime
+local callCount=0
+local runtimeMessages=#fresh.messages
+local function injectedFailure() callCount=callCount+1;error("first useful fault") end
+local ok=runtime.Call("fixture",injectedFailure)
+check(not ok and callCount==1 and runtime.failures.fixture.count==1,"runtime records the first failing attempt")
+local firstMessage=runtime.failures.fixture.message
+ok=runtime.Call("fixture",injectedFailure)
+check(not ok and callCount==1 and runtime.failures.fixture.count==1,"backoff does not count calls which were never executed")
+fresh.advance(6)
+runtime.Call("fixture",function() error("later less useful fault") end)
+check(runtime.failures.fixture.count==2 and runtime.failures.fixture.message==firstMessage,"later failures preserve the first diagnostic and update attempts")
+check(#fresh.messages==runtimeMessages+1,"one stage emits a single first-error notice")
+fresh.advance(6)
+local recovered,a,b,c=runtime.Call("fixture",function() return "a",nil,"c" end)
+check(recovered and a=="a" and b==nil and c=="c","runtime boundaries preserve meaningful return values including holes")
+check(runtime.failures.fixture.recovered and runtime.failures.fixture.recoveredAt~=nil,"successful retry is visible as recovered in diagnostics")
+check(runtime.Call("fixture",function() return true end),"a recovered stage immediately resumes ordinary calls")
 
 print("PASS startup: "..checks.." assertions; Core events and saved-data providers simulated, native client loading untested.")

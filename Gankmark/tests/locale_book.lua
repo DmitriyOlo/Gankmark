@@ -24,6 +24,8 @@ GetLocale=function() return "ruRU" end
 STANDARD_TEXT_FONT="Test"
 assert(loadfile(base.."/Compat.lua"))("Gankmark",S)
 assert(loadfile(base.."/LocaleBook.lua"))("Gankmark",S)
+assert(loadfile(base.."/LocaleRuntime.lua"))("Gankmark",S)
+assert(loadfile(base.."/LocaleStealth.lua"))("Gankmark",S)
 S.Features={Fold=string.lower}
 assert(loadfile(base.."/Memory.lua"))("Gankmark",S)
 local methods={}

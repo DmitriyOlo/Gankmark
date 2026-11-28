@@ -25,8 +25,8 @@
 Обнови упоминания текущей версии и статуса проверки в README и тексте страницы. Затем пересоздай встроенные новости:
 
 ```sh
-python3 scripts/release_notes.py --version 0.18.0 --write-lua
-python3 scripts/release_notes.py --version 0.18.0 --check
+python3 scripts/release_notes.py --version 0.19.0 --write-lua
+python3 scripts/release_notes.py --version 0.19.0 --check
 python3 scripts/build_release.py
 ```
 
@@ -40,7 +40,7 @@ python3 scripts/build_release.py
 | `dist/RELEASE_NOTES.enUS.md` | Отдельный английский текст для анонсов |
 | `dist/RELEASE_NOTES.ruRU.md` | Отдельный русский текст для анонсов |
 
-Для отдельной генерации внешних заметок доступна команда `python3 scripts/release_notes.py --version 0.18.0 --output-dir dist`. Сборщик и CI создают их автоматически. Не поддерживай отдельные вручную переписанные changelog в workflow, CurseForge или Lua: бери подготовленный текст нужной версии.
+Для отдельной генерации внешних заметок доступна команда `python3 scripts/release_notes.py --version 0.19.0 --output-dir dist`. Сборщик и CI создают их автоматически. Не поддерживай отдельные вручную переписанные changelog в workflow, CurseForge или Lua: бери подготовленный текст нужной версии.
 
 Сборщик разрешает только явный набор файлов. Если добавляешь модуль, обнови TOC и соответствующий allowlist в `scripts/build_release.py`. В установочном ZIP остаётся один корень `Gankmark/`. Помощника миграции больше нет; tests, docs разработчика и файлы GitHub туда не включаются.
 

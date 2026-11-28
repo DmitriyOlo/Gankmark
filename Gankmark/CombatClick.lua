@@ -7,8 +7,7 @@ S.Click = Click
 -- This transport uses tooltip padding -> protected geometry -> a secure click.
 -- It is a client-dependent UI behavior, not a supported targeting guarantee.
 -- No target command runs until the user physically clicks a row.
--- The design was independently implemented after investigating the public
--- Forever Simple Spy 0.22 changelog and the tooltip geometry technique.
+-- Independent implementation of the tooltip geometry transport.
 
 -- Secure code cannot read arbitrary Lua tables. Each protected meter supplies
 -- four name bytes through two 16-bit dimensions. A separate channel holds length

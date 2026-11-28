@@ -4,9 +4,21 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · English / Russian interface · 0.18.0 Release**
+**WoW Forever 1.60.1 · English / Russian interface · 0.19.0 Release**
 
 *Русское описание — ниже.*
+
+## Awareness, reminders and event map
+
+Open **Alerts → Rules / Sounds / Banner** to choose signals, listen to them and preview a warning. Warning placement and scale are saved separately from the roster. An important danger, targeting or stealth warning can sound after an ordinary detection without waiting for its cooldown; repeated identical notices are throttled. Global mute, snooze and quiet battleground mode still apply.
+
+Gankmark can record publicly observed **Stealth, Prowl and Vanish casts**. Recording and warnings have separate switches. A disappearing nameplate alone is not evidence of stealth, and the addon cannot reveal an already hidden player. These observations do not add anyone to your blacklist or prove an attack.
+
+Use **More** in a dossier, **Ctrl + right-click** on a roster entry, supported player context menus, or `/gankmark player [Name]` for player actions. Pause ordinary notifications for 15 minutes, until UI reload, or indefinitely while retaining encounters. Current targeting, a manual danger mark and verified past-killer warnings remain distinct from ordinary sightings. Opt in to a reminder for a friendly player to see your saved note when that exact person becomes observable or appears in your group. These reminders run only in the ordinary roster mode with the All alerts profile, respect muting and have a five-minute per-name cooldown. They never send your note to others.
+
+The minimap tooltip now separates current observations from old snapshots and lists the most relevant names. Open **Map** from the journal or `/gankmark map` to explore retained encounters and confirmed deaths by period and map. Map tiles are shown when available, with clustered markers and an event list leading to dossiers. Coordinates mark **your capture-time position**, not the opponent's position. Older events without coordinates remain readable; no coordinates are invented for them.
+
+An isolated window failure no longer stops unrelated refresh stages. Diagnostics retain the first error and a repeat count, while retries are limited. Updating keeps `GankmarkDB`, notes, relationships, storage preferences and schema 11. New UI, sound and client-event behavior still require in-game verification.
 
 ## What you get
 
@@ -16,7 +28,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 - **See who is around.** View available names, classes, levels, health and estimated range in a live opponent list. Lost observations remain as clearly marked snapshots for **60 seconds by default**.
 - **Keep the screen clear.** Use the compact empty panel, screen-edge positioning and **60–160% scale**, within screen limits. Inactive snapshots do not keep the ordinary combat window expanded.
 - **Minimize to the minimap.** The icon is shown by default. Drag it around the minimap; its position is saved. Left-click switches between background mode and the ordinary roster, right-click opens settings, and Shift + left-click opens the journal. Minimizing keeps enabled observation and journal recording running.
-- **Choose what deserves attention.** Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill when that warning is enabled. Ordinary meetings and friendly tags do not trigger danger warnings on their own.
+- **Choose what deserves attention.** The background roster shows currently observed players who target you, are on your manual watch list, or have a verified past kill when that warning is enabled. A newly confirmed stealth cast can also produce a brief warning. Ordinary meetings and friendly tags do not trigger danger warnings on their own.
 
 ## Zones and subzones
 
@@ -54,6 +66,9 @@ Only to intentionally erase history and settings: close the game, back up any re
 | --- | --- |
 | `/gankmark` | Open settings |
 | `/gankmark book` | Open the journal |
+| `/gankmark map` | Personal event map: retained encounters and confirmed deaths |
+| `/gankmark player [Full Name]` | Player actions; without a name, uses the selected player or open dossier |
+| Ctrl + right-click on an active roster row | Open player actions without changing the target |
 | `/gankmark stats` | Encounter statistics |
 | `/gankmark news` | Current release highlights |
 | `/gankmark language auto` / `ru` / `en` | Choose a language; apply with an explicit reload |
@@ -88,7 +103,7 @@ Counts come from retained encounter events. Unique names are counted once per pe
 
 ## Release and feedback
 
-**0.18.0 uses the Release channel.** The gallery includes new in-game captures of the Russian journal, dossiers and statistics overview, classes, levels and locations, alongside earlier roster and alert screenshots. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
+**0.19.0 retains the Release channel.** The gallery contains in-game captures from earlier versions: the Russian journal, dossiers and statistics, plus roster and alert screenshots. Those images do not validate the new 0.19.0 controls, sounds, map or stealth events. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -100,7 +115,19 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Русский / English · 0.18.0 Release**
+**WoW Forever 1.60.1 · Русский / English · 0.19.0 Release**
+
+## Тревоги, напоминания и карта событий
+
+В разделе **Тревоги → Правила / Звуки / Баннер** можно выбрать сигналы, прослушать их и открыть пример предупреждения. Положение и масштаб тревоги сохраняются отдельно от основного списка. Важная тревога об опасном игроке, выборе тебя целью или скрытности может прозвучать сразу после обычного обнаружения; одинаковые повторы ограничиваются. Общее отключение звука, пауза и тихий режим на БГ продолжают действовать.
+
+Gankmark записывает доступные клиенту **применения незаметности, крадущегося зверя и исчезновения**. Запись и предупреждения отключаются отдельно. Одно исчезновение пластины не подтверждает скрытность; уже скрытого игрока аддон не раскрывает. Такое наблюдение не добавляет человека в ЧС и не доказывает нападение.
+
+Открой **«Ещё»** в досье, нажми **Ctrl + ПКМ** по строке игрока, используй поддерживаемое контекстное меню или `/gankmark player [Имя]`. Обычные уведомления можно приглушить на 15 минут, до перезагрузки интерфейса или постоянно, продолжая сохранять встречи. Текущий выбор тебя целью, личная опасная метка и подтверждённый прежний убийца остаются отдельными основаниями тревоги. Для дружественного игрока можно отдельно включить напоминание: при доступном наблюдении именно этого человека или его появлении в группе оно покажет твою заметку. Напоминания работают в обычном режиме списка с профилем «Все», соблюдают приглушение и повторяются не чаще раза в пять минут для одного имени. Записи никому не отправляются.
+
+Подсказка миникарты разделяет текущие наблюдения и устаревшие снимки и показывает важные имена. Кнопка **«Карта»** в журнале или `/gankmark map` открывает сохранённые встречи и подтверждённые смерти с выбором периода и карты. Если клиент предоставляет изображение карты, на нём отображаются сгруппированные точки; список событий ведёт в досье. Координаты обозначают **твоё место в момент записи**, а не положение противника. Старые записи без координат остаются читаемыми, неизвестные координаты не дописываются.
+
+Ошибка отдельного окна не останавливает независимые этапы обновления. Диагностика сохраняет первую ошибку и число повторов, частые повторные попытки ограничены. При обновлении сохраняются `GankmarkDB`, заметки, отношения, настройки хранения и схема 11. Новые окна, звуки и события клиента ещё требуют проверки в игре.
 
 ## Что умеет Gankmark
 
@@ -110,7 +137,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 - **Показать, кто рядом.** Доступные имя, класс, уровень, здоровье и оценка расстояния — в одном списке. Снимок пропавшего игрока хранится **60 секунд по умолчанию** и явно помечается как устаревший.
 - **Оставить место для игры.** Пустая панель сворачивается; её можно поставить у края экрана и масштабировать в пределах **60–160%** с учётом размера экрана. Старые снимки не удерживают обычное боевое окно раскрытым.
 - **Свернуть к миникарте.** Значок включён по умолчанию. Перетаскивай его вокруг миникарты: положение сохраняется. ЛКМ переключает фон и обычный список, ПКМ открывает настройки, Shift + ЛКМ — журнал. Сворачивание не отключает включённые наблюдение и запись встреч.
-- **Показывать важное в фоне.** В этом режиме появляются наблюдаемые сейчас игроки, выбравшие тебя целью, отмеченные для ручного наблюдения или подтверждённо убивавшие тебя, если предупреждение включено. Обычные встречи и дружеские метки сами по себе тревогу не вызывают.
+- **Показывать важное в фоне.** В списке появляются наблюдаемые сейчас игроки, выбравшие тебя целью, отмеченные для ручного наблюдения или подтверждённо убивавшие тебя, если предупреждение включено. Новое подтверждённое применение скрытности тоже может вызвать короткое предупреждение. Обычные встречи и дружеские метки сами по себе тревогу не вызывают.
 
 ## Зоны и подзоны
 
@@ -148,6 +175,9 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 | --- | --- |
 | `/gankmark` | Настройки |
 | `/gankmark book` | Журнал |
+| `/gankmark map` | Карта сохранённых встреч и подтверждённых смертей |
+| `/gankmark player [Полное имя]` | Действия с игроком; без имени — выбранный игрок или открытое досье |
+| Ctrl + ПКМ по активной строке списка | Действия с игроком без смены цели |
 | `/gankmark stats` | Статистика встреч |
 | `/gankmark news` | Изменения текущей версии |
 | `/gankmark language auto` / `ru` / `en` | Выбор языка; применяется после явной перезагрузки |
@@ -182,7 +212,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Релиз и обратная связь
 
-**Для версии 0.18.0 выбран канал Release.** В галерее — новые игровые кадры русского журнала, досье и статистики: обзор, классы, уровни и локации, а также прежние снимки списка и уведомлений. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
+**Версия 0.19.0 сохраняет канал Release.** В галерее — игровые кадры предыдущих версий: русский журнал, досье, статистика, список игроков и уведомления. Эти изображения не подтверждают работу новых настроек, звуков, карты или событий скрытности 0.19.0. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

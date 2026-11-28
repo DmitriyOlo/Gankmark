@@ -9,7 +9,7 @@ ReloadUI=function() reloads=reloads+1 end
 local messages={};DEFAULT_CHAT_FRAME={AddMessage=function(_,text) messages[#messages+1]=text end}
 local function load(name) assert(loadfile(base.."/"..name..".lua"))("Gankmark",S) end
 load("Compat");load("Locale")
-for _,name in ipairs({"LocaleCore","LocaleBook","LocalePanels","LocaleRoster","LocaleStats"}) do load(name) end
+for _,name in ipairs({"LocaleCore","LocaleBook","LocalePanels","LocaleRoster","LocaleStats","LocaleRuntime","LocaleAlerts","LocaleStealth","LocalePeople","LocaleMap"}) do load(name) end
 check(#S.Locale.conflicts==0,"shared phrase translations must agree")
 local function formats(text)
     local result={}
