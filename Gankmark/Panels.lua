@@ -136,8 +136,9 @@ function P:BuildSettings()
     end
     label(w,"ЛКМ: цель\nПКМ: чёрный список\nShift+ПКМ: заметка\nAlt+ПКМ: досье\nКолесо: страницы",18,-270,11,138)
     button(w,"Полевой журнал",18,-357,138,function() S.Command("journal") end)
-    button(w,"Пример журнала",18,-395,138,function() S.Command("booktest") end)
-    button(w,"Диагностика",18,-433,138,function() S.Command("diagnose") end)
+    self.statisticsButton=button(w,"Статистика",18,-395,138,function() S.Command("stats") end)
+    button(w,"Пример журнала",18,-433,138,function() S.Command("booktest") end)
+    button(w,"Диагностика",18,-471,138,function() S.Command("diagnose") end)
     label(w,"Настройки сохраняются сразу. Размеры в бою изменятся после его окончания.",18,-526,10,566)
     local t=self.tabs.observe
     label(t,"Доступные противники",0,0,15)

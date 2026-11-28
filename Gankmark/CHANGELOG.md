@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.15.0 — Gankmark — Beta
+
+- **Encounter statistics:** open the new window through the journal's **Статистика** button, settings or `/gankmark stats`. Four views cover an overview, classes and levels, locations, and activity.
+- **One period across all views:** Today, 7 days, 30 days or the entire retained archive. Cards distinguish saved encounters, unique names, repeated names and locations.
+- **Explore the charts:** class bars and level distribution show unique names; location rankings show encounters and distinct names. Click a class, level or location to browse its names and open a dossier. Frequent names on the overview also open dossiers.
+- **Your encounter rhythm:** 14 daily bars and a 24-hour intensity view use the client's local time, with exact counts on hover. Short summaries identify patterns in the selected records.
+- **Honest totals:** only retained encounter events are counted. Class and level come from the latest known snapshot for each name within the selected period. Unknown values remain explicit; future dates are excluded, and undated encounters do not enter time charts. Existing archive limits apply; encounter frequency is not a measure of zone danger.
+- **Ordinary update:** statistics read existing records without changing collection or `GankmarkDB` schema 11. Existing settings, minimap controls and personal records remain intact; no SavedVariables reset is needed.
+
+**0.15.0 remains Beta pending in-game verification.** Older screenshots do not validate this new window.
+
+Validation: **2,253 simulated Lua 5.1 assertions across 15 suites; 34 Lua files compiled**. Target: WoW Forever 1.60.1 / Interface 16001. Interface language: Russian.
+
+## 0.15.0 — Gankmark — бета
+
+- **Статистика встреч:** новое окно открывается кнопкой **«Статистика»** в журнале, через настройки или `/gankmark stats`. Четыре вкладки: обзор, классы и уровни, локации, активность.
+- **Общий период:** сегодня, 7 дней, 30 дней или весь сохранившийся архив. Карточки разделяют число сохранённых встреч, уникальных имён, повторных имён и локаций.
+- **Графики с подробностями:** классы и уровни считают уникальные имена; рейтинг локаций показывает встречи и отдельное число имён. Нажми на класс, диапазон уровней или локацию, чтобы посмотреть имена и открыть досье. Частые имена на обзоре тоже открывают досье.
+- **Ритм встреч:** 14 дневных столбцов и распределение по 24 часам по местному времени клиента, с точными числами при наведении. Короткие выводы помогают заметить особенности выбранных записей.
+- **Понятный подсчёт:** учитываются только сохранённые события встречи. Класс и уровень берутся из последних известных сведений о каждом имени в выбранном периоде. Неизвестные значения показаны отдельно; будущие даты исключены, а записи без даты не входят в графики времени. Действуют прежние ограничения архива; частота встреч не означает опасность локации.
+- **Обычное обновление:** статистика читает существующие записи, не меняя сбор данных или схему 11 базы `GankmarkDB`. Настройки, управление миникартой и личные записи сохраняются; сброс SavedVariables не нужен.
+
+**Версия 0.15.0 остаётся Beta до проверки в игре.** Старые скриншоты не подтверждают работу нового окна.
+
+Проверки: **2 253 модельных утверждения Lua 5.1 в 15 наборах; скомпилированы 34 Lua-файла**. Целевая версия: WoW Forever 1.60.1 / Interface 16001. Интерфейс на русском.
+
 ## 0.14.0 — Gankmark — Beta
 
 - **Minimap access:** a minimap icon is shown by default. Drag it with the left mouse button around the minimap; its position is saved. Adjust the extra edge offset from 0 to 40 pixels.

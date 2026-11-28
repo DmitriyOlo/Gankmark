@@ -69,6 +69,7 @@ function S.Refresh()
     if S.Minimap then S.Minimap:Update() end
     S.Panels:Tick()
     S.Book:Tick()
+    if S.StatisticsUI then S.StatisticsUI:Tick() end
 end
 
 local function initialize()
@@ -301,6 +302,7 @@ function S.Command(message)
         elseif value~="" and value~="status" then S.Print("/gankmark autoblacklist on|off|status");return end
         local status,detail=S.Blacklist.Status();S.Print(status..". "..detail)
     elseif command == "book" then S.Book:Toggle(); return
+    elseif command == "stats" then S.StatisticsUI:Open(); return
     elseif command == "dossier" then
         if value=="" then S.OpenCurrentPerson();return end
         if not S.ValidName(value) then S.Print("/gankmark dossier Имя Фамилия");return end
@@ -388,6 +390,7 @@ function S.Command(message)
         S.Print("background on|off — фоновый режим, наблюдаемые угрозы и прежние убийцы; scale 75|100|125 — быстрый размер")
         S.Print("minimize — свернуть к миникарте; minimap on|off|reset — значок; minimapgap 0-40 — отступ")
         S.Print("book - полевой журнал; dossier Имя - досье; booktest - пример журнала; archive - технический архив прежних версий")
+        S.Print("stats — статистика встреч: классы, уровни, локации и активность")
         S.Print("person — досье текущей цели; favorites — избранное; favorite Имя — переключить избранное; tags — отношения; deaths on|off — память PvP")
         S.Print("knownkillers on|off — предупреждать при новой встрече с подтверждённым прежним убийцей")
         S.Print("ЛКМ - цель; ПКМ - опасный; колесо - страницы. Статусы БЛИЖЕ / ДАЛЬШЕ показывают изменение расстояния. Под курсором порядок удерживается.")

@@ -4,13 +4,14 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · Russian in-game interface · 0.14.0 Beta**
+**WoW Forever 1.60.1 · Russian in-game interface · 0.15.0 Beta**
 
 *Русское описание — ниже.*
 
 ## What you get
 
 - **Recognize a past killer.** Get a warning when Gankmark currently observes someone with a verified record of killing your current character, including in background mode. These reminders can be disabled separately.
+- **Explore your encounters.** A statistics window charts classes, levels, locations and activity. Compare periods, inspect repeated names, and click a group to browse its players and open dossiers.
 - **Put a story to a name.** Keep encounters, personal notes, favorites, relationship tags and dated memories in a player's dossier. Save helpful players and familiar rivals, too.
 - **See who is around.** View available names, classes, levels, health and estimated range in a live opponent list. Lost observations remain as clearly marked snapshots for **60 seconds by default**.
 - **Keep the screen clear.** Use the compact empty panel, screen-edge positioning and **60–160% scale**, within screen limits. Inactive snapshots do not keep the ordinary combat window expanded.
@@ -33,6 +34,7 @@ Only to intentionally erase history and settings: close the game, back up any re
 | --- | --- |
 | `/gankmark` | Open settings |
 | `/gankmark book` | Open the journal |
+| `/gankmark stats` | Encounter statistics |
 | `/gankmark person` | Save the targeted player and open their dossier |
 | `/gankmark favorites` | Open favorites |
 | `/gankmark background on` / `off` | Background mode / ordinary list |
@@ -46,6 +48,12 @@ The **minus button** shows the minimap icon and enters background mode. Restore 
 
 Left-click an active row to select its player when the client permits it. **Alt + right-click:** dossier. **Shift + right-click:** note. **Right-click:** toggle the manual watch list. The old `/fsentry` command still works.
 
+## Your encounters in charts
+
+Open **Статистика** from the journal, settings or `/gankmark stats`. Explore **Overview, Classes and levels, Locations, and Activity**, with **Today / 7 days / 30 days / Entire archive** shared across the views. Daily bars and hourly intensity cells show the rhythm of saved encounters in the client's local time. Click a class, level range or location to inspect its names and open dossiers.
+
+Counts come from retained encounter events. Unique names are counted once per period; a repeated name has at least two saved encounters. Class and level use each name's latest known encounter snapshot within that period, with unknowns shown separately. The existing archive holds up to 300 profiles and 600 mixed events, with ordinary old observations expiring after 30 days and protected records sometimes retained longer. These charts describe your saved observations, not the whole server or a location's danger.
+
 ## Questions you may have
 
 **Will it detect everyone or prevent every gank?** Detection depends on information the client makes available. Gankmark cannot see the whole map, and range may be an estimate.
@@ -58,7 +66,7 @@ Left-click an active row to select its player when the client permits it. **Alt 
 
 ## Beta and feedback
 
-User screenshots show the roster, alerts, settings and journal in 0.13.1. They also exposed layout defects addressed in 0.13.2. **Development uses simulated tests; 0.14.0 still needs in-game verification.** Screenshots do not validate combat selection, saved-data loading or death evidence. An unavailable combat layout change may wait until combat ends.
+User screenshots show the roster, alerts, settings and journal in 0.13.1. They also exposed layout defects addressed in 0.13.2. **Development uses simulated tests; 0.15.0 still needs in-game verification.** Screenshots do not validate combat selection, saved-data loading or death evidence. An unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -70,11 +78,12 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Интерфейс на русском · 0.14.0 Beta**
+**WoW Forever 1.60.1 · Интерфейс на русском · 0.15.0 Beta**
 
 ## Что умеет Gankmark
 
 - **Узнать прежнего убийцу.** Если аддон наблюдает игрока с подтверждённой записью об убийстве твоего текущего персонажа, он сможет предупредить о новой встрече — даже в фоне. Эти напоминания отключаются отдельно.
+- **Посмотреть на встречи в цифрах.** Окно статистики показывает классы, уровни, локации и активность. Выбирай период, находи повторные имена и открывай досье из групп на графиках.
 - **Сохранить историю за именем.** В досье собраны встречи, личные пометки, избранное, отношения и отдельные воспоминания. Запоминай не только соперников, но и тех, кто помог тебе.
 - **Показать, кто рядом.** Доступные имя, класс, уровень, здоровье и оценка расстояния — в одном списке. Снимок пропавшего игрока хранится **60 секунд по умолчанию** и явно помечается как устаревший.
 - **Оставить место для игры.** Пустая панель сворачивается; её можно поставить у края экрана и масштабировать в пределах **60–160%** с учётом размера экрана. Старые снимки не удерживают обычное боевое окно раскрытым.
@@ -97,6 +106,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 | --- | --- |
 | `/gankmark` | Настройки |
 | `/gankmark book` | Журнал |
+| `/gankmark stats` | Статистика встреч |
 | `/gankmark person` | Сохранить выбранного игрока и открыть досье |
 | `/gankmark favorites` | Избранное |
 | `/gankmark background on` / `off` | Фон / обычный список |
@@ -110,6 +120,12 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ЛКМ по активной строке выбирает игрока, когда это разрешает клиент. **Alt + ПКМ:** досье. **Shift + ПКМ:** пометка. **ПКМ:** переключение ручного наблюдения. Привычная команда `/fsentry` тоже работает.
 
+## Встречи на графиках
+
+Открой **«Статистика»** из журнала, настроек или командой `/gankmark stats`. Вкладки **«Обзор», «Классы и уровни», «Локации» и «Активность»** используют общий период: **сегодня / 7 дней / 30 дней / весь архив**. Дневные столбцы и распределение по часам показывают ритм сохранённых встреч по местному времени клиента. Нажми на класс, диапазон уровней или локацию, чтобы посмотреть имена и открыть досье.
+
+Числа берутся из сохранившихся событий встречи. Каждое имя учитывается один раз за период; повторное — с двумя и более сохранёнными встречами. Класс и уровень — последние известные сведения из встреч выбранного периода, неизвестные значения показаны отдельно. Прежний архив ограничен 300 профилями и 600 событиями разных типов; обычные старые наблюдения удаляются через 30 дней, защищённые записи могут храниться дольше. Это статистика твоих наблюдений, а не населения сервера или опасности локаций.
+
 ## Частые вопросы
 
 **Аддон увидит всех и спасёт от любого ганка?** Обнаружение зависит от доступных данных клиента. Аддон не видит всю карту, а дистанция может быть оценкой.
@@ -122,7 +138,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Бета и обратная связь
 
-На пользовательских скриншотах 0.13.1 видны список, тревоги, настройки и журнал. По ним также найдены дефекты расположения, исправленные в 0.13.2. **При разработке используются модельные проверки; 0.14.0 ещё нужно проверить в игре.** Скриншоты не подтверждают корректность боевого клика, загрузки сохранений или сведений о смерти. Недоступное изменение окна в бою может ждать его окончания.
+На пользовательских скриншотах 0.13.1 видны список, тревоги, настройки и журнал. По ним также найдены дефекты расположения, исправленные в 0.13.2. **При разработке используются модельные проверки; 0.15.0 ещё нужно проверить в игре.** Скриншоты не подтверждают корректность боевого клика, загрузки сохранений или сведений о смерти. Недоступное изменение окна в бою может ждать его окончания.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

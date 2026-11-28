@@ -571,6 +571,19 @@ do
     check(-B.detail.points.TOPLEFT.y-last.points.TOPLEFT.y+last.h<-B.eventsNext.points.TOPLEFT.y,"six complete journal rows remain above the pager")
     check(B.memoryInput.parent==B.memoryPaper and layerRank[B.memoryInput.drawLayer]>layerRank.BACKGROUND,"recollection input surface is explicitly above its native paper backdrop")
 end
+-- Statistics navigation has its own header space, outside the drag grip.
+do
+    local controls={B.back,B.tabDossier,B.tabJournal,B.tabStatistics,B.close}
+    check(B.grip.w<B.back.points.TOPLEFT.x,"header grip does not cover navigation")
+    for i=2,#controls do
+        local before,after=controls[i-1],controls[i]
+        check(before.points.TOPLEFT.x+before.w<after.points.TOPLEFT.x,"book header controls do not overlap "..i)
+    end
+    local previous,command=S.Command,nil
+    S.Command=function(value) command=value end
+    click(B.tabStatistics);check(command=="stats","book statistics shortcut requests actual archive statistics")
+    S.Command=previous
+end
 UIParent:SetSize(800,600);B:Open(nil,false);check(B.root.scale<1 and 860*B.root.scale<=768 and 592*B.root.scale<=568,"small viewport fits all controls")
 B.grip.scripts.OnDragStart();check(B.root.moving,"cover drag begins");B.grip.scripts.OnDragStop();check(not B.root.moving,"cover drag ends")
 people={};events={};episodeFeed={};B.selected=nil;B:Open(nil,false)

@@ -235,7 +235,7 @@ local savedStartupRecap=C_DeathRecap
 local startupRecapReads=0
 C_DeathRecap={GetRecapEvents=function() startupRecapReads=startupRecapReads+1;return {} end}
 local S={}
-for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","Minimap.lua","Core.lua"}) do
+for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Statistics.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","StatisticsUI.lua","Minimap.lua","Core.lua"}) do
     assert(loadfile(base .. "/" .. name))("Gankmark",S)
 end
 local eventFrame=S.TestHooks.eventFrame
@@ -2057,6 +2057,29 @@ do
     S.Command("off");S.Command("minimize")
     check(not S.db.enabled and S.db.background and S.db.minimap,"minimizing while observation is disabled preserves the explicit off choice")
     S.Command(oldEnabled and "on" or "off");S.Command(oldBackground and "background on" or "background off")
+end
+
+-- Statistics is a read-only primary panel, including in combat.
+do
+    local A=S.StatisticsUI
+    check(A and not A.root,"statistics stays unbuilt during ordinary observation")
+    local memory,relations,notes=S.db.memory,S.db.relations,S.db.notes
+    local enabled,background=S.db.enabled,S.db.background
+    S.Command("settings");S.Command("stats")
+    check(A.root:IsShown() and not S.Panels.settings:IsShown() and not S.Book.root:IsShown(),"stats command replaces settings and journal")
+    check(S.db.memory==memory and S.db.relations==relations and S.db.notes==notes and S.db.enabled==enabled and S.db.background==background,"reading statistics preserves saved records and observation settings")
+    S.Command("journal")
+    check(not A.root:IsShown() and S.Book.root:IsShown(),"journal replaces statistics")
+    S.Book.tabStatistics:GetScript("OnClick")(S.Book.tabStatistics)
+    check(A.root:IsShown() and not S.Book.root:IsShown(),"journal statistics button opens the shared statistics window")
+    combat=true;event("PLAYER_REGEN_DISABLED")
+    local failed=S.Click.failed
+    S.Command("settings");S.Panels.statisticsButton:GetScript("OnClick")(S.Panels.statisticsButton)
+    check(A.root:IsShown() and not S.Panels.settings:IsShown() and S.Click.failed==failed,"statistics can open in combat without touching protected controls")
+    S.Command("minimize")
+    check(not A.root:IsShown(),"minimize also closes the statistics reading panel")
+    S.Command(background and "background on" or "background off")
+    combat=false;event("PLAYER_REGEN_ENABLED")
 end
 
 -- Fail closed when a future client rejects the geometry technique.
