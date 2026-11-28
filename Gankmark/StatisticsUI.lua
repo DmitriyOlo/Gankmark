@@ -194,7 +194,7 @@ function T:Build()
     self.emptyText=label(self.empty,"",128,165,616,89,14,C.muted,true);self.emptyText:SetJustifyH("CENTER")
     self.footer=label(root,"",34,603,828,17,11,C.muted);self.footerHelp=button(root,"?",878,596,28,function() end)
     self.footerHelp.tipTitle=L("Как читать статистику")
-    self.footerHelp.tipBody=L("Считаются только сохранившиеся события встреч. Непрерывное наблюдение одного игрока не создаёт новую встречу на каждом обновлении.\nКлассы и уровни: уникальные имена, последний известный снимок внутри выбранного периода. Неизвестное показано отдельно.\nЛокации: место записи новой встречи. Переходы внутри одной встречи не создают новый счётчик; это не рейтинг опасности. Время — по локальным часам клиента.\nАрхив: до 300 имён и 600 событий разных типов; обычные наблюдения хранятся до 30 дней. Защищённые личными записями имена могут храниться дольше. Здесь нет оценки всего населения мира.")
+
     self.storageNote=label(root,"",34,624,872,14,10,C.muted)
     self:BuildDrawer();self:Scale()
 end
@@ -266,8 +266,13 @@ function T:Render()
     self.cards[4].tipTitle=L("Локации встреч");self.cards[4].tipBody=whole(cov.unknownZone)..L(" встреч без известной локации. Неизвестное не считается отдельной локацией.")
     shown(self.empty,sum.encounters==0)
     self.emptyText:SetText(not data.clockAvailable and self.period~="all" and L("Клиент не предоставил календарное время. Открой «Весь архив»: записи без даты доступны там.") or number(cov.archiveEvents)>0 and L("В выбранном периоде нет сохранённых встреч. Попробуй «Весь архив» или продолжи наблюдение в мире.") or L("Наблюдай игроков в мире — Gankmark соберёт классы, уровни, локации и ритм встреч. Личные пометки не превращаются в вымышленные наблюдения."))
-    self.footer:SetText(L("По сохранившимся записям. Архив: ")..whole(cov.archivePeople).."/"..whole(cov.maxPeople)..L(" имён, ")..whole(cov.archiveEvents).."/"..whole(cov.maxEvents)..L(" событий."))
-    self.storageNote:SetText(cov.rememberJournal==false and L("Сохранение наблюдений выключено: статистика текущего сеанса исчезнет после выхода.") or (cov.atCapacity and L("Архив достиг лимита: часть более ранних наблюдений могла быть вытеснена.") or L("Архив ограничен. Это твои наблюдения, а не статистика всего сервера.")))
+    self.footer:SetText(L("По сохранившимся записям. Архив: ")..whole(cov.archivePeople).."/"..(number(cov.maxPeople)>0 and whole(cov.maxPeople) or L("без ограничения"))..L(" имён, ")..whole(cov.archiveEvents).."/"..(number(cov.maxEvents)>0 and whole(cov.maxEvents) or L("без ограничения"))..L(" событий."))
+    self.footerHelp.tipBody=L("Считаются только сохранившиеся события встреч. Непрерывное наблюдение одного игрока не создаёт новую встречу на каждом обновлении.\nКлассы и уровни: уникальные имена, последний известный снимок внутри выбранного периода. Неизвестное показано отдельно.\nЛокации: место записи новой встречи. Переходы внутри одной встречи не создают новый счётчик; это не рейтинг опасности. Время — по локальным часам клиента.").."\n"..L("Лимиты архива: ")
+        ..(number(cov.maxPeople)>0 and whole(cov.maxPeople) or L("без ограничения"))..L(" имён, ")
+        ..(number(cov.maxEvents)>0 and whole(cov.maxEvents) or L("без ограничения"))..L(" событий разных типов.").."\n"
+        ..(number(cov.ttlDays)>0 and (L("Срок обычных наблюдений: ")..whole(cov.ttlDays)..L(" дней.")) or L("Без удаления по возрасту."))
+        .."\n"..L("Хранение настраивается в меню. Увеличение лимита не восстанавливает удалённые записи.")
+    self.storageNote:SetText(cov.rememberJournal==false and L("Сохранение наблюдений выключено: статистика текущего сеанса исчезнет после выхода.") or (cov.atCapacity and L("Архив достиг лимита: часть более ранних наблюдений могла быть вытеснена.") or L("Это твои сохранённые наблюдения, а не статистика всего сервера.")))
     if sum.encounters>0 then
         self:RenderOverview(data);self:RenderPopulation(data);self:RenderLocations(data);self:RenderActivity(data)
     else self:CloseGroup() end

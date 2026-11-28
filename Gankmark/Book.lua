@@ -860,7 +860,7 @@ function B:RenderFeed(p,people,journal)
     else empty=L("Здесь будут эпизоды встреч: кто был рядом, где пересеклись пути и какие события удалось подтвердить. Твои слова можно сохранить в досье.") end
     self.timelineHelp:SetText(#items==0 and empty or "")
     local stats=not journal and not self.demo and self.section=="recollections" and S.Memory.RecollectionStats and S.Memory.RecollectionStats()
-    self.footer:SetText(self.demo and L("Пример оформления / ничего не записывается") or (stats and (L("Твоих записей: ")..stats.count.." / "..stats.max..L(" во всём журнале")) or journal and L("Эпизод раскрывает исходные записи") or self.section=="recollections" and L("Твои слова / нажми запись, чтобы изменить") or L("Смысл встречи / нажми эпизод для подробностей")))
+    self.footer:SetText(self.demo and L("Пример оформления / ничего не записывается") or (stats and (L("Твоих записей: ")..stats.count.." / "..(stats.max==0 and L("без ограничения") or stats.max)..L(" во всём журнале")) or journal and L("Эпизод раскрывает исходные записи") or self.section=="recollections" and L("Твои слова / нажми запись, чтобы изменить") or L("Смысл встречи / нажми эпизод для подробностей")))
     self.eventsPrev:SetAlpha(start>1 and 1 or 0.35);self.eventsNext:SetAlpha(start+size<=#items and 1 or 0.35)
 end
 function B:Render()

@@ -107,12 +107,13 @@ function A.Build(period,data,now)
     period=periodLabels[period] and period or "all"
     data=archiveSource(data);now=currentTime(now)
     local today=civil(now)
+    local limits=S.GetStorageLimits(S.db)
     local out={period=period,periodLabel=L(periodLabels[period]),now=now,clockAvailable=today~=nil,
         summary={encounters=0,players=0,repeatPlayers=0,repeatEncounters=0,repeatPercent=0,zones=0,activeDays=0,knownLevels=0,undated=0},
         classes={},levels={},zones={},days={},hours={},people={},
         coverage={archivePeople=0,archiveEvents=0,undated=0,future=0,invalid=0,duplicates=0,ignored=0,
-            unknownClass=0,unknownLevel=0,unknownZone=0,maxEvents=S.Memory and S.Memory.MAX_EVENTS or 600,
-            maxPeople=S.Memory and S.Memory.MAX_PEOPLE or 300,ttlDays=30,limitedArchive=true,
+            unknownClass=0,unknownLevel=0,unknownZone=0,maxEvents=limits.events,
+            maxPeople=limits.people,ttlDays=limits.days,limitedArchive=limits.people>0 or limits.events>0 or limits.days>0,
             rememberJournal=not S.db or S.db.rememberJournal~=false}}
     local summary,coverage=out.summary,out.coverage
     local rawPeople=object(field(data,"people")) or {}
@@ -236,7 +237,8 @@ function A.Build(period,data,now)
         return rank(a,b)
     end)
     for _,row in ipairs(out.days) do row.names=namesFrom(row.nameCounts);row.players=#row.names;row.nameCounts=nil end
-    coverage.atCapacity=coverage.archivePeople>=coverage.maxPeople or coverage.archiveEvents>=coverage.maxEvents
+    coverage.atCapacity=(coverage.maxPeople>0 and coverage.archivePeople>=coverage.maxPeople)
+        or (coverage.maxEvents>0 and coverage.archiveEvents>=coverage.maxEvents)
     return out
 end
 
@@ -247,14 +249,16 @@ function A.Get(period)
     local data=archiveSource();local now=currentTime();local day=civil(now)
     local revision=S.Memory and S.Memory.revision or 0
     local remember=not S.db or S.db.rememberJournal~=false
+    local limits=S.GetStorageLimits(S.db)
+    local storageKey=limits.people..":"..limits.events..":"..limits.days
     local cache=A.cache
     if cache and cache.source==data and cache.revision==revision and cache.period==period and cache.locale==(S.Locale and S.Locale.active)
-        and cache.day==(day and day.ordinal) and cache.remember==remember
+        and cache.day==(day and day.ordinal) and cache.remember==remember and cache.storageKey==storageKey
         and (cache.now~=nil)==(now~=nil) and (not now or now>=cache.now)
         and (not cache.nextFutureAt or (now and now<cache.nextFutureAt)) then return cache.result end
     local result=A.Build(period,data,now or false)
     A.cache={source=data,revision=revision,period=period,locale=S.Locale and S.Locale.active,day=day and day.ordinal,remember=remember,now=now,
-        nextFutureAt=result.coverage.nextFutureAt,result=result}
+        nextFutureAt=result.coverage.nextFutureAt,result=result,storageKey=storageKey}
     return result
 end
 

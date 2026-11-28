@@ -2,6 +2,11 @@ local _,S=...
 local L=S.L or function(value) return value end
 local M={MAX_PEOPLE=300,MAX_EVENTS=600,MAX_ZONES=12,MAX_RECOLLECTIONS=200,GAP=120,TTL=30*86400,revision=0,liveRevision=0,recollectionRevision=0,runtime={},live={}}
 S.Memory=M
+local function limits(preferences)
+    if S.GetStorageLimits then return S.GetStorageLimits(preferences) end
+    return {people=M.MAX_PEOPLE,events=M.MAX_EVENTS,days=M.TTL/86400,zones=M.MAX_ZONES,recollections=M.MAX_RECOLLECTIONS,contacts=300,deaths=12}
+end
+local function reached(value,maximum) return maximum>0 and value>=maximum end
 
 local classes={WARRIOR=true,ROGUE=true,MAGE=true,WARLOCK=true,PRIEST=true,DRUID=true,HUNTER=true,SHAMAN=true,PALADIN=true}
 local kinds={encounter=true,target=true,note=true,watch=true,unwatch=true,attack=true}
@@ -142,7 +147,8 @@ function M.Recollections(name)
 end
 function M.RecollectionStats()
     local n=#recollectionIndex().all
-    return {count=n,max=M.MAX_RECOLLECTIONS,full=n>=M.MAX_RECOLLECTIONS,overLimit=math.max(0,n-M.MAX_RECOLLECTIONS)}
+    local maximum=limits().recollections
+    return {count=n,max=maximum,full=reached(n,maximum),overLimit=maximum>0 and math.max(0,n-maximum) or 0}
 end
 local authoredSource
 local function authoredStore()
@@ -178,8 +184,9 @@ function M.SaveRecollection(name,text,id)
         end
         return nil,L("Запись уже удалена. Создай новое воспоминание, если хочешь сохранить текст.")
     end
-    if #store.entries>=M.MAX_RECOLLECTIONS then
-        return nil,L("Сохранено ")..#store.entries..L(" воспоминаний. Лимит — ")..M.MAX_RECOLLECTIONS..L(". Удали ненужную запись, чтобы добавить новую.")
+    local maximum=limits().recollections
+    if reached(#store.entries,maximum) then
+        return nil,L("Сохранено ")..#store.entries..L(" воспоминаний. Лимит — ")..maximum..L(". Увеличь лимит в настройках хранения, чтобы добавить новую запись.")
     end
     local serial=count(store.serial,MAX_ID)
     for _,entry in ipairs(store.entries) do serial=math.max(serial,recollectionID(entry.id) or 0) end
@@ -218,7 +225,7 @@ local function attackEvent(value)
     value=S.Text(value)
     return value and attackEvents[value] and value or nil
 end
-local function profile(name,raw)
+local function profile(name,raw,maximumZones)
     local first,last=epoch(field(raw,"firstSeen")),epoch(field(raw,"lastSeen"))
     -- Do not turn a corrupt reversed date interval into a fictitious chronology.
     if first and last and first>last then first=nil end
@@ -230,51 +237,66 @@ local function profile(name,raw)
         encounterKnown=field(raw,"encounterKnown")==true,lastSeq=count(field(raw,"lastSeq"))}
     if not p.level or p.level<1 or p.level>255 then p.level=nil else p.level=math.floor(p.level) end
     p.targets=math.min(p.targets,p.encounters)
+    maximumZones=maximumZones or limits().zones
     local zones=object(field(raw,"zones"));local seen={}
     if zones then
         for _,rawZone in ipairs(arrayItems(zones)) do
             local name=clean(rawZone,100)
             if name and not seen[name] then p.zones[#p.zones+1]=name;seen[name]=true end
-            if #p.zones>=M.MAX_ZONES then break end
+            if reached(#p.zones,maximumZones) then break end
         end
     end
     return p
 end
-local function recencyLess(a,b,preferences)
-    if protectedName(a.name,preferences)~=protectedName(b.name,preferences) then return protectedName(a.name,preferences) end
+-- Eviction candidates have already been checked for personal protection.
+local function recencyLess(a,b)
     if (a.lastSeen or 0)~=(b.lastSeen or 0) then return (a.lastSeen or 0)>(b.lastSeen or 0) end
     if (a.lastSeq or 0)~=(b.lastSeq or 0) then return (a.lastSeq or 0)>(b.lastSeq or 0) end
     return a.name<b.name
 end
 local function trim(db,now,preferences)
-    local all={};local changed=false
+    local cap=limits(preferences);local ttl=cap.days*86400
+    local ordinary,protected={},{};local total=0
+    local removed={peopleRemoved=0,eventsRemoved=0,zonesRemoved=0}
     for name,p in pairs(db.people) do
-        if now and p.lastSeen and now>=p.lastSeen and now-p.lastSeen>M.TTL and not protectedName(name,preferences) then
-            db.people[name]=nil;changed=true
-        else all[#all+1]=p end
+        local keep=protectedName(name,preferences);protected[name]=keep
+        if ttl>0 and now and p.lastSeen and now>=p.lastSeen and now-p.lastSeen>ttl and not keep then
+            db.people[name]=nil;removed.peopleRemoved=removed.peopleRemoved+1
+        else
+            total=total+1
+            if not keep then ordinary[#ordinary+1]=p end
+            while cap.zones>0 and #p.zones>cap.zones do table.remove(p.zones);removed.zonesRemoved=removed.zonesRemoved+1 end
+        end
     end
-    if #all>M.MAX_PEOPLE then
-        table.sort(all,function(a,b) return recencyLess(a,b,preferences) end)
-        for i=M.MAX_PEOPLE+1,#all do db.people[all[i].name]=nil;changed=true end
+    -- Personal-associated profiles are never evicted by a lowered observation
+    -- cap. Overflow is reported; ordinary newcomers wait for available space.
+    if cap.people>0 and total>cap.people and #ordinary>0 then
+        table.sort(ordinary,recencyLess)
+        local discard=math.min(#ordinary,total-cap.people)
+        for i=#ordinary-discard+1,#ordinary do
+            db.people[ordinary[i].name]=nil;removed.peopleRemoved=removed.peopleRemoved+1
+        end
     end
     local kept={}
     for _,e in ipairs(db.events) do
-        if db.people[e.name] and #kept<M.MAX_EVENTS
-            and (not now or not e.at or now<e.at or now-e.at<=M.TTL or protectedName(e.name,preferences)) then kept[#kept+1]=e
-        else changed=true end
+        if db.people[e.name] and not reached(#kept,cap.events)
+            and (ttl==0 or not now or not e.at or now<e.at or now-e.at<=ttl or protected[e.name]) then kept[#kept+1]=e
+        else removed.eventsRemoved=removed.eventsRemoved+1 end
     end
-    db.events=kept
-    return changed
+    if removed.eventsRemoved>0 then db.events=kept end
+    removed.requiresConfirmation=removed.peopleRemoved>0 or removed.eventsRemoved>0 or removed.zonesRemoved>0
+    return removed.requiresConfirmation,removed
 end
 
 function M.Sanitize(input,preferences)
     input=object(input) or {}
     local out={schema=1,people={},events={},serial=count(field(input,"serial"))}
+    local cap=limits(preferences)
     local rawPeople=object(field(input,"people"))
     if rawPeople then
         for name,raw in pairs(rawPeople) do
             name=S.Text(name);raw=object(raw)
-            if name and S.ValidName(name) and raw then out.people[name]=profile(name,raw) end
+            if name and S.ValidName(name) and raw then out.people[name]=profile(name,raw,cap.zones) end
         end
     end
     local rawEvents=object(field(input,"events"))
@@ -330,7 +352,8 @@ local function addEvent(kind,p,at,zone,action)
     local e={seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action}
     p.lastSeq=e.seq
     table.insert(db.events,1,e)
-    while #db.events>M.MAX_EVENTS do table.remove(db.events) end
+    local maximum=limits().events
+    while maximum>0 and #db.events>maximum do table.remove(db.events) end
     return e
 end
 
@@ -393,17 +416,20 @@ local function rememberZone(p,zone)
         end
     end
     table.insert(p.zones,1,zone)
-    while #p.zones>M.MAX_ZONES do table.remove(p.zones) end
+    local maximum=limits().zones
+    while maximum>0 and #p.zones>maximum do table.remove(p.zones) end
     return true
 end
 
 function M.Update(records)
     local db=ensure();records=object(records) or {}
-    local now,mono=wallNow(),S.Now();local changed=false
+    local now,mono=wallNow(),S.Now();local changed=false;local needsPrune=false
+    local cap=limits()
     updatePresence(records,mono)
     local zone=clean(S.Read(GetRealZoneText),100)
     local seen,activeNames={},{}
-    local size=0;for _ in pairs(db.people) do size=size+1 end
+    local size -- Count only when a new identity actually needs admission.
+    local noOrdinarySlot,noProtectedSlot=false,false
     for _,r in ipairs(records) do
         r=object(r);local name=r and S.Text(field(r,"name"))
         if name and S.ValidName(name) and field(r,"active")==true and field(r,"demo")~=true then activeNames[name]=true end
@@ -413,17 +439,22 @@ function M.Update(records)
     end
     local function admit(name)
         if db.people[name] then return db.people[name] end
-        if size>=M.MAX_PEOPLE then
-            local victim
+        if cap.people>0 and not size then size=0;for _ in pairs(db.people) do size=size+1 end end
+        if cap.people>0 and size>=cap.people then
+            local victim;local important=protectedName(name)
+            if (important and noProtectedSlot) or (not important and noOrdinarySlot) then return nil end
             for old,p in pairs(db.people) do
-                if not protectedName(old) and (not activeNames[old] or protectedName(name)) then
+                if not protectedName(old) and (not activeNames[old] or important) then
                     if not victim or recencyLess(victim,p) then victim=p end
                 end
             end
-            if not victim then return nil end
-            db.people[victim.name]=nil;M.runtime[victim.name]=nil;size=size-1;changed=true
+            if not victim then
+                if important then noProtectedSlot=true else noOrdinarySlot=true end
+                return nil
+            end
+            db.people[victim.name]=nil;M.runtime[victim.name]=nil;size=size-1;changed=true;needsPrune=true
         end
-        size=size+1
+        if size then size=size+1 end
         return getOrCreate(name)
     end
     for _,r in ipairs(records) do
@@ -471,8 +502,7 @@ function M.Update(records)
     for name,rt in pairs(M.runtime) do
         if not db.people[name] then M.runtime[name]=nil end
     end
-    local peopleCount=0;for _ in pairs(db.people) do peopleCount=peopleCount+1 end
-    if changed or mono>=M.nextPrune or peopleCount>M.MAX_PEOPLE then
+    if needsPrune or mono>=M.nextPrune then
         if trim(db,now) then changed=true end
         M.nextPrune=mono+60
         for name in pairs(M.runtime) do if not db.people[name] then M.runtime[name]=nil end end
@@ -536,20 +566,85 @@ function M.StorageStats()
     local db=object(M.db)
     local people=db and object(field(db,"people")) or {}
     local events=db and object(field(db,"events")) or {}
-    local stats={people=0,events=#events,maxPeople=M.MAX_PEOPLE,maxEvents=M.MAX_EVENTS,unsavedActive=0}
+    local cap=limits()
+    local stats={people=0,events=#events,zones=0,maxPeople=cap.people,maxEvents=cap.events,maxZones=cap.zones,maxDays=cap.days,unsavedActive=0}
     for name,p in pairs(people) do
-        if S.ValidName(name) and object(p) then stats.people=stats.people+1 end
+        if S.ValidName(name) and object(p) then stats.people=stats.people+1;stats.zones=stats.zones+#(object(p.zones) or {}) end
     end
     for name,p in pairs(M.live or {}) do
         if S.ValidName(name) and field(object(p),"state")=="live" and not object(field(people,name)) then
             stats.unsavedActive=stats.unsavedActive+1
         end
     end
-    stats.full=stats.people>=stats.maxPeople or stats.events>=stats.maxEvents
+    stats.full=reached(stats.people,stats.maxPeople) or reached(stats.events,stats.maxEvents)
+    stats.peopleOverflow=cap.people>0 and math.max(0,stats.people-cap.people) or 0
+    stats.contacts=0;stats.deaths=0;stats.maxContacts=cap.contacts;stats.maxDeaths=cap.deaths
+    local relations=object(field(object(S.db),"relations"))
+    for _,contact in pairs(object(field(relations,"people")) or {}) do
+        contact=object(contact)
+        if contact then stats.contacts=stats.contacts+1;stats.deaths=stats.deaths+#(object(field(contact,"deaths")) or {}) end
+    end
     local authored=M.RecollectionStats()
     stats.recollections=authored.count;stats.maxRecollections=authored.max;stats.recollectionsOverLimit=authored.overLimit
     return stats
 end
+local function storagePreferences(values)
+    local db=object(S.db)
+    if not db then return nil,L("Дневник пока не готов. Открой его после загрузки.") end
+    values=object(values)
+    if not values then return nil,L("Укажи целые числа от 0 до 1000000. 0 означает без лимита.") end
+    local preferences={};for key,value in pairs(db) do preferences[key]=value end
+    for short,key in pairs(S.STORAGE_KEYS) do
+        local raw=field(values,key)
+        if raw==nil then raw=field(values,short) end
+        if raw~=nil then
+            local value=S.Number(raw)
+            if not value or value<0 or value>1000000 or value~=math.floor(value) then
+                return nil,L("Укажи целые числа от 0 до 1000000. 0 означает без лимита.")
+            end
+            preferences[key]=value
+        end
+    end
+    return preferences
+end
+local function storagePreview(preferences)
+    -- A shallow profile copy with independent zone lists is enough: pruning
+    -- only removes map/array entries, never changes event or authored contents.
+    local source=object(M.db) or object(field(object(S.db),"memory")) or {}
+    local copy={people={},events={}}
+    for name,raw in pairs(object(field(source,"people")) or {}) do
+        local p={};for key,value in pairs(raw) do p[key]=value end
+        p.zones={};for i,zone in ipairs(raw.zones or {}) do p.zones[i]=zone end
+        copy.people[name]=p
+    end
+    for i,event in ipairs(object(field(source,"events")) or {}) do copy.events[i]=event end
+    local _,preview=trim(copy,wallNow(),preferences)
+    return preview
+end
+function M.PreviewStorageLimits(values)
+    local preferences,message=storagePreferences(values)
+    if not preferences then return {peopleRemoved=0,eventsRemoved=0,zonesRemoved=0,requiresConfirmation=false,invalid=true,message=message} end
+    return storagePreview(preferences)
+end
+function M.ApplyStorageLimits(values,confirmed)
+    local preferences,message=storagePreferences(values)
+    if not preferences then return false,message end
+    local preview=storagePreview(preferences)
+    if preview.requiresConfirmation and confirmed~=true then
+        return false,L("Сокращение архива удалит старые наблюдения. Подтверди применение."),preview
+    end
+    -- No setting or archive mutation occurs until validation and the current
+    -- deletion preview have passed. Personal records use admission-only caps.
+    for _,key in pairs(S.STORAGE_KEYS) do S.db[key]=preferences[key] end
+    if M.db then
+        trim(M.db,wallNow(),S.db)
+        for name in pairs(M.runtime) do if not M.db.people[name] then M.runtime[name]=nil end end
+        M.revision=M.revision+1
+    else M.Initialize() end
+    M.nextPrune=S.Now()+60
+    return true,nil,preview
+end
+
 function M.SetPersistence(enabled)
     ensure();S.db.rememberJournal=enabled==true
     S.db.memory=S.db.rememberJournal and M.db or {}
@@ -560,9 +655,29 @@ function M.Clear()
     S.db.memory=S.db.rememberJournal~=false and M.db or {}
     M.nextPrune=0;M.revision=M.revision+1
 end
+local timelineCache
+local function timelineIndex()
+    local db=ensure()
+    -- Serial catches additions inside an update before its public revision is
+    -- advanced. A changed event array catches pruning in that same interval.
+    if timelineCache and timelineCache.source==db and timelineCache.events==db.events
+        and timelineCache.serial==db.serial and timelineCache.revision==M.revision then return timelineCache end
+    local index={source=db,events=db.events,serial=db.serial,revision=M.revision,byName={}}
+    for _,event in ipairs(db.events) do
+        local entries=index.byName[event.name]
+        if not entries then entries={};index.byName[event.name]=entries end
+        entries[#entries+1]=event
+    end
+    timelineCache=index
+    return index
+end
 function M.Timeline(name)
-    local list={}
-    for _,e in ipairs(ensure().events) do if not name or e.name==name then list[#list+1]=e end end
+    if name~=nil and not S.ValidName(name) then return {} end
+    local index=timelineIndex();local list={}
+    for _,event in ipairs(name and (index.byName[name] or {}) or index.events) do
+        local copy={};for key,value in pairs(event) do copy[key]=value end
+        list[#list+1]=copy
+    end
     return list
 end
 function M.Mark(kind,name)
@@ -585,7 +700,7 @@ function M.Attack(name,evidence)
     local db=ensure();local p=db.people[name]
     if not p then
         local size=0;for _ in pairs(db.people) do size=size+1 end
-        if size>=M.MAX_PEOPLE then
+        if reached(size,limits().people) then
             local victim
             for old,candidate in pairs(db.people) do
                 local presence=M.live[old]
@@ -827,7 +942,15 @@ function M.Export(name)
         if #tags>0 then
             lines[#lines+1]=L("ОТНОШЕНИЯ И СОХРАНЁННЫЕ ФАКТЫ")
             local origins={manual=L("Твоя отметка"),observation=L("Наблюдение клиента"),confirmed=L("Подтверждённый источник")}
-            for _,tag in ipairs(tags) do lines[#lines+1]=tag.label.." / "..(origins[tag.source] or L("Сохранённые данные"))..": "..tag.detail end
+            for _,tag in ipairs(tags) do
+                local detail=tag.detail
+                if tag.key=="killed" and S.Relations.DeathText then
+                    local history=S.Relations.DeathText(name)
+                    detail=tag.summary or detail
+                    if history~="" then detail=detail..L("\n\nСохранённые подтверждения:\n")..history end
+                end
+                lines[#lines+1]=tag.label.." / "..(origins[tag.source] or L("Сохранённые данные"))..": "..detail
+            end
         end
     end
     if p.encounters>0 then

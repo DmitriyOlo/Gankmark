@@ -127,7 +127,7 @@ P:ShowCopy("Короткое досье","Коротко")
 check(P.copyText.h==258,"shorter copied content resets height instead of retaining a long empty scroll tail")
 P.copyMeasure.GetStringHeight=nil
 -- Data controls: minute default, one command per drag and meaningful capacity.
-S.db=S.Settings({});S.UI={pending=false};S.Context={Status=function() return "Наблюдение включено" end}
+S.db=S.Settings({archivePeople=450,archiveEvents=900});S.UI={pending=false};S.Context={Status=function() return "Наблюдение включено" end}
 S.LayoutValue=function(key) return S.db[key] end
 local commands={}
 S.Command=function(value)
@@ -143,7 +143,7 @@ local retention=P.retentionControl
 check(retention.slider.minimum==5 and retention.slider.maximum==120 and retention.value.text=="60 с","data slider shows one-minute default and allowed range")
 check(P.retentionStatus==retention.value and P.retentionMinute.selected,"legacy retention ref preserved and one-minute action selected")
 check(P.archiveStatus.text=="Архив: 1 имя / 2 записи","archive summary uses actual counts and readable plurals")
-check(P.archiveDetail.text:find("300 имён",1,true) and not P.archiveDetail.text:find("не помещаются",1,true),"normal archive exposes limits without overflow warning")
+check(P.archiveDetail.text=="Лимиты: имена — 450 / события — 900","normal archive exposes configured limits without overflow warning")
 retention.slider.scripts.OnMouseDown(retention.slider,"LeftButton");retention.slider:SetValue(75);P:Sync()
 check(retention.value.text=="75 с" and S.db.retention==60 and #commands==0,"drag previews without commands and periodic sync does not move thumb")
 retention.slider.scripts.OnMouseUp(retention.slider,"LeftButton")

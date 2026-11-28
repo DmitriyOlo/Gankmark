@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.16.1"
+S.VERSION = "0.17.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -113,7 +113,28 @@ end
 
 S.defaults = { enabled = true, sound = true, locked = false, width = 380, rows = 6, x = -370, y = 170, range = 60, rangeMode = "max", managePlates = true, schema = 11, autoHeight = true, anchorMode = "topleft", opacity = 0.94, compact = false, profile = "all", filter = "", retention = 60,
     quietBG=true, combatRows=3, combatCompact=true, scale=1, tooltips=true, banners=true, rememberJournal=true, rememberDeaths=true, soundChannel="Master", soundGap=3, autoBlacklist=true, background=false, warnKnownKillers=true,
-    minimap=true, minimapAngle=225, minimapRadius=10, language="auto", newsReadVersion="" }
+    minimap=true, minimapAngle=225, minimapRadius=10, language="auto", newsReadVersion="",
+    archivePeople=3000, archiveEvents=12000, archiveDays=0, archiveZones=0, archiveRecollections=0, archiveContacts=0, archiveDeaths=0 }
+
+-- Zero means unlimited, never disabled. This pure resolver also works while
+-- loading incoming SavedVariables, before S.db has been assigned.
+S.STORAGE_KEYS={people="archivePeople",events="archiveEvents",days="archiveDays",zones="archiveZones",
+    recollections="archiveRecollections",contacts="archiveContacts",deaths="archiveDeaths"}
+function S.NormalizeStorageLimits(input)
+    input=S.Public(input);if type(input)~="table" then input={} end
+    local normalized={}
+    for _,key in pairs(S.STORAGE_KEYS) do
+        local value=S.Number(input[key])
+        normalized[key]=value and value>=0 and value<=1000000 and value==math.floor(value) and value or S.defaults[key]
+    end
+    return normalized
+end
+function S.GetStorageLimits(preferences)
+    local normalized=S.NormalizeStorageLimits(preferences or S.db)
+    local limits={}
+    for short,key in pairs(S.STORAGE_KEYS) do limits[short]=normalized[key] end
+    return limits
+end
 
 function S.Settings(input)
     local result = {}
@@ -123,6 +144,7 @@ function S.Settings(input)
         if type(value) == type(default) then result[key] = value
         else result[key] = default end
     end
+    for key,value in pairs(S.NormalizeStorageLimits(input)) do result[key]=value end
     for _, key in ipairs({ "width", "rows", "x", "y" }) do
         if not S.Number(result[key]) then result[key] = S.defaults[key] end
     end
@@ -200,7 +222,7 @@ function S.Settings(input)
     -- Authored recollections are independent of the optional observation log.
     -- Sanitize them first so a memoir-only name participates in retention.
     result.recollections=S.Memory and S.Memory.SanitizeRecollections and S.Memory.SanitizeRecollections(input.recollections) or {serial=0,entries={}}
-    result.relations=S.Relations and S.Relations.Sanitize(input.relations) or {people={}}
+    result.relations=S.Relations and S.Relations.Sanitize(input.relations,result) or {people={}}
     result.memory=result.rememberJournal and S.Memory and S.Memory.Sanitize(input.memory,result) or {}
     return result
 end

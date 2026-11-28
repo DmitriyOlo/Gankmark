@@ -29,7 +29,7 @@ I'm cybersecurity, the creator of Gankmark.
 
 I started this addon because I was tired of getting ganked — and meeting the same player again without remembering their name. Gankmark brings together open-world PvP warnings, a live opponent list and a personal journal, so that the people you meet can have a history beyond their nameplate.
 
-The addon uses only information available from the game client. It cannot see the entire map or guarantee a warning before every attack. The current release is Gankmark 0.16.1 for WoW Forever 1.60.1.
+The addon uses only information available from the game client. It cannot see the entire map or guarantee a warning before every attack. Gankmark is made for WoW Forever 1.60.1; the latest release and its changes are linked in the repository.
 
 Gankmark is free and open source under the MIT License. All features and updates are available regardless of donations. If the addon helps you, you can make a voluntary one-time donation to support its development. There is no subscription required by Gankmark and no paid version.
 
@@ -43,7 +43,7 @@ Source code and issue tracker: https://github.com/DmitriyOlo/Gankmark
 
 Я начал делать этот аддон, потому что устал от ганков — и от того, что при следующей встрече ник того же игрока снова ничего мне не говорил. Gankmark объединяет предупреждения для открытого мира, живой список противников и личный журнал, чтобы за именем встреченного игрока оставалась история.
 
-Аддон использует только доступные данные игрового клиента. Он не видит всю карту и не обещает предупредить о каждом нападении. Текущий релиз — Gankmark 0.16.1 для WoW Forever 1.60.1.
+Аддон использует только доступные данные игрового клиента. Он не видит всю карту и не обещает предупредить о каждом нападении. Gankmark рассчитан на WoW Forever 1.60.1; актуальная версия и её изменения доступны в репозитории.
 
 Gankmark бесплатный, исходники открыты по лицензии MIT. Все функции и обновления доступны независимо от донатов. Если аддон помогает тебе, можно поддержать разработку разовым добровольным донатом. Для Gankmark не нужна подписка, платной версии нет.
 

@@ -4,7 +4,7 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 
 **Gankmark helps you remember the people you meet and recognize familiar threats.** Open-world PvP alerts, a live opponent list and a personal encounter journal — together in one addon.
 
-**WoW Forever 1.60.1 · English / Russian interface · 0.16.1 Release**
+**WoW Forever 1.60.1 · English / Russian interface · 0.17.0 Release**
 
 *Русское описание — ниже.*
 
@@ -17,6 +17,12 @@ Getting ganked is frustrating. Meeting the same player again without recognizing
 - **Keep the screen clear.** Use the compact empty panel, screen-edge positioning and **60–160% scale**, within screen limits. Inactive snapshots do not keep the ordinary combat window expanded.
 - **Minimize to the minimap.** The icon is shown by default. Drag it around the minimap; its position is saved. Left-click switches between background mode and the ordinary roster, right-click opens settings, and Shift + left-click opens the journal. Minimizing keeps enabled observation and journal recording running.
 - **Choose what deserves attention.** Background mode shows currently observed players who target you, are on your manual watch list, or have a verified past kill when that warning is enabled. Ordinary meetings and friendly tags do not trigger danger warnings on their own.
+
+## Choose how much to keep
+
+Open `/gankmark` → **Journal & data → Storage**. Set separate limits for archive profiles, events, observation age, locations per player, personal memories, relationship contacts and death details per contact. **0 means unlimited.** Defaults are 3,000 profiles and 12,000 mixed events; the other limits are disabled.
+
+Use **Apply limits** to save changes. A preview asks for confirmation before removing existing automatic history. Personal notes, favorites, relationship records, death evidence and authored memories are preserved; lower personal-data limits restrict new entries. Increasing a limit cannot restore history that an earlier version already removed. The 60-second live snapshot remains a separate setting.
 
 ## Language and release news
 
@@ -62,7 +68,7 @@ Left-click an active row to select its player when the client permits it. **Alt 
 
 Open **Statistics** from the journal, settings or `/gankmark stats`. Explore **Overview, Classes and levels, Locations, and Activity**, with **Today / 7 days / 30 days / Entire archive** shared across the views. Daily bars and hourly intensity cells show the rhythm of saved encounters in the client's local time. Click a class, level range or location to inspect its names and open dossiers.
 
-Counts come from retained encounter events. Unique names are counted once per period; a repeated name has at least two saved encounters. Class and level use each name's latest known encounter snapshot within that period, with unknowns shown separately. The existing archive holds up to 300 profiles and 600 mixed events, with ordinary old observations expiring after 30 days and protected records sometimes retained longer. These charts describe your saved observations, not the whole server or a location's danger.
+Counts come from retained encounter events. Unique names are counted once per period; a repeated name has at least two saved encounters. Class and level use each name's latest known encounter snapshot within that period, with unknowns shown separately. Storage is configurable: defaults are 3,000 profiles and 12,000 mixed events, with no age expiry. Any limit can be set to zero for unlimited storage. These charts describe your saved observations, not the whole server or a location's danger.
 
 ## Questions you may have
 
@@ -76,7 +82,7 @@ Counts come from retained encounter events. Unique names are counted once per pe
 
 ## Release and feedback
 
-**0.16.1 is available in the Release channel.** The gallery includes new in-game captures of the Russian journal, dossiers and statistics overview, classes, levels and locations, alongside earlier roster and alert screenshots. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
+**0.17.0 uses the Release channel.** The gallery includes new in-game captures of the Russian journal, dossiers and statistics overview, classes, levels and locations, alongside earlier roster and alert screenshots. Development also uses automated regression checks. Detection and protected combat actions remain subject to the game client; an unavailable combat layout change may wait until combat ends.
 
 Bug reports and feature ideas are welcome in the project comments, in English or Russian. Include the addon and game versions, steps to reproduce, expected and actual results, and any error text or relevant screenshot. `/gankmark diagnose` opens the diagnostic output.
 
@@ -88,7 +94,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 **Gankmark помогает запоминать встреченных игроков и узнавать знакомую угрозу.** В одном аддоне — предупреждения для открытого мира, живой список противников и личный журнал встреч.
 
-**WoW Forever 1.60.1 · Русский / English · 0.16.1 Release**
+**WoW Forever 1.60.1 · Русский / English · 0.17.0 Release**
 
 ## Что умеет Gankmark
 
@@ -99,6 +105,12 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 - **Оставить место для игры.** Пустая панель сворачивается; её можно поставить у края экрана и масштабировать в пределах **60–160%** с учётом размера экрана. Старые снимки не удерживают обычное боевое окно раскрытым.
 - **Свернуть к миникарте.** Значок включён по умолчанию. Перетаскивай его вокруг миникарты: положение сохраняется. ЛКМ переключает фон и обычный список, ПКМ открывает настройки, Shift + ЛКМ — журнал. Сворачивание не отключает включённые наблюдение и запись встреч.
 - **Показывать важное в фоне.** В этом режиме появляются наблюдаемые сейчас игроки, выбравшие тебя целью, отмеченные для ручного наблюдения или подтверждённо убивавшие тебя, если предупреждение включено. Обычные встречи и дружеские метки сами по себе тревогу не вызывают.
+
+## Выбери, сколько хранить
+
+Открой `/gankmark` → **«Журнал и данные» → «Хранение»**. Отдельно настраиваются профили, события, давность наблюдений, локации на игрока, личные воспоминания, контакты с отношениями и подробности смертей на контакт. **0 означает «без ограничения».** По умолчанию — 3 000 профилей и 12 000 событий разных типов; остальные лимиты отключены.
+
+Сохрани изменения кнопкой **«Применить лимиты»**. Перед удалением существующей автоматической истории показывается предварительный расчёт и требуется подтверждение. Личные пометки, избранное, отношения, подтверждения смерти и твои воспоминания сохраняются; меньшие лимиты личных данных ограничивают новые записи. Увеличение лимита не вернёт историю, уже удалённую прежней версией. Память живого снимка 60 секунд остаётся отдельной настройкой.
 
 ## Язык и новости версии
 
@@ -144,7 +156,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 Открой **«Статистика»** из журнала, настроек или командой `/gankmark stats`. Вкладки **«Обзор», «Классы и уровни», «Локации» и «Активность»** используют общий период: **сегодня / 7 дней / 30 дней / весь архив**. Дневные столбцы и распределение по часам показывают ритм сохранённых встреч по местному времени клиента. Нажми на класс, диапазон уровней или локацию, чтобы посмотреть имена и открыть досье.
 
-Числа берутся из сохранившихся событий встречи. Каждое имя учитывается один раз за период; повторное — с двумя и более сохранёнными встречами. Класс и уровень — последние известные сведения из встреч выбранного периода, неизвестные значения показаны отдельно. Прежний архив ограничен 300 профилями и 600 событиями разных типов; обычные старые наблюдения удаляются через 30 дней, защищённые записи могут храниться дольше. Это статистика твоих наблюдений, а не населения сервера или опасности локаций.
+Числа берутся из сохранившихся событий встречи. Каждое имя учитывается один раз за период; повторное — с двумя и более сохранёнными встречами. Класс и уровень — последние известные сведения из встреч выбранного периода, неизвестные значения показаны отдельно. Хранение настраивается: по умолчанию — 3 000 профилей и 12 000 событий разных типов, без удаления по давности. Любой лимит можно отключить значением 0. Это статистика твоих наблюдений, а не населения сервера или опасности локаций.
 
 ## Частые вопросы
 
@@ -158,7 +170,7 @@ Bug reports and feature ideas are welcome in the project comments, in English or
 
 ## Релиз и обратная связь
 
-**Версия 0.16.1 опубликована в канале Release.** В галерее — новые игровые кадры русского журнала, досье и статистики: обзор, классы, уровни и локации, а также прежние снимки списка и уведомлений. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
+**Для версии 0.17.0 выбран канал Release.** В галерее — новые игровые кадры русского журнала, досье и статистики: обзор, классы, уровни и локации, а также прежние снимки списка и уведомлений. При разработке используются и автоматические проверки. Обнаружение и защищённые действия в бою зависят от клиента игры; недоступное изменение окна может ждать окончания боя.
 
 Об ошибках и пожеланиях пиши в комментариях проекта на русском или английском. Для ошибки укажи версии аддона и игры, шаги воспроизведения, ожидаемый и фактический результат, приложи текст ошибки или подходящий скриншот. `/gankmark diagnose` выводит диагностическую информацию.
 

@@ -134,14 +134,17 @@ check(R.Has(killer,"killed") and R.Has(name,"friend") and R.Has(contact,"saved")
 check(#M.Episodes(killer)==2 and #M.Timeline(killer)==0 and M.Export(killer):find("Встреч в живом списке пока не записано",1,true),"confirmed deaths remain readable after optional archive clear with honest unit-observation wording")
 check(not R.Has(contact,"seen") and not R.Has(contact,"targeted"),"derived automatic observations disappear when their actual archive is cleared")
 local before=S.db.relations.people[killer].victims[me].count
+S.db.archiveDeaths=12
 for i=1,16 do advance(1);assert(R.RecordDeath(death("more-"..i,killer))) end
-check(#R.Deaths(killer)==R.MAX_DEATHS and S.db.relations.people[killer].victims[me].count==before+16,"bounded detailed evidence preserves accurate victim totals")
+check(#R.Deaths(killer)==12 and S.db.relations.people[killer].victims[me].count==before+16,"configured detail capacity preserves accurate victim totals")
+check(R.Deaths(killer)[#R.Deaths(killer)].id=="death-one","a full detail limit preserves original evidence instead of silently evicting it")
 S.db.relations=R.Sanitize(S.db.relations);R.Initialize()
 check(S.db.relations.people[killer].victims[me].count==before+16 and not R.RecordDeath(death("more-16",killer)),"reload sanitation neither recounts retained rows nor resets dedupe")
 
 -- Manual choices are not silently evicted to admit automatic evidence.
 reset()
-for i=1,R.MAX_PEOPLE do assert(R.Set("Контакт "..i,"favorite",true)) end
+S.db.archiveContacts=300
+for i=1,300 do assert(R.Set("Контакт "..i,"favorite",true)) end
 saved=encode(S.db.relations)
 check(not R.Remember("Лишний Контакт") and not R.RecordDeath(death("full","Лишний Контакт")),"full relation storage rejects admission without silently evicting manual favorites")
 check(encode(S.db.relations)==saved and R.StorageStats().full,"capacity refusal leaves all manual state unchanged")
@@ -203,9 +206,84 @@ local duplicateAfterGap=death("already-counted",killer);duplicateAfterGap.at=wal
 local accepted,duplicateReason=R.RecordDeath(duplicateAfterGap)
 check(not accepted and duplicateReason=="duplicate" and S.db.relations.people[killer].deathCount==2,"a gap in saved deduplication history cannot re-admit an already counted death")
 reset()
-for i=1,605 do advance(1);assert(R.RecordDeath(death("bounded-"..i,killer))) end
-check(#S.db.relations.deathIds==600 and #R.Deaths(killer)==12,"automatic evidence and duplicate index stay independently bounded")
+for i=1,605 do
+    advance(1);local record=death("bounded-"..i,killer);record.zone="Место "..i.."."
+    assert(R.RecordDeath(record))
+end
+check(#S.db.relations.deathIds==600 and #R.Deaths(killer)==605,"unlimited death details outlive the independently bounded duplicate ring")
+local displayBefore=encode(S.db.relations)
+local brief=find(killer,"killed").detail
+local full=R.DeathText(killer)
+local _,briefRows=brief:gsub(" / Смерть персонажа ","")
+local _,fullRows=full:gsub(" / Смерть персонажа ","")
+check(briefRows==5 and #brief<2200 and brief:find("Ещё записей: 600.",1,true),"large death history has a bounded five-record tooltip with explicit omitted count")
+check(brief:find("Место 605.",1,true) and brief:find("Место 601.",1,true) and not brief:find("Место 600.",1,true),"death tooltip shows the five newest retained details in chronological order")
+check(fullRows==605 and full:find("Место 1.",1,true) and full:find("Место 605.",1,true),"full death export keeps every record even when its tooltip is abbreviated")
+local exported=M.Export(killer)
+local _,exportRows=exported:gsub(" / Смерть персонажа ","")
+check(exportRows==605 and exported:find("Место 1.",1,true) and not exported:find("Ещё записей:",1,true),"complete dossier export uses all death details rather than abbreviated tooltip text")
+check(encode(S.db.relations)==displayBefore,"abbreviated tooltip and complete export never prune stored evidence")
 local old=death("bounded-1",killer);old.at=1800000001
 check(not R.RecordDeath(old) and S.db.relations.people[killer].deathCount==605,"expired duplicate ID cannot re-enter after the ring forgets its key")
+local replay=death("bounded-1","Другой Подозреваемый")
+local replayOK,replayReason=R.RecordDeath(replay)
+check(not replayOK and replayReason=="duplicate" and not R.HasAny(replay.name),"retained stable death ID rejects another attacker and changed timestamp after recent-ID eviction")
+S.db.relations=R.Sanitize(S.db.relations,S.db);R.Initialize()
+replayOK,replayReason=R.RecordDeath(replay)
+check(not replayOK and replayReason=="duplicate" and #R.Deaths(killer)==605,"retained death ID lookup is rebuilt after reload without truncating evidence")
 check(R.Forget(killer) and not R.Has(killer,"killed") and not R.RecordDeath(death("bounded-605",killer)),"explicit forget removes relationship evidence without immediately resurrecting it from a repeated death")
+
+-- Persistent relations have independent configurable admission limits.
+reset()
+check(S.db.archiveContacts==0 and S.db.archiveDeaths==0,"new settings default contacts and death details to unlimited")
+for i=1,325 do assert(R.Remember("Новый Контакт "..i)) end
+check(#R.Names()==325 and R.StorageStats().maxPeople==0 and not R.StorageStats().full,"unlimited contact settings admit more than the old 300-contact ceiling")
+S.db.archiveContacts=1
+local contactsBefore=encode(S.db.relations)
+R.Initialize()
+check(encode(S.db.relations)==contactsBefore and R.StorageStats().overLimit==324,"lowering admission capacity and reloading preserve all existing contacts")
+check(not R.Remember("Новый сверх лимита") and R.Set("Новый Контакт 325","favorite",true),"lowered contact cap blocks new contacts while existing personal choices stay editable")
+S.db.archiveContacts=0
+check(R.Remember("Новый сверх лимита"),"restoring unlimited contacts immediately permits admission")
+
+reset()
+for i=1,35 do
+    advance(1)
+    local record=death("victim-"..i,killer,"Player-1-Victim"..i);record.victimName="Персонаж "..i
+    assert(R.RecordDeath(record))
+end
+check(#R.Deaths(killer)==35 and S.db.relations.people[killer].deathCount==35,"unlimited details and exact victim summaries survive beyond old 12-detail and 32-character caps")
+me="Player-1-Victim35"
+check(find(killer,"killed").label=="Убивал тебя" and find(killer,"killed").detail:find(": 1.",1,true),"the 35th exact victim has its own confirmed current-character evidence")
+S.db.archiveContacts=1;S.db.archiveDeaths=2
+local evidenceBefore=encode(S.db.relations)
+R.Initialize()
+check(encode(S.db.relations)==evidenceBefore and #R.Deaths(killer)==35 and R.StorageStats().deathsOverLimit==33,"lowering detail capacity preserves all recorded deaths and victim identities")
+advance(1);local newestSummary=death("after-shrink",killer);newestSummary.zone="Последняя сводка"
+check(R.RecordDeath(newestSummary),"a full detail cap still accepts a new verified victim summary")
+check(#R.Deaths(killer)==35 and S.db.relations.people[killer].victims[me].count==2 and S.db.relations.people[killer].deathCount==36,"detail admission cap does not truncate evidence or stop accurate victim counters")
+check(find(killer,"killed").summary:find("Последняя сводка",1,true) and not R.DeathText(killer):find("Последняя сводка",1,true),"tooltip lead keeps latest verified summary even when its detail list cannot admit that death")
+check(not R.RecordDeath(death("after-shrink",killer)),"summary-only evidence also participates in deduplication")
+S.db.archiveDeaths=0
+advance(1);check(R.RecordDeath(death("unlimited-again",killer)) and #R.Deaths(killer)==36,"restoring unlimited death storage admits detail without changing existing evidence")
+me="Player-1-Unaffected"
+check(find(killer,"killed").label=="Убивал твоего персонажа","unlimited history still cannot transfer another character's killed-you evidence")
+
+-- Loading incoming preferences cannot use an outgoing character's lower caps.
+local imported={people={},deathIds={}}
+for i=1,305 do imported.people["Подтверждённый "..i]={deaths={death("imported-"..i,"Подтверждённый "..i)}} end
+imported.people[killer]=S.db.relations.people[killer]
+S.db.archiveContacts=1;S.db.archiveDeaths=1
+local importedSettings=S.Settings({archiveContacts=0,archiveDeaths=0,relations=imported})
+local importedStats=R.StorageStats(importedSettings)
+check(importedStats.people==306 and importedStats.maxPeople==0 and not importedStats.full and #importedSettings.relations.people[killer].deaths==36,"settings migration uses incoming preferences and retains all valid automatic evidence above legacy ceilings")
+local loweredSettings=S.Settings({archiveContacts=2,archiveDeaths=1,relations=imported})
+check(R.StorageStats(loweredSettings).people==306 and R.StorageStats(loweredSettings).overLimit==304 and #loweredSettings.relations.people[killer].deaths==36,"loading finite incoming caps preserves existing automatic evidence and reports overflow")
+check(importedSettings.relations.people[killer].victims["Player-1-Victim35"].count==3,"settings sanitation preserves exact victim totals even when saved detail is incomplete")
+
+-- Summary-only IDs still get the conservative replay watermark after eviction.
+reset();S.db.archiveDeaths=1
+for i=1,605 do advance(1);assert(R.RecordDeath(death("summary-"..i,killer))) end
+local omitted=death("summary-2",killer);omitted.at=1800000002
+check(#R.Deaths(killer)==1 and not R.RecordDeath(omitted) and S.db.relations.people[killer].deathCount==605,"bounded details and expired dedupe IDs cannot resurrect an old timestamped summary-only death")
 print("Relations: "..checks.." checks passed")

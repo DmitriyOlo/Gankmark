@@ -4,12 +4,13 @@
 
 Open-world PvP alerts, a live opponent list and a personal encounter journal for **WoW Forever 1.60.1**. Gankmark helps you recognize a currently observed player with a verified record of killing your character, and remember other players through notes, favorites and encounter history.
 
-**Current version: 0.16.1 Release. English and Russian interfaces are included.**
+**Current version: 0.17.0 Release. English and Russian interfaces are included.**
 
 [Русское описание](README_RU.md) · [CurseForge project preview](https://www.curseforge.com/wow/addons/gankmark/preview) · [Installation and controls](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
 ## Features
 
+- Configurable storage: profiles, events, age, locations and personal data; zero means unlimited.
 - Encounter statistics: class and level distributions, locations, repeat names and activity charts.
 - A live opponent list with the identity, health, class, level and estimated range the client provides.
 - Warnings on a new sighting of a verified past killer of the current character, including in background mode.
@@ -24,6 +25,10 @@ Detection and death evidence depend on the client. Gankmark is not a whole-map r
 The minus button minimizes Gankmark to its minimap icon. Left-click the icon to switch between background mode and the ordinary roster; right-click for settings, or Shift + left-click for the journal. Drag the icon with the left mouse button to place it around the minimap. Its position is saved. Minimizing keeps enabled observation and journal recording running; the background roster shows only qualifying current risks.
 
 Open **Statistics** from the journal, settings or `/gankmark stats`. Explore saved encounters by class, level, location and time, with a shared period filter and clickable groups that lead to player dossiers. The charts describe your retained encounter records, not the whole server or a probability of being ganked.
+
+## Storage
+
+Open `/gankmark` → **Journal & data → Storage**. The default archive is **3,000 profiles and 12,000 mixed events**, with no age expiry. Set any limit to **0 for unlimited**; location lists, personal memories, relationship contacts and death details are unlimited by default. Storage changes require **Apply limits**, with a deletion preview if existing automatic history would be removed. Lower personal-data limits never erase existing entries. See [the storage settings table](Gankmark/README.md#storage-you-control). Increasing limits cannot restore history already removed by an earlier version.
 
 ## Language & news
 
@@ -59,6 +64,8 @@ CI checks changes and builds an artifact. An explicit version tag or manual Acti
 ## Validation and feedback
 
 The repository includes simulated Lua 5.1 test suites. New in-game screenshots supplied during release preparation show the Russian journal, dossiers and all four statistics views with 30 names and 35 encounters. These provide native rendering evidence for the shown states; combat interaction, saved-data loading, death recap behavior and the English interface are separate client checks. The capture guide and validation scenarios are recorded in [SCREENSHOT_GALLERY.md](docs/SCREENSHOT_GALLERY.md).
+
+The new storage controls and retention behavior in 0.17.0 still need a native client check; the earlier screenshots do not demonstrate them.
 
 Report bugs in this repository's Issues or the CurseForge comments. Include addon and game versions, steps to reproduce, expected and actual behavior, and relevant error text. Do not attach your entire SavedVariables database when a small, non-personal example is sufficient.
 

@@ -2,6 +2,7 @@
 -- Russian source keys are evaluated at display time, after saved settings load.
 local _, S = ...
 S.RegisterLocale({
+    ["без ограничения"]="unlimited",
     ["Избранное"] = "Favorites",
     ["Приятель"] = "Friend",
     ["Помогал"] = "Helpful",

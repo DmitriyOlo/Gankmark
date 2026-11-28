@@ -14,7 +14,7 @@ assert(loadfile(base.."/Memory.lua"))("Gankmark",S)
 local M=S.Memory
 local function reset()
     wall=1800000000;mono=100;zone="Красногорье"
-    S.db=S.Settings({});M.Initialize();S.Blacklist=nil
+    S.db=S.Settings({archivePeople=300,archiveEvents=600,archiveDays=30,archiveZones=12,archiveRecollections=200});M.Initialize();S.Blacklist=nil
 end
 local function advance(n) mono=mono+n;wall=wall and wall+n end
 local function player(name,target) return {name=name or "Вернувшийся Игрок",active=true,targetsMe=target==true} end

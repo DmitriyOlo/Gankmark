@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.16.1 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.17.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,12 +14,13 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.16.1 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.17.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
 ## Runtime boundaries
 
+- Storage limits are configurable under Journal & data → Storage. Zero means unlimited. Defaults are 3,000 archive profiles and 12,000 mixed events, with no age expiry, location-list cap, authored-memory cap, relationship-contact cap or per-contact death-detail cap. Storage changes require explicit Apply; preview and confirm actual automatic-history removal. Personal notes, favorites, relationships, authored memories and death evidence must not be silently deleted to satisfy a lower limit. Existing records above a personal-data cap remain readable/editable; the cap limits new entries. Raising limits cannot recover already removed history.
 - Statistics count retained encounter events only. Distinct names and repeated names are scoped to the selected period; class and level use the latest known eligible event snapshot, never current-profile fallback. Unknowns stay explicit, future dates are excluded, and time charts use local calendar time. Archive limits and pruning mean this is not lifetime history or server population. Do not infer zone danger from encounter frequency. Statistics must not mutate observation history or auto-open during gameplay.
 - Use only information exposed by the client. Do not guess hidden player identities, killers, distances or health. Unknown evidence remains unknown.
 - A known-killer warning requires a current public observation and verified evidence for the current character's own open-world death. Personal tags, another character's death or a stale snapshot must not become equivalent evidence. A past kill does not establish a current attack.

@@ -230,7 +230,18 @@ local future=A.Get("all");equal(future.summary.encounters,0,"future event exclud
 now=now+9;check(A.Get("all")==future,"future boundary need not invalidate early")
 now=now+1;equal(A.Get("all").summary.encounters,1,"same-day future boundary expires cache without revision")
 now=now-20;equal(A.Get("all").summary.encounters,0,"wall-clock rollback reevaluates future filtering")
-S.Memory.db={events={}};for i=1,600 do S.Memory.db.events[i]={kind="note",name="Note",seq=i} end
+S.db.archiveEvents=600;S.Memory.db={events={}};for i=1,600 do S.Memory.db.events[i]={kind="note",name="Note",seq=i} end
 check(A.Build("all",S.Memory.db,now).coverage.atCapacity,"archive capacity includes non-encounter records")
 equal(A.Build("all",S.Memory.db,now).summary.encounters,0,"full archive need not contain any encounters")
+local beforeUnlimited=copy(S.Memory.db)
+S.db.archivePeople=0;S.db.archiveEvents=0;S.db.archiveDays=0
+local unlimited=A.Get("all")
+check(not unlimited.coverage.atCapacity and not unlimited.coverage.limitedArchive,"zero limits are unlimited, not a permanently full archive")
+equal(unlimited.coverage.maxPeople,0,"statistics reports configured unlimited names")
+equal(unlimited.coverage.ttlDays,0,"statistics reports no time expiry")
+S.db.archiveEvents=500;S.db.archiveDays=45
+local configured=A.Get("all")
+check(configured~=unlimited and configured.coverage.atCapacity,"changing limits invalidates cache without changing history revision")
+equal(configured.coverage.ttlDays,45,"configured retention age reaches statistics")
+check(unchanged(S.Memory.db,beforeUnlimited),"statistics never prunes history when storage preferences change")
 print("PASS statistics: "..checks.." assertions (simulated Lua 5.1)")

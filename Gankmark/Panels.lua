@@ -124,6 +124,132 @@ function P:SelectWindowSection(key)
         self.windowSectionButtons[id]:SetActive(id==key)
     end
 end
+local storageFields={
+    {key="people",title="Имена в архиве",column=0,row=0},
+    {key="events",title="События в журнале",column=0,row=1},
+    {key="days",title="Срок наблюдений, дней",column=0,row=2},
+    {key="zones",title="Локации на игрока",column=0,row=3},
+    {key="recollections",title="Личные воспоминания",column=1,row=0},
+    {key="contacts",title="Контакты и отношения",column=1,row=1},
+    {key="deaths",title="Записи смертей на игрока",column=1,row=2},
+}
+local function storageLimit(value)
+    return value==0 and L("без ограничения") or tostring(value or 0)
+end
+function P:ResetStorageDraft()
+    if not self.storageInputs then return end
+    local limits=S.GetStorageLimits(S.db)
+    self.storageSyncing=true
+    for key,box in pairs(self.storageInputs) do box:SetText(tostring(limits[key]));box:ClearFocus() end
+    self.storageSyncing=false;self.storageDirty=false;self.storageConfirmation=nil
+    self.storageApply.label:SetText(L("Применить лимиты"))
+    self.storageMessage:SetText(L("Изменения вступят в силу только после нажатия «Применить лимиты»."))
+    self:SyncStorage()
+end
+function P:SyncStorage()
+    if not self.storageInputs then return end
+    local limits=S.GetStorageLimits(S.db)
+    local stats=S.Memory and S.Read(S.Memory.StorageStats) or {}
+    stats=type(stats)=="table" and stats or {}
+    for _,definition in ipairs(storageFields) do
+        local key=definition.key
+        -- Refresh counts without writing into edit boxes: timer refreshes must
+        -- preserve unfinished numbers, including an intentionally blank field.
+        local current=L("Лимит: ")..storageLimit(limits[key])
+        if key~="days" then current=(key=="zones" or key=="deaths") and L("Сохранено всего: ")..tostring(stats[key] or 0).." / "..current or L("Сохранено: ")..tostring(stats[key] or 0).." / "..current end
+        self.storageCounts[key]:SetText(current)
+    end
+end
+function P:ReadStorageDraft()
+    local values={}
+    for _,definition in ipairs(storageFields) do
+        local text=self.storageInputs[definition.key]:GetText() or ""
+        local value=text:match("^%s*%d+%s*$") and tonumber(text)
+        if not value or value<0 or value>1000000 or value~=math.floor(value) then
+            return nil,L("Введи целые числа от 0 до 1000000. Ноль означает отсутствие лимита.")
+        end
+        values[definition.key]=value
+    end
+    return values
+end
+local function sameStoragePreview(before,after)
+    return before and before.peopleRemoved==after.peopleRemoved and before.eventsRemoved==after.eventsRemoved
+        and before.zonesRemoved==after.zonesRemoved
+end
+function P:ApplyStorageDraft()
+    local values,problem=self:ReadStorageDraft()
+    if not values then self.storageMessage:SetText(problem);return end
+    local memory=S.Memory
+    if not memory or not memory.PreviewStorageLimits or not memory.ApplyStorageLimits then
+        self.storageMessage:SetText(L("Хранилище ещё не готово. Попробуй снова после входа в мир."));return
+    end
+    local preview=memory.PreviewStorageLimits(values)
+    if type(preview)~="table" or preview.invalid then
+        self.storageMessage:SetText(type(preview)=="table" and preview.message and L(preview.message) or L("Не удалось проверить лимиты. Данные не изменены."));return
+    end
+    local pending=self.storageConfirmation
+    local same=pending and sameStoragePreview(pending.preview,preview)
+    for key,value in pairs(values) do if not pending or pending.values[key]~=value then same=false end end
+    if preview.requiresConfirmation and not same then
+        self.storageConfirmation={values=values,preview=preview}
+        self.storageMessage:SetText(string.format(L("Будут удалены старые наблюдения: имён — %d, событий — %d, локаций — %d. Это необратимо. Подтверди или отмени правки."),preview.peopleRemoved or 0,preview.eventsRemoved or 0,preview.zonesRemoved or 0))
+        self.storageApply.label:SetText(L("Подтвердить удаление"));return
+    end
+    local ok,message=memory.ApplyStorageLimits(values,preview.requiresConfirmation==true)
+    if not ok then
+        self.storageConfirmation=nil;self.storageApply.label:SetText(L("Применить лимиты"))
+        self.storageMessage:SetText(message and L(message) or L("Не удалось применить лимиты. Данные не изменены."));return
+    end
+    self:ResetStorageDraft()
+    self.storageMessage:SetText(L("Лимиты сохранены. Уже сохранённые личные записи остаются."))
+    self:UpdateArchiveStatus()
+end
+function P:BuildStorage()
+    if self.storage then return end
+    local w=window(L("GANKMARK / ХРАНЕНИЕ"),780,598);self.storage=w
+    button(w,L("К настройкам"),570,-18,150,function()
+        w:Hide();P:BuildSettings();P:SelectTab("data");P.settings:Show();P:Sync()
+    end)
+    label(w,L("Выбери, сколько хранить. 0 — без лимита; любое целое число до 1000000."),24,-49,11,720)
+    label(w,L("Архив наблюдений"),24,-91,15,340)
+    label(w,L("Старые наблюдения удаляются по выбранным ограничениям. Это влияет на историю и статистику."),24,-121,11,340)
+    label(w,L("Личные данные"),414,-91,15,340)
+    label(w,L("Лимиты для новых записей. Уже сохранённое не удаляется; полный раздел можно увеличить."),414,-121,11,340)
+    self.storageInputs={};self.storageCounts={}
+    for _,definition in ipairs(storageFields) do
+        local key=definition.key;local x=24+definition.column*390;local y=-184-definition.row*57
+        label(w,L(definition.title),x,y,12,250)
+        self.storageCounts[key]=label(w,"",x,y-21,11,250)
+        local e=CreateFrame("EditBox",nil,w,"BackdropTemplate")
+        e:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1});e:SetBackdropColor(0.97,0.93,0.81,1);e:SetBackdropBorderColor(0.5,0.38,0.22,0.5)
+        S.Font(e,12);e:SetTextColor(0.25,0.19,0.12);e:SetTextInsets(6,6,0,0)
+        e:SetSize(86,28);e:SetPoint("TOPLEFT",w,"TOPLEFT",x+254,y-3);e:SetAutoFocus(false);e:SetMaxLetters(7)
+        e:SetScript("OnEscapePressed",function(box) box:ClearFocus() end)
+        e:SetScript("OnEnterPressed",function(box) box:ClearFocus() end)
+        e:SetScript("OnTextChanged",function(_,user)
+            if user and not P.storageSyncing then
+                P.storageDirty=true;P.storageConfirmation=nil
+                P.storageApply.label:SetText(L("Применить лимиты"))
+                P.storageMessage:SetText(L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки."))
+            end
+        end)
+        self.storageInputs[key]=e
+    end
+    label(w,L("Смерти: лимит подробных записей на игрока. Счётчик и последний случай обновляются и при заполнении."),414,-357,11,340)
+    local rule=w:CreateTexture(nil,"ARTWORK");rule:SetPoint("TOPLEFT",w,"TOPLEFT",24,-416);rule:SetSize(730,1);rule:SetColorTexture(0.49,0.34,0.18,0.3)
+    label(w,L("Личные заметки, метки, избранное, воспоминания и подтверждённые смерти автоматически не удаляются. Уменьшение архива сначала покажет, сколько наблюдений будет удалено."),24,-433,11,730)
+    self.storageMessage=label(w,"",24,-478,12,730)
+    self.storageCancel=button(w,L("Отменить правки"),24,-550,230,function() P:ResetStorageDraft() end)
+    self.storageApply=button(w,L("Применить лимиты"),484,-550,270,function() P:ApplyStorageDraft() end)
+    self:ResetStorageDraft();w:Hide()
+end
+function P:ShowStorage()
+    self:BuildStorage()
+    -- Reopening needs a fresh preview before any destructive confirmation.
+    self.storageConfirmation=nil;self.storageApply.label:SetText(L("Применить лимиты"))
+    if self.storageDirty then self.storageMessage:SetText(L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки.")) end
+    self:SyncStorage();self:ActivatePrimaryWindow(self.storage);self.storage:Show()
+end
 function P:BuildSettings()
     if self.settings then return end
     local w=window("GANKMARK  /  "..S.VERSION,604,552);self.settings=w
@@ -239,7 +365,7 @@ function P:BuildSettings()
     t=self.tabs.data
     label(t,L("Встречи и личные заметки"),0,0,15)
     button(t,L("Журнал встреч"),0,-40,196,function() S.Book:Open() end)
-    button(t,L("Избранное"),208,-40,196,function() S.Command("favorites") end)
+    self.openStorage=button(t,L("Хранение >"),208,-40,196,function() P:ShowStorage() end)
     self.remember=button(t,"",0,-82,404,function() S.Command("remember") end)
     label(t,L("Наблюдения можно не сохранять. Личные записи, отношения, избранное и ручные метки сохраняются отдельно."),0,-125,11,404)
     self.archiveStatus=label(t,"",0,-166,12,404)
@@ -311,9 +437,8 @@ function P:UpdateArchiveStatus()
         self.archiveDetail:SetText(L("Сейчас не помещаются в архив: ")..unsaved..L(". Живой список показывает всех."))
         self.archiveDetail:SetTextColor(0.52,0.25,0.12)
     else
-        local maxPeople=math.max(0,math.floor(S.Number(stats.maxPeople) or 300))
-        local maxEvents=math.max(0,math.floor(S.Number(stats.maxEvents) or 600))
-        self.archiveDetail:SetText(L("Лимиты: ")..counted(maxPeople,L("имя"),L("имени"),L("имён"))..L(" и ")..counted(maxEvents,L("запись"),L("записи"),L("записей"))..".")
+        local limits=S.GetStorageLimits(S.db)
+        self.archiveDetail:SetText(L("Лимиты: имена — ")..storageLimit(limits.people)..L(" / события — ")..storageLimit(limits.events))
         self.archiveDetail:SetTextColor(0.42,0.35,0.25)
     end
 end
@@ -330,6 +455,7 @@ end
 function P:Sync()
     if not self.settings then return end
     self:SyncLanguage()
+    self:SyncStorage()
     local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
     self.settingsStatus:SetText(S.Context:Status()..(S.Context.visibilityPending and L(" / видимость изменится после боя") or ""))
     self.observation.label:SetText(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))

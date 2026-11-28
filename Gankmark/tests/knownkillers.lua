@@ -145,14 +145,16 @@ check(one.heading=="ОПАСНЫЙ ИГРОК РЯДОМ" and one.context.watche
 now=108
 check(consume({returned(a,2)},{a})~=nil,"manual watch retains eight-second return behavior despite death proof")
 
--- Stored, sanitized aggregate remains useful after detailed tail pruning.
-reset();death();a=player()
+-- A configured detail-admission cap cannot suppress exact victim evidence.
+reset();S.db.archiveDeaths=12;a=player()
 for i=1,15 do death(a.name,"Player-1-OTHER",{at=wall-80000+i}) end
-check(#R.Deaths(a.name)==12,"actual relations provider bounds detailed death tail")
-for _,d in ipairs(R.Deaths(a.name)) do check(d.victimGUID~=me,"current-character detail was pruned from tail") end
-check(F.IsKnownKiller(a),"verified victim aggregate still recognizes older current-character death")
+death(a.name)
+check(#R.Deaths(a.name)==12,"actual relations provider respects the configured detail-admission cap")
+for _,d in ipairs(R.Deaths(a.name)) do check(d.victimGUID~=me,"a full detail cap leaves existing other-character evidence intact") end
+R.Initialize()
+check(F.IsKnownKiller(a),"verified victim aggregate still recognizes current-character death without a detail row after reload")
 one=consume({}, {a})
-check(one.context.knownKiller.count==1,"pruned-tail warning uses exact current-character total")
+check(one.context.knownKiller.count==1,"summary-only warning uses exact current-character total")
 
 reset();a=player();death(a.name,nil,{at=wall+3600})
 check(not F.IsKnownKiller(a),"future-dated evidence does not create a prior-death warning")

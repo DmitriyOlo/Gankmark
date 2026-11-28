@@ -28,7 +28,7 @@ function methods:SetMaxLetters(v) self.maxLetters=v end
 function methods:ClearFocus() self.focused=false end
 function methods:SetFocus() self.focused=true end
 function methods:HighlightText() self.highlighted=true end
-function methods:Show() self.shown=true end
+function methods:Show() local was=self.shown;self.shown=true;if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end
 function methods:Hide() self.shown=false;if self.scripts.OnHide then self.scripts.OnHide(self) end end
 function methods:IsShown() return self.shown end
 function methods:SetScrollChild(c) self.child=c end
@@ -92,11 +92,78 @@ check(not S.WhatsNew.frame:IsShown(),"opening another main panel hides news")
 S.Memory={StorageStats=function() return {people=11,events=14,unsavedActive=0,maxPeople=300,maxEvents=600} end}
 P:UpdateArchiveStatus()
 check(P.archiveStatus.text=="Archive: 11 names / 14 entries","English counts use plural names and entries rather than Russian endings")
+-- Storage inputs are staged independently from the ordinary immediate-save
+-- settings. Use a predictable backend to exercise confirmation, not its pruning.
+local stored={people=11,events=14,zones=6,recollections=4,contacts=3,deaths=2}
+local applyCalls,confirmedCalls=0,0
+local savedStorage={}
+S.Memory.StorageStats=function() return stored end
+S.Memory.PreviewStorageLimits=function(values)
+    local function removed(count,limit) return limit>0 and math.max(0,count-limit) or 0 end
+    local preview={peopleRemoved=removed(stored.people,values.people),eventsRemoved=removed(stored.events,values.events),zonesRemoved=0}
+    preview.requiresConfirmation=preview.peopleRemoved+preview.eventsRemoved>0
+    return preview
+end
+S.Memory.ApplyStorageLimits=function(values,confirmed)
+    applyCalls=applyCalls+1;if confirmed then confirmedCalls=confirmedCalls+1 end
+    for key,value in pairs(values) do
+        local setting="archive"..key:sub(1,1):upper()..key:sub(2)
+        savedStorage[setting]=value;S.db[setting]=value
+    end
+    local preview=S.Memory.PreviewStorageLimits(values)
+    stored.people=stored.people-preview.peopleRemoved;stored.events=stored.events-preview.eventsRemoved
+    return true
+end
+S.Context={Status=function() return "ready" end};S.UI={}
+S.LayoutValue=function(key) return S.db[key] end
+local function edit(key,value)
+    local box=P.storageInputs[key];box:SetText(value);box.scripts.OnTextChanged(box,true)
+end
+click(P.openStorage)
+check(P.storage:IsShown() and not P.settings:IsShown(),"storage replaces the settings reading window")
+check(P.storageInputs.people.text=="3000" and P.storageInputs.events.text=="12000","new archive defaults are shown without the old fixed limits")
+check(P.storageCounts.deaths.text=="Total saved: 2 / Limit: unlimited","per-player death limit distinguishes the aggregate count and unlimited capacity")
+check(P.storageApply.label.text=="Apply limits" and P.storageCancel.label.text=="Discard changes","storage action labels are localized")
+edit("people","");P:Sync()
+check(P.storageInputs.people.text=="" and S.db.archivePeople==3000,"periodic settings sync preserves an unfinished draft without saving it")
+click(P.storageApply)
+check(applyCalls==0 and P.storageMessage.text:find("whole numbers",1,true),"empty input is rejected without silently choosing a destructive value")
+for _,invalid in ipairs({"-1","1.5","1e3","1000001"}) do
+    edit("people",invalid);click(P.storageApply)
+    check(applyCalls==0,"invalid numeric draft is rejected: "..invalid)
+end
+edit("people","0");edit("events","0");edit("days","0");edit("zones","0")
+edit("recollections","0");edit("contacts","0");edit("deaths","0")
+click(P.storageApply)
+check(applyCalls==1 and confirmedCalls==0 and S.db.archivePeople==0 and S.db.archiveEvents==0,"unlimited storage applies without destructive confirmation")
+check(P.archiveDetail.text=="Limits: names — unlimited / events — unlimited","ordinary data summary reports configured unlimited limits")
+edit("people","2");edit("events","5");click(P.storageApply)
+check(applyCalls==1 and P.storageApply.label.text=="Confirm deletion","shrinking waits for explicit confirmation before applying")
+check(P.storageMessage.text:find("9 names, 9 events",1,true) and stored.people==11 and stored.events==14,"preview reports exact deletion counts without changing data")
+P:Sync()
+check(P.storageInputs.people.text=="2" and P.storageConfirmation~=nil,"periodic sync preserves the staged confirmation and inputs")
+click(P.storageCancel)
+check(applyCalls==1 and P.storageInputs.people.text=="0" and not P.storageConfirmation and stored.people==11,"discard restores saved limits and leaves all data intact")
+edit("people","2");edit("events","5");click(P.storageApply)
+edit("people","3")
+check(not P.storageConfirmation and P.storageApply.label.text=="Apply limits","editing after a preview invalidates its confirmation")
+click(P.storageApply);stored.people=12;click(P.storageApply)
+check(applyCalls==1 and P.storageMessage.text:find("9 names, 9 events",1,true),"new removal counts require a refreshed confirmation")
+click(P.storageApply)
+check(applyCalls==2 and confirmedCalls==1 and stored.people==3 and stored.events==5,"second click applies only the confirmed preview")
+edit("recollections","1");edit("contacts","1");edit("deaths","1");click(P.storageApply)
+check(applyCalls==3 and confirmedCalls==1 and stored.recollections==4 and stored.contacts==3 and stored.deaths==2,"lower personal limits preserve existing records without requesting deletion")
+edit("people","1");click(P.storageApply);P.storage:Hide();P:ShowStorage()
+check(P.storageInputs.people.text=="1" and not P.storageConfirmation,"reopening preserves drafts but requires a fresh removal preview")
+P:ActivatePrimaryWindow(P.settings);P.settings:Show()
+check(not P.storage:IsShown(),"returning to settings hides the storage reading window")
 P:ShowNote("Игрок с Именем")
 check(P.noteName.text=="Игрок с Именем" and P.noteEdit.text=="Моя русская заметка","translated note editor preserves the player name and authored note")
 check(P.noteSave.label.text=="Save" and P.noteCancel.label.text=="Discard changes","note controls use selected language")
 click(P.languageButtons.auto)
 check(S.db.language=="auto" and S.Locale:Pending(),"automatic choice resolves against the Russian client without live switching")
 S.Locale:Initialize(S.db);P:SyncLanguage();P:UpdateArchiveStatus()
-check(P.languageStatus.text=="Сейчас: Русский" and P.archiveStatus.text=="Архив: 11 имён / 14 записей","Russian display and plural forms remain available after initialization")
+check(P.languageStatus.text=="Сейчас: Русский" and P.archiveStatus.text=="Архив: 3 имени / 5 записей","Russian display and plural forms remain available after initialization")
+P:ResetStorageDraft();P:SyncStorage()
+check(P.storageApply.label.text=="Применить лимиты" and P.storageCounts.deaths.text=="Сохранено всего: 2 / Лимит: 1","Russian storage actions and current counts use the selected language")
 print("PASS locale panels: "..checks.." assertions (simulated Lua 5.1)")

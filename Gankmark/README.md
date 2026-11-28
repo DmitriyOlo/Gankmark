@@ -1,4 +1,4 @@
-# Gankmark 0.16.1 — Release
+# Gankmark 0.17.0 — Release
 
 **Remember the name. Watch your back.**
 
@@ -87,7 +87,27 @@ Open **Statistics** in the journal or settings, or enter `/gankmark stats`. Four
 
 A repeat name has at least two saved encounters in the selected period. Continuous observation is not counted on every scan. Only encounter events contribute to these totals: notes, target selections and manual contacts do not become extra encounters. Undated encounters can appear in the entire archive, but not in dated periods or time charts; future dates are excluded.
 
-**Statistics follow the retained archive.** It holds up to 300 profiles and 600 mixed event records; unprotected old observations normally expire after 30 days, while protected records can remain longer. Clearing observation history changes the charts. Personal notes and existing settings remain separate, and no database reset is needed for this update.
+**Statistics follow the retained archive and your storage settings.** Defaults are 3,000 profiles and 12,000 mixed events, with no expiry by age. Each limit can be changed or disabled. The footer shows the effective limits; clearing or pruning observation history changes the charts. No database reset is needed for this update.
+
+## Storage you control
+
+Open `/gankmark` → **Journal & data → Storage**. Choose an exact whole number from **0 to 1,000,000** for each limit; **0 means unlimited**. Settings are shared by characters on the account.
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| Archive profiles | 3,000 | Observed players retained in the encounter archive |
+| Archive events | 12,000 | Saved events of all types, not just encounters |
+| Observation age, days | 0 — unlimited | Age-based expiry of ordinary observations |
+| Locations per player | 0 — unlimited | Distinct location names kept in a player's profile |
+| Personal memories | 0 — unlimited | Dated entries you write across the journal |
+| Relationship contacts | 0 — unlimited | Players with saved relationship records |
+| Death details per contact | 0 — unlimited | Detailed verified death records for each player |
+
+Use **Apply limits** to save storage changes. If existing automatic history would be removed, the preview shows the affected counts and asks for confirmation; discarding changes keeps the current settings and records. Other settings still save immediately.
+
+Personal notes, favorites, relationship records, death evidence and authored memories are preserved. Lowering a personal-data limit does not remove existing entries: it limits new ones while existing writing can still be edited. Protected profiles can remain above the profile limit. Encounter-event history is governed separately by its event and age limits.
+
+Increasing a limit does not restore history already removed by an earlier version. The **60-second lost-observation snapshot** is a separate live-list setting; it does not set the journal's retention period. Larger or unlimited archives use more memory and take longer to load, save and analyze.
 
 ## Limits and data
 
