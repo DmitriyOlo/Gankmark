@@ -125,7 +125,9 @@ function A.Build(period,data,now)
             out.days[i]=row;dayRows[day.ordinal]=row;day=previousDay(day)
         end
     end
-    for hour=0,23 do out.hours[hour+1]={key=hour,label=string.format("%02d",hour),count=0} end
+    for hour=0,23 do
+        out.hours[hour+1]={key=hour,label=string.format("%02d",hour),count=0,nameCounts={}}
+    end
     local minimumDay=today and span and today.ordinal-span+1 or nil
     local selected,seenSequences={},{}
     for _,raw in ipairs(entries(field(data,"events"))) do
@@ -145,7 +147,11 @@ function A.Build(period,data,now)
                 local event={name=name,at=at,seq=seq or 0,zone=zone,subZone=subZone,
                     class=classNames[S.Text(field(e,"class"))] and field(e,"class") or nil,
                     level=integer(field(e,"level"),1,255)}
-                if id and seenSequences[id] then
+                -- A clock-skewed copy cannot displace an eligible event.
+                if at and now and at>now then
+                    coverage.future=coverage.future+1
+                    coverage.nextFutureAt=math.min(coverage.nextFutureAt or at,at)
+                elseif id and seenSequences[id] then
                     coverage.duplicates=coverage.duplicates+1
                     if recent(event,seenSequences[id]) then seenSequences[id]=event end
                 elseif id then seenSequences[id]=event
@@ -158,11 +164,7 @@ function A.Build(period,data,now)
     for _,event in ipairs(selected) do
         local at=event.at;local day=civil(at)
         if not at then coverage.undated=coverage.undated+1 end
-        local future=at and now and at>now
-        if future then
-            coverage.future=coverage.future+1
-            coverage.nextFutureAt=math.min(coverage.nextFutureAt or at,at)
-        elseif period=="all" or (minimumDay and day and day.ordinal>=minimumDay and day.ordinal<=today.ordinal) then
+        if period=="all" or (minimumDay and day and day.ordinal>=minimumDay and day.ordinal<=today.ordinal) then
             summary.encounters=summary.encounters+1
             if not at then summary.undated=summary.undated+1 end
             if at then
@@ -204,7 +206,11 @@ function A.Build(period,data,now)
                 activeDays[day.ordinal]=true
                 local row=dayRows[day.ordinal]
                 if row then row.count=row.count+1;row.nameCounts[event.name]=(row.nameCounts[event.name] or 0)+1 end
-                if day.hour then out.hours[day.hour+1].count=out.hours[day.hour+1].count+1 end
+                if day.hour then
+                    local hour=out.hours[day.hour+1]
+                    hour.count=hour.count+1
+                    hour.nameCounts[event.name]=(hour.nameCounts[event.name] or 0)+1
+                end
             end
         end
     end
@@ -257,7 +263,12 @@ function A.Build(period,data,now)
         if a.unknown~=b.unknown then return not a.unknown end
         return rank(a,b)
     end)
-    for _,row in ipairs(out.days) do row.names=namesFrom(row.nameCounts);row.players=#row.names;row.nameCounts=nil end
+    for _,buckets in ipairs({out.days,out.hours}) do
+        for _,row in ipairs(buckets) do
+            finish(row,summary.encounters)
+            row.players=#row.names
+        end
+    end
     coverage.atCapacity=(coverage.maxPeople>0 and coverage.archivePeople>=coverage.maxPeople)
         or (coverage.maxEvents>0 and coverage.archiveEvents>=coverage.maxEvents)
     return out

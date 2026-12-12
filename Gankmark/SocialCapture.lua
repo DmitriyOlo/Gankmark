@@ -47,7 +47,7 @@ function C.Disable(reason)
 end
 function C.SetEnabled(on)
     if S.db then S.db.rememberDeaths=on==true end
-    if not on then C.pending=nil;outcome("off")
+    if not on then C.pending=nil;C.names={};outcome("off")
     elseif not C.disabled then outcome("waiting") end
     if S.RequestRefresh then S.RequestRefresh() end
 end
@@ -141,7 +141,7 @@ function C.Tick()
     if death.tries>=C.MAX_TRIES or reason=="non_player" or reason=="environment" then C.pending=nil end
 end
 function C.OnEvent(event)
-    if event=="PLAYER_ENTERING_WORLD" then
+    if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_ENTERING_WORLD" then
         local interrupted=C.pending~=nil
         C.pending=nil;C.dead=false;C.names={}
         if interrupted and not C.disabled then outcome(enabled() and "interrupted" or "off") end

@@ -1,6 +1,28 @@
 -- English display strings; Russian source keys remain the ruRU catalog.
 local _, S = ...
 S.RegisterLocale({
+    ["Черновики"]="Drafts",
+    ["Черновики (%d)"]="Drafts (%d)",
+    ["Лимиты хранения"]="Storage limits",
+    ["Открой и сохрани нужные правки до выхода из игры или перезагрузки."]="Open and save your changes before logging out or reloading the UI.",
+    ["Проверь значения и примени или отмени правки."]="Review the values and apply or discard your changes.",
+    ["Текст черновика"]="Draft text",
+    ["Правки без текста"]="Changes without text",
+    ["Воспоминание"]="Memory",
+    ["Настройки"]="Settings",
+    ["Несохранённых правок нет."]="You have no unsaved changes.",
+    ["Открыть черновики"]="Open drafts",
+    ["Сначала сохрани или отмени правки. Язык применится после перезагрузки."]="Save or discard your changes first. Reload the UI to apply the language.",
+
+    ["История наблюдений"]="Observation history",
+    ["Имена   %d   /   События   %d"]="Names   %d   /   Events   %d",
+    ["Заметки, воспоминания, избранное и история смертей сохранятся."]="Notes, memories, favorites and death history will be kept.",
+    ["Оставить как есть"]="Keep as is",
+    ["После выхода из игры или перезагрузки интерфейса пропадёт вся история наблюдений. До выхода сохранение можно включить снова."]="Logging out or reloading the UI will erase all observations. You can turn saving back on before then.",
+    ["Очистить все наблюдения, включая карту встреч и статистику? Отменить удаление нельзя."]="Clear all observations, including encounters on the map and in statistics? This cannot be undone.",
+    ["Отключить сохранение"]="Turn off saving",
+    ["Удалить наблюдения"]="Clear observations",
+
     ["На поле боя окно и тревоги скрыты. Встречи записываются, если наблюдение включено. После выхода вернётся обычный режим."]="The roster and alerts are hidden on battlegrounds. Encounters are recorded if observation is on. Your usual mode returns afterwards.",
     ["На поле боя действуют обычные настройки списка и тревог. Включи режим выше, чтобы аддон не отвлекал на БГ."]="Your usual roster and alert settings also apply on battlegrounds. Enable the mode above for fewer distractions there.",
     ["Главное"]="Home",

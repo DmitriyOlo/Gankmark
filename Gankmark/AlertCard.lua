@@ -18,6 +18,7 @@ local function tone(context,priority)
     return tones.ordinary
 end
 local function groupReason(item)
+    if item.kind=="friendly" then return L("Знакомый союзник") end
     if item.targetsMe or item.kind=="target" then return L("Выбрал тебя целью") end
     if item.kind=="near" then return L("Сократилась дистанция") end
     if item.knownKiller then return L("Убивал тебя") end
@@ -77,6 +78,7 @@ local function meta(context)
         local level=S.Number(context.level)
         if level and level>0 then fields[#fields+1]=string.format(L("Уровень %d"),level) end
         local range=S.Text(context.rangeText)
+        if range and range:match("^%d+%-%d+$") then range=range..L(" ярд") end
         if range then fields[#fields+1]=range end
     end
     return table.concat(fields,"  /  ")
@@ -158,9 +160,9 @@ end
 function Card.UpdateLive(p,list)
     local data=p and p.bannerContext
     if not data or not data.tracking or p.bannerPreview or not p.banner:IsShown() then return end
-    local r
+    local r,now=nil,S.Now()
     for _,item in ipairs(list or {}) do
-        if item.active and not item.demo and not item.removed and S.Text(item.name)==data.name then
+        if S.Text(item.name)==data.name and S.Features.IsFresh(item,now) then
             local guid=S.Text(item.guid)
             if not data.leadGUID or not guid or data.leadGUID==guid then
                 data.leadGUID=data.leadGUID or guid
@@ -180,6 +182,7 @@ function Card.UpdateLive(p,list)
         -- A historical card must not hold back a new warning. Never restore
         -- its priority on a timer or pretend a later sighting was this event.
         p.bannerPriority=1
+        p.bannerFallback:SetText("G");p.bannerFallback:SetTextColor(0.82,0.78,0.68)
         p.bannerTitle:SetText(title);p.bannerTitle:SetTextColor(0.82,0.78,0.68)
         p.bannerStripe:SetColorTexture(0.49,0.45,0.39,1)
         p.bannerRing:SetColorTexture(0.49,0.45,0.39,1)

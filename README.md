@@ -2,7 +2,7 @@
 
 **Remember the name. Watch your back.**
 
-Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.22.0** includes English and Russian.
+Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.23.0** includes English and Russian.
 
 [Get Gankmark on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
@@ -13,6 +13,13 @@ You’re fighting a mob when the rogue who caught you in Stranglethorn last week
 **Guard** keeps the names of opponents targeting you in view after the banner fades. Click straight through the strip to keep fighting. Each name disappears when the game stops reporting that player has you targeted. The minimap icon counts current risks in amber and turns red when someone targets you.
 
 Open **Alerts → Guard** or type `/gankmark guard` to preview the strip. You can include watched players and past killers, or hide the strip entirely. A separate warning can tell you when the gap to a marked opponent or recognized killer closes to **20 yards**. Choose 10, 20, 30 or 40 yards, or turn the alert off.
+
+## New in 0.23.0
+
+- **Remember the time but forgot the name?** Open `/gankmark stats`. Click a day or an hour with encounters, then a name to read the dossier. On `/gankmark map`, hover over a pin to highlight matching rows on the current page, or hover over a row to find its pin.
+- **Pick up where you left off.** Open **Drafts** in settings or type `/gankmark drafts` to resume a note, a dated memory or changes to storage limits. Save your changes before reloading the UI or logging out.
+- **Keep your place.** Large journals turn pages faster. New encounters arriving while you read no longer repeat the last row on the next page. You can open **Actions** and return to the same dossier with your journal filters intact.
+- **Fewer interruptions.** Group warnings skip duplicate names more reliably. Hovering over a roster row is less likely to trigger an error as the list changes.
 
 ## Set it up for your play style
 
@@ -34,7 +41,7 @@ If your target and a party member’s target identify the same opponent, they sh
 - **Map** — `/gankmark map` shows where **you** were during encounters and confirmed deaths. Events without coordinates remain readable by location.
 - **Statistics** — `/gankmark stats` shows repeat encounters, class and level distributions, places and activity for the selected period. Open a dossier from the map or statistics and return to the same group.
 
-Your history stays local in `GankmarkDB`. **Journal & data → Storage** defaults to 3,000 profiles and 12,000 events, with no age expiry. Set any limit to **0** for unlimited storage. Review the [storage options](Gankmark/README.md#storage-you-control) before lowering a limit.
+Your history stays local in `GankmarkDB`. **Journal & data → Storage** defaults to 3,000 profiles and 12,000 events, with no age expiry. Set any limit to **0** for unlimited storage. Applying two limits together no longer removes extra records. Gankmark now asks for confirmation before clearing the journal or turning off saving between sessions. Review the [storage options](Gankmark/README.md#storage-you-control) before lowering a limit.
 
 ## Install or update
 

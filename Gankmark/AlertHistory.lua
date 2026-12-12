@@ -90,7 +90,9 @@ local function description(item)
     local info=L(item.reason)
     if item.deaths and item.reason=="Раньше убивал тебя" then info=info.." ("..item.deaths..")" end
     if class~="" then info=info.."  /  "..class end
-    if item.range then info=info.."  /  "..item.range end
+    if item.range then
+        info=info.."  /  "..item.range..(item.range:match("^%d+%-%d+$") and L(" ярд") or "")
+    end
     return info
 end
 

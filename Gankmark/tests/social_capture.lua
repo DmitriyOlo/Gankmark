@@ -91,6 +91,14 @@ reset();S.db.rememberDeaths=false;death();check(reads==0 and C.status=="off","ca
 reset();remember();C.OnEvent("PLAYER_DEAD");C.SetEnabled(false);advance(1);C.Tick();C.SetEnabled(true);C.Tick()
 check(reads==0 and not C.pending,"disable immediately cancels pending work; re-enable does not revive it")
 
+reset();remember();C.SetEnabled(false);C.SetEnabled(true);death()
+check(#records==0 and C.status=="unknown_name","reenabling cannot reuse the prior identity cache")
+reset();remember();combat=true;C.OnEvent("PLAYER_DEAD")
+C.OnEvent("PLAYER_LEAVING_WORLD");combat=false;advance(1);C.OnEvent("PLAYER_REGEN_ENABLED")
+check(reads==0 and not C.pending and not next(C.names),"a recap cannot run in the gap between leaving and entering a world")
+C.OnEvent("PLAYER_ENTERING_WORLD")
+check(C.status=="interrupted","entering a world preserves the interrupted status")
+
 local invalid={
     {destGUID="Player-Other"},{timestamp=1800000001.01},{timestamp=1799999997.99},{timestamp=100},
     {sourceGUID="Pet-1-Enemy"},{sourceGUID="Creature-1-Enemy"},{sourceGUID="Player-1-Self"},

@@ -139,7 +139,7 @@ S.Command=function(value)
 end
 local storage={people=1,events=2,maxPeople=300,maxEvents=600,full=false,unsavedActive=0}
 S.Memory={StorageStats=function() return storage end}
-P:BuildSettings();P:Sync()
+P:BuildSettings();P:Sync();P:SelectTab("data")
 local retention=P.retentionControl
 check(retention.slider.minimum==5 and retention.slider.maximum==120 and retention.value.text=="60 с","data slider shows one-minute default and allowed range")
 check(P.retentionStatus==retention.value and P.retentionMinute.selected,"legacy retention ref preserved and one-minute action selected")

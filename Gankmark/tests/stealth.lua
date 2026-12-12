@@ -200,4 +200,65 @@ for i=1,400 do
 end
 local function size(map) local count=0;for _ in pairs(map) do count=count+1 end;return count end
 check(size(T.tokens)<=256 and size(T.casts)<=256 and size(T.recent)<=256 and size(T.warned)<=256,"runtime caches stay bounded")
+-- Count actual cache traversals independently of local CPU speed.
+local function crowd(count,generation)
+    local records={}
+    for i=1,count do
+        local key="nameplate"..i
+        local id="Player-"..generation.."-"..i
+        units[key]=opponent("Crowd"..generation,tostring(i),id)
+        records[i]={name=units[key].first.." "..i,guid=id,active=true,tokens={key},class="ROGUE",level=60}
+    end
+    return records
+end
+reset()
+local people=crowd(150,1)
+T.Observe(people)
+local loops,visits=0,0
+local oldPairs=pairs
+pairs=function(map)
+    if map~=T.tokens then return oldPairs(map) end
+    loops=loops+1
+    return function(t,k)
+        local key,value=next(t,k)
+        if key then visits=visits+1 end
+        return key,value
+    end,map,nil
+end
+now=now+0.2
+T.Observe(people)
+pairs=oldPairs
+check(loops<=1 and visits<=150,"a fresh crowd costs one linear sweep through the token cache")
+check(size(T.tokens)==150 and T.tokens.nameplate150.at==now,"every validated observation stays fresh")
+now=now+2.01
+T.Observe({})
+check(not next(T.tokens),"old observations still age out when the scene empties")
+
+reset()
+T.Observe(crowd(256,1))
+check(size(T.tokens)==256,"all slots in the bounded token cache can be used")
+T.Observe(crowd(256,2))
+local count=0
+for i=1,256 do
+    local ok,why=cast(1784,"Delayed-"..i,"nameplate"..i)
+    if not ok and why=="reused" then count=count+1 end
+end
+check(count==256 and #history==0,"a full cache cannot evict a recent rebind and accept the old cast")
+now=now+1.51
+check(cast(1784,"Fresh-1") and history[1].r.name=="Crowd2 1","quarantine expires for the new occupant")
+reset()
+T.Observe(crowd(450,1))
+check(cast(1784,"Valid-1","nameplate1"),"capacity pressure leaves verified tokens eligible")
+T.Observe(crowd(450,2))
+check(size(T.tokens)<=256 and size(T.rebound)<=256,"oversized scans keep both identity maps bounded")
+accepted,reason=cast(1784,"Delayed-450","nameplate450")
+check(not accepted and reason=="reused","overflow cannot falsely attribute a delayed event to an unknown token")
+now=now+2.01
+T.Observe({})
+check(cast(1784,"Valid-450","nameplate450"),"an untracked token is eligible again when pressure clears")
+reset()
+observe();units.nameplate1=opponent("Replacement","Name","Player-2-0002")
+observe() -- stale model entry, token already reassigned by the client
+accepted,reason=cast()
+check(not accepted and reason=="reused" and #history==0,"a failed binding recheck cannot erase evidence of a recent token swap")
 print("Stealth checks passed: "..checks)

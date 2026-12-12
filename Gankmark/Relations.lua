@@ -343,7 +343,14 @@ function R.Tags(name)
 end
 function R.Has(name,key)
     key=S.Text(key)
-    if key=="seen" and S.ValidName(name) then local p=S.Memory and S.Memory.Get(name);return p and number(p.encounters)>0 or false end
+    if not key or not S.ValidName(name) then return false end
+    -- Favorite filters touch every visible name. Reading a manual choice
+    -- never requires reconstructing death details or the attack timeline.
+    if manual[key] then
+        local p=obj(get(obj(get(store(),"people")),name))
+        return get(obj(get(p,"tags")),key)==true
+    end
+    if key=="seen" then local p=S.Memory and S.Memory.Get(name);return p and number(p.encounters)>0 or false end
     for _,tag in ipairs(R.Tags(name)) do if tag.key==key then return true end end
     return false
 end

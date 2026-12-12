@@ -131,6 +131,14 @@ S.Health.Sample(record,"nameplate1")
 check(record.displayPercent==25 and record.hp==1250 and record.maxHP==5000,"public health fallback computes an honest percentage")
 entities.nameplate1.maxHP=0;S.Health.Sample(record,"nameplate1")
 check(not record.hasPercent,"zero maximum does not cause division by zero or fake percent")
+entities.nameplate1.maxHP=1150;S.Health.Sample(record,"nameplate1")
+check(not record.hasPercent and not record.hasMax and not record.maxHP and record.hp==1250,"out-of-sync health values do not produce 109% health")
+entities.nameplate1.percent=-1;entities.nameplate1.maxHP=5000
+S.Health.Sample(record,"nameplate1")
+check(record.hasPercent and record.displayPercent==25,"out-of-range public percent falls back to one complete sample")
+entities.nameplate1.hp=-1;entities.nameplate1.percent=104
+S.Health.Sample(record,"nameplate1")
+check(not record.hasPercent and not record.hasHP and not record.hp,"negative public HP and invalid percentages stay unknown")
 -- Applying our CVars again must preserve the latest external preference.
 local cvars={nameplateMaxDistance="45"};local refuse=false;local writes=0
 C_CVar={GetCVar=function(name)return cvars[name]end,SetCVar=function(name,value)writes=writes+1;if refuse then return false end;cvars[name]=value end}
@@ -147,6 +155,14 @@ check(cvars.nameplateMaxDistance=="100" and S.db.plateBackup.nameplateMaxDistanc
 check(done and reason=="partial","unfinished restoration exposes a distinct status instead of a false success message")
 refuse=false;S.Detection.Configure(true)
 check(cvars.nameplateMaxDistance=="90" and next(S.db.plateBackup)==nil,"retry can restore the preserved original after a refusal")
+S.Detection.Configure()
+local get=C_CVar.GetCVar
+C_CVar.GetCVar=function()return nil end
+done,reason=S.Detection.Configure(true)
+check(done and reason=="partial" and S.db.plateBackup.nameplateMaxDistance.original=="90","inaccessible current setting is not reported as successfully restored")
+C_CVar.GetCVar=get
+S.Detection.Configure(true)
+check(cvars.nameplateMaxDistance=="90" and next(S.db.plateBackup)==nil,"restoration can resume after the setting becomes accessible")
 combat=true;before=writes;check(not S.Detection.Configure() and writes==before and S.Detection.pending=="apply","combat defers CVar writes")
 combat=false;S.Detection.Configure();check(not S.Detection.pending,"out-of-combat apply clears pending state")
 local originalSetter=C_CVar.SetCVar
@@ -164,6 +180,16 @@ reset();entities.nameplate150=enemy("Public","P",10);entities.nameplate151=enemy
 C_NamePlate={GetNamePlates=function()return {secret,"bad entry",{namePlateUnitToken=secret,UnitFrame=secret},{namePlateUnitToken="nameplate150"},{UnitFrame={unit="nameplate151"}}}end}
 local ok=pcall(S.Detection.Discover)
 check(ok and S.Detection.plates.nameplate150 and S.Detection.plates.nameplate151,"discovery skips inaccessible plate entries but retains public replacement-UI tokens")
+reset()
+entities.nameplate1=enemy("Fallback","D",20);entities.nameplate156=enemy("Later","L",20)
+S.Detection.plates={}
+local protected=setmetatable({},{__index=function() error("forbidden frame") end})
+C_NamePlate.GetNamePlates=function()
+    return {protected,{namePlateUnitToken="nameplate155",UnitFrame=protected},{UnitFrame=protected},{namePlateUnitToken="nameplate156"}}
+end
+ok=pcall(S.Detection.Discover)
+check(ok and S.Detection.plates.nameplate1 and S.Detection.plates.nameplate156,"one unreadable plate cannot block later entries or fallback discovery")
+entities.nameplate150=enemy("Public","P",10);entities.nameplate151=enemy("Wrapped","W",10)
 UnitTokenFromGUID=function(guid) if guid=="P" then return "nameplate150" end end
 S.Detection.Recover({old={guid="P"},wrong={guid="W"}})
 check(S.Detection.recovered.nameplate150=="P","GUID recovery requires the resolved token to keep the same public identity")

@@ -1,8 +1,12 @@
-# Gankmark 0.22.0 — Player guide
+# Gankmark 0.23.0 — Player guide
 
 **WoW Forever 1.60.1 / Interface 16001** · Release · English / Русский · [На русском](README_RU.md)
 
 Gankmark remembers your open-world encounters. If the game identifies a player who killed your current character before, a warning can show the count and the time and place of the last confirmed death.
+
+## New in 0.23.0
+
+Remember getting ambushed around 9 pm, but forgot the name? Open `/gankmark stats`, select **Activity** and click **21**. You'll see who you encountered between 21:00 and 21:59 across the selected period, in local time. Click a name for their dossier. To narrow the list to a particular date instead, click that day on the chart.
 
 ## Three ways to play
 
@@ -32,7 +36,7 @@ If the strip is missing, check that observation and banners are on. Quiet journa
 
 **A past kill** is based on a verified open-world death of your current character. Gankmark uses the game's death recap when enough information is available. You can turn off reminders without erasing any records. **Targeting you** reports a current target selection. Neither fact proves a new attack. You control the watch list.
 
-When available, the banner includes class, level and estimated range. If several opponents appear together, the highest-priority warning leads. A duplicate warning no longer silences another opponent in the same group. When the dossier button is available, hover over it for context and up to five additional names. Click it to open the named player's saved profile without changing your target.
+When available, the banner includes class, level and estimated range. If several opponents appear together, the highest-priority warning leads. Gankmark skips recent duplicates when choosing names for a group warning, so another opponent can still trigger the banner. When the dossier button is available, hover over it for context and up to five additional names. Click it to open the named player's saved profile without changing your target.
 
 **Missed the banner?** Ctrl + left-click the minimap icon, run `/gankmark recent` or open **Alerts → Recent**. Review up to 30 individual warning entries from this session. Names in a group can occupy separate entries. Use **Important** to filter the list. New arrivals are counted on the **Refresh** button so rows stay put as you read. Each entry describes the moment of the alert. Reloading the UI or logging out clears this list. Your saved journal has its own retention settings.
 
@@ -55,9 +59,9 @@ Under **Alerts** you can also customize the following.
 | Shift + left-click / Ctrl + left-click the icon | Field journal / recent alerts |
 | Drag the icon with the left mouse button | Save a position around the minimap |
 
-Selecting a past killer keeps their risk indicator visible in the roster. Health and estimated range update as the game supplies new data. A grey row holds the last observation for 60 seconds by default. You cannot target from a grey row. These rows disappear from the ordinary combat view. Some layout changes wait until combat ends.
+Hovering over a changing roster is more reliable. Selecting a past killer keeps their risk indicator visible in the roster. Health and estimated range update as the game supplies new data. A grey row holds the last observation for 60 seconds by default. You cannot target from a grey row. These rows disappear from the ordinary combat view. Some layout changes wait until combat ends.
 
-**Player actions** lets you mute ordinary sightings for 15 minutes, until a UI reload or indefinitely. Important warnings remain separate. Friendly reminders are opt-in for each exact name. When the game identifies that friendly player in view or in your group, you can see your note. These reminders run in ordinary roster mode with the All alerts profile, respect personal mutes and have a five-minute gap per name.
+**Player actions** lets you mute ordinary sightings for 15 minutes, until a UI reload or indefinitely. Important warnings remain separate. Friendly reminders are opt-in for each exact name. When the game identifies that friendly player in view or in your group, you can see your note. These reminders run in ordinary roster mode with the All alerts profile, respect personal mutes and have a five-minute gap per name. If several arrive together, the alert can list five more names. A player omitted from that list keeps their next reminder.
 
 ## Commands
 
@@ -69,6 +73,7 @@ Selecting a past killer keeps their risk indicator visible in the roster. Health
 | `/gankmark recent` | Recent warnings from this session |
 | `/gankmark snooze 5` / `/gankmark snooze 0` | Pause alerts for five minutes / resume |
 | `/gankmark book` / `/gankmark favorites` | Field journal / favorites |
+| `/gankmark drafts` | Resume a note, dated memory or storage limit edit from this session |
 | `/gankmark player [Full Name]` | Player actions for a name, selected player or open dossier |
 | `/gankmark person` | Save the selected player and open their dossier |
 | `/gankmark map` / `/gankmark stats` | Event map / encounter statistics |
@@ -87,13 +92,15 @@ The legacy `/fsentry` command still works as an alias.
 
 ## Journal, map and statistics
 
-Search your journal by name, class, note, zone or subzone. Add favorite players, relationship tags and dated memories to a dossier. The journal keeps recorded place names in the original language.
+Search your journal by name, class, note, zone or subzone. Add favorite players, relationship tags and dated memories to a dossier. The journal keeps recorded place names in the original language. Turning pages is faster in large journals. If an encounter arrives while you read, the next page starts with the next unread entry. Returning from **Actions** or the journal demo restores the dossier and the route back to your filtered list.
+
+**Interrupted while writing?** When you have unsaved edits, a **Drafts** button appears at the top of settings. Click it or type `/gankmark drafts`. Pick the unfinished note, dated memory or storage changes you want to resume. Save the text or apply the limits before reloading the UI or logging out. Drafts are temporary.
 
 **Rivals** lists the players who killed this character in the open world. The totals show how many different players killed you, how many did so more than once and how often you died. Sort by **Last death** or **Most deaths**. Choose a name to see when and where each recorded death happened and which ability dealt the final blow, if known. Times are local. Open a dossier and return to the same selection. If your detailed records are capped, the total can exceed the number of saved entries. Turning off reminders keeps the history intact. Reviewing the list never marks anyone automatically.
 
-**Map** shows your position at the time of each encounter or confirmed death when coordinates were available. Browse events without coordinates by their recorded zone and subzone. Crossing a subzone boundary during continuous observation does not add another encounter.
+**Map** shows your position at the time of each encounter or confirmed death when coordinates were available. Hover over a row to highlight its pin. Hover over a pin to highlight matching rows on the current page without changing your selection or filters. Browse events without coordinates by their recorded zone and subzone. Crossing a subzone boundary during continuous observation does not add another encounter.
 
-**Statistics** covers today, 7 days, 30 days or the retained archive. See unique names, repeat encounters, classes, levels, locations and activity by local day and hour. Select a location or chart group to explore names. You can open a dossier and return to the same group on the map or in statistics.
+**Statistics** covers today, 7 days, 30 days or the retained archive. See unique names, repeat encounters, classes, levels, locations and activity by local day and hour. Click a location, chart group, day or hour with encounters to see the names. The day and hour lists show how many times you met each player in that time window. You can open a dossier and return to the same group on the map or in statistics.
 
 Counts come from your retained encounters. Two or more encounters in the selected period count as a repeat name. Class and level use the latest known encounter data for that period. Unknowns stay visible. Notes, target selections and manual contacts add no encounters.
 
@@ -111,9 +118,11 @@ Open **Journal & data → Storage**. Each limit accepts a whole number from 0 to
 | Relationship contacts | 0 |
 | Detailed death records per contact | 0 |
 
-Choose **Apply limits** to save. If automatic history would be removed, review the counts before confirming. Raising the limit later cannot recover deleted events. Larger archives can increase load, save and analysis times.
+Choose **Apply limits** to save. If automatic history would be removed, review the counts before confirming. Applying two limits together no longer removes extra records. Raising the limit later cannot recover deleted events. Larger archives can increase load, save and analysis times.
 
 Personal notes, favorites, relationships, death evidence and authored memories are protected. A lower personal limit restricts new entries and keeps existing entries readable and editable. Protected profiles can exceed the profile limit. The event and age limits govern the automatic history used in charts.
+
+Gankmark asks for confirmation before you clear the journal or turn off saving observations between sessions. Clearing removes the observation history immediately. If you turn saving off, all observations disappear at the next UI reload or logout unless you turn saving back on first. Personal notes and dated memories are stored separately.
 
 Your records stay local in `GankmarkDB`. Sharing requires a manual copy or export.
 

@@ -1,11 +1,11 @@
 local _, S = ...
 local L=S.L or function(text) return text end
-local F = { journal = {}, cooldown = {}, maxJournal = 200, knownKillerGap = 60 }
+local F = { journal = {}, cooldown = {}, cooldownGUID = {}, maxJournal = 200, knownKillerGap = 60 }
 S.Features = F
 local kinds = {new="Обнаружен", ["return"]="Вернулся", target="Выбрал тебя целью", lost="Нет свежих данных", watch="Добавлен в чёрный список", unwatch="Удалён из чёрного списка", attack="Атака по тебе в открытом мире",stealth="Обнаружено применение скрытности"}
 function F.Initialize()
     F.journal=S.db.rememberJournal and S.db.journal or {}
-    F.cooldown={}
+    F.cooldown={};F.cooldownGUID={}
 end
 function F.ClearJournal()
     F.journal={};S.db.journal=F.journal
@@ -159,9 +159,19 @@ function F.SetFilter(query)
     S.UI.skipFreeze=true
     S.Refresh()
 end
-function F.Allows(r)
+-- All live surfaces use the same observation horizon. Records without a
+-- sample clock may still carry an authoritative active flag from the model.
+function F.IsFresh(r,now)
+    if type(r)~="table" or S.Public(r.active)~=true or S.Public(r.demo) or S.Public(r.removed) then return false end
+    local seen=S.Number(r.lastSeen)
+    if seen and (seen>now or now-seen>1) then return false end
+    local id=S.Text(r.id)
+    if id and id:sub(1,5)=="name:" then return S.ValidName(r.name) and id=="name:"..r.name end
+    return true
+end
+function F.Allows(r,now)
     if S.db.enabled==false or (S.Context and S.Context.Muted and S.Context:Muted()) then return false end
-    if not r or S.Public(r.active)~=true or S.Public(r.demo)==true or S.Public(r.removed)==true then return false end
+    if not F.IsFresh(r,now or S.Now()) then return false end
     if S.db.background and not F.IsDanger(r) then return false end
     return S.db.profile=="all" or (S.db.profile=="danger" and F.IsDanger(r))
 end
@@ -331,6 +341,10 @@ function F.Consume(events, alerts, archiveReady, crossings)
         F.Log(e.kind,r)
         local key=e.kind..":"..tostring(r.id or r.name or r)
         local last=F.cooldown[key]
+        -- Distinguish proven replacements without changing the historical
+        -- killer gap, which is deliberately based on the exact name.
+        local guid=S.Text(r.guid)
+        if guid and F.cooldownGUID[key] and F.cooldownGUID[key]~=guid then last=nil end
         local important=F.IsWatched(r) or r.targetsMe or F.IsKnownKiller(r)
         local delay=e.kind=="target" and 8 or (important and 8 or 20)
         local returned=e.kind=="return" and e.absent+0.000001>=(important and 2 or 8)
@@ -344,12 +358,15 @@ function F.Consume(events, alerts, archiveReady, crossings)
         for _,r in ipairs(crossings) do
             local key="near:"..r.name
             local last=F.cooldown[key]
-            if not last or now-last>=30 then
+            local guid=S.Text(r.guid)
+            if not last or now-last>=30 or (guid and F.cooldownGUID[key] and F.cooldownGUID[key]~=guid) then
                 candidates[#candidates+1]={kind="near",record=r,cooldownKey=key,priority=4}
             end
         end
     end
-    for key,at in pairs(F.cooldown) do if now-at>120 then F.cooldown[key]=nil end end
+    for key,at in pairs(F.cooldown) do
+        if now<at or now-at>120 then F.cooldown[key]=nil;F.cooldownGUID[key]=nil end
+    end
     if #candidates==0 then return end
     local ranked,identities={},{}
     for index,e in ipairs(candidates) do
@@ -360,7 +377,7 @@ function F.Consume(events, alerts, archiveReady, crossings)
         local memoryOnly=remembered and e.kind~="near" and e.kind~="target" and not e.record.targetsMe and not F.IsWatched(e.record)
         local recallKey=memoryOnly and ("known:"..e.record.name) or nil
         local lastRecall=recallKey and F.cooldown[recallKey]
-        if F.Allows(e.record) and (not S.People or S.People.AllowsAlert(e.record,e.kind)) and (not lastRecall or now-lastRecall>=F.knownKillerGap) then
+        if F.Allows(e.record,now) and (not S.People or S.People.AllowsAlert(e.record,e.kind)) and (not lastRecall or now-lastRecall>=F.knownKillerGap) then
             e.remembered=remembered;e.recallKey=recallKey
             local r=e.record
             local watched=F.IsWatched(r)
@@ -379,6 +396,20 @@ function F.Consume(events, alerts, archiveReady, crossings)
         end
     end
     table.sort(ranked,before)
+    -- Delivery handles the lead and its fallback. A blocked runner-up must
+    -- not inflate the badge or reappear through somebody else's history.
+    if #ranked>1 and S.Alerts and S.Alerts.IsDuplicate then
+        local keep=1
+        for i=2,#ranked do
+            local e=ranked[i]
+            local category=S.Alerts:Category({kind=e.kind,targetsMe=S.Public(e.record.targetsMe)==true,
+                watched=F.IsWatched(e.record),knownKiller=e.remembered},nil,e.priority)
+            if not S.Alerts:IsDuplicate(category,e.name or e.id,e.priority,now,S.Text(e.record.guid)) then
+                keep=keep+1;ranked[keep]=e
+            end
+        end
+        for i=#ranked,keep+1,-1 do ranked[i]=nil end
+    end
     for index,best in ipairs(ranked) do
         local r=best.record
         local heading=best.kind=="target" and L("ЦЕЛЯТСЯ В ТЕБЯ") or (best.kind=="return" and L("ПРОТИВНИК ВЕРНУЛСЯ") or (F.IsWatched(r) and L("ОПАСНЫЙ ИГРОК РЯДОМ") or L("ОБНАРУЖЕН ПРОТИВНИК")))
@@ -387,7 +418,7 @@ function F.Consume(events, alerts, archiveReady, crossings)
         elseif best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
         elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading=L("ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ") end
         local context=groupContext(ranked,index,archiveReady)
-        context.leadGUID=S.Text(r.guid) -- only the active card needs the scan identity
+        context.leadGUID=S.Text(r.guid) -- transient card and duplicate checks only
         local name=(context.name or L("Имя скрыто"))..(context.otherCount>0 and (L(" / ещё ")..context.otherCount) or "")
         local delivered,reason=S.Alert(false,heading,name,best.priority,best.detail,context)
         -- A stronger visible warning can reject this one. Only an accepted
@@ -395,7 +426,10 @@ function F.Consume(events, alerts, archiveReady, crossings)
         -- remains unchanged. Nothing is queued: another attempt requires a
         -- fresh model transition, never a timer replay at a later place.
         if delivered~=false then
-            if best.cooldownKey then F.cooldown[best.cooldownKey]=now end
+            if best.cooldownKey then
+                F.cooldown[best.cooldownKey]=now
+                F.cooldownGUID[best.cooldownKey]=context.leadGUID
+            end
             if best.recallKey then F.cooldown[best.recallKey]=now end
             return
         end

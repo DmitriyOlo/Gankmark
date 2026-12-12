@@ -273,4 +273,10 @@ for i=1,101 do crowd[i]={name="Opponent"..i,active=true,targetsMe=true} end
 M:Observe(crowd);M:Update()
 check(M.count.text=="101" and M.count.size==10 and M.count.width<b.width and M.count.wrap==false,"three-digit crowd remains a single number inside the original hit area")
 check(#M:Summary(true).names==0 and #M:Summary().names==3,"background counting skips the tooltip shortlist")
+M:Observe({{name="Wrong",active=true,id="name:Other",targetsMe=true},
+    {name="Outdated",active=true,lastSeen=now-20,targetsMe=true},
+    {name="Future",active=true,lastSeen=now+3,targetsMe=true}})
+M:Update()
+check(M:Summary().targeting==0 and not M.count.shown,"minimap agrees with live watch on stale or conflicting observations")
+
 print("PASS minimap: "..checks.." assertions (simulated Lua 5.1)")

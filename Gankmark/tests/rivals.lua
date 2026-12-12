@@ -155,6 +155,8 @@ S.Locale:Initialize({language="ruRU"})
 V:Open()
 check(V.item.name==long and V.hero.title.text:match("%.%.%.$") and V.lines[1].place.text:match("%.%.%.$"),"compact presentation keeps the complete identity")
 check(V.hero.info.text:find("Убивал тебя 1 раз",1,true),"one in Russian")
+check(V.people[1].when.text==date("%d.%m.%Y",clock-200),"full last-death date has its own column even with an unknown Russian class")
+
 run(V.hero,"OnEnter");check(GameTooltip.text==long,"full name in tooltip");run(V.hero,"OnLeave")
 death(long,clock-100);V:Refresh()
 check(V.hero.info.text:find("Убивал тебя 2 раза",1,true),"two in Russian")

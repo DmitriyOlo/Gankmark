@@ -66,12 +66,25 @@ function A:Prune(now)
     for key,item in pairs(self.recent) do
         if now<item.at or now-item.at>120 then self.recent[key]=nil;self.recentCount=self.recentCount-1 end
     end
+end
+-- Make space only for a newly accepted identity. An attempt while the cache
+-- is full must not evict its own previous delivery before the duplicate check.
+local function reserve(self)
     while self.recentCount>=256 do
         local oldest,at
         for key,item in pairs(self.recent) do if not at or item.at<at then oldest,at=key,item.at end end
         if not oldest then self.recentCount=0;break end
         self.recent[oldest]=nil;self.recentCount=self.recentCount-1
     end
+end
+-- Also used before adding secondary names to a card. Unlike delivery this
+-- does not alter cooldowns, history, sounds or the visible warning.
+function A:IsDuplicate(category,identity,priority,now,guid)
+    if not identity then return false end
+    local previous=self.recent[category..":"..identity]
+    if not previous or (guid and previous.guid and guid~=previous.guid) then return false end
+    local age=(now or S.Now())-previous.at
+    return age>=0 and age<math.max(3,S.Number(S.db.soundGap) or 3) and (priority or 1)<=previous.priority
 end
 function A:Deliver(force,heading,name,priority,detail,context,category)
     if not S.db or S.Context:Muted() then return false,"muted" end
@@ -80,13 +93,14 @@ function A:Deliver(force,heading,name,priority,detail,context,category)
     context=S.Public(context);context=type(context)=="table" and context or nil
     category=self:Category(context,category,priority)
     local identity=context and (S.Text(context.name) or S.Text(context.id)) or S.Text(name) or "preview"
+    local guid=context and S.Text(context.leadGUID)
     local key=category..":"..identity
     self:Prune(now)
     local previous=self.recent[key]
     local gap=math.max(1.5,S.Number(S.db.soundGap) or 3)
     -- Repeated notices from the same source cannot restart the banner/sound.
     -- A stronger fact about that identity is still a new warning.
-    if not force and previous and now-previous.at<math.max(3,gap) and priority<=previous.priority then return false,"duplicate" end
+    if not force and self:IsDuplicate(category,identity,priority,now,guid) then return false,"duplicate" end
     local panels=S.Panels
     local visible=panels and panels.banner and panels.banner:IsShown()
     if not force and visible and (panels.bannerUntil or 0)>now and priority<(panels.bannerPriority or 0) then
@@ -98,8 +112,8 @@ function A:Deliver(force,heading,name,priority,detail,context,category)
         panels.bannerPreview=nil
     end
     S.alertUntil=now+3
-    if not previous then self.recentCount=self.recentCount+1 end
-    self.recent[key]={at=now,priority=priority}
+    if not previous then reserve(self);self.recentCount=self.recentCount+1 end
+    self.recent[key]={at=now,priority=priority,guid=guid}
     local elapsed=not S.lastSound or now<S.lastSound or now-S.lastSound>=gap
     local escalation=priority>=4 and priority>(self.lastSoundPriority or 0)
     if force or elapsed or escalation then

@@ -11,6 +11,8 @@ local function number(value) return S.Number(value) or 0 end
 local function whole(value) return tostring(math.floor(number(value))) end
 local function pct(value)
     local n=number(value)
+    if n>0 and n<0.1 then return "<0.1%" end
+    if n>99.9 and n<100 then return ">99.9%" end
     return string.format((n>0 and n<1 or n>99 and n<100) and "%.1f%%" or "%.0f%%",n)
 end
 local function shown(frame,yes) if yes then frame:Show() else frame:Hide() end end
@@ -104,6 +106,11 @@ local function paintBar(b,row,total,color,group)
     if detailed then b.tipBody=b.tipBody..L("\nТвоя подзона при начале встречи; точное положение другого игрока неизвестно.") end
     b:SetAlpha(row.count>0 and 1 or 0.60)
 end
+local function timeClick(b,kind)
+    b:SetScript("OnClick",function()
+        if b.record and b.inPeriod~=false and b.record.count>0 then T:OpenGroup(kind,b.record) end
+    end)
+end
 local function dayChart(parent,x,y,w,h)
     local f=frame(parent,x,y,w,h);f.bars={};f.plotHeight=h-46;f.chartWidth=w
     f.maxLabel=label(f,"",0,0,36,15,10,C.muted);rect(f,37,8,w-37,1,{0.56,0.45,0.28,0.18},"ARTWORK");rect(f,37,f.plotHeight,w-37,1,{0.56,0.45,0.28,0.45},"ARTWORK")
@@ -112,7 +119,7 @@ local function dayChart(parent,x,y,w,h)
         local b=CreateFrame("Button",nil,f);b:SetPoint("TOPLEFT",f,"TOPLEFT",40+(i-1)*step,0);b:SetSize(step-4,h)
         b.fill=rect(b,2,f.plotHeight-1,step-8,1,C.teal,"ARTWORK")
         b.value=label(b,"",0,0,step-4,14,10,C.muted);b.value:SetJustifyH("CENTER")
-        b.day=label(b,"",0,f.plotHeight+9,step-4,18,10,C.muted);b.day:SetJustifyH("CENTER");hover(b);f.bars[i]=b
+        b.day=label(b,"",0,f.plotHeight+9,step-4,18,10,C.muted);b.day:SetJustifyH("CENTER");hover(b);timeClick(b,"days");f.bars[i]=b
     end
     return f
 end
@@ -129,6 +136,7 @@ local function paintDays(chart,days,period)
             b.fill:ClearAllPoints();b.fill:SetPoint("TOPLEFT",b,"TOPLEFT",2,-(chart.plotHeight-math.max(1,height)));b.fill:SetHeight(math.max(1,height));shown(b.fill,amount>0)
             b.value:ClearAllPoints();b.value:SetPoint("TOPLEFT",b,"TOPLEFT",0,-math.max(0,chart.plotHeight-height-17));b.value:SetText(not b.inPeriod and "-" or amount>0 and whole(amount) or "")
             b.day:SetText(d.label or "");b.tipTitle=d.key or d.label;b.tipBody=b.inPeriod and (whole(amount)..L(" сохранённых встреч\n")..whole(d.players)..L(" уникальных имён\nТолько записи выбранного периода.")) or L("Дата вне выбранного периода. Это не ноль наблюдений: данные этой даты здесь не учитываются.")
+            if b.inPeriod and amount>0 then b.tipBody=b.tipBody..L("\nНажми, чтобы посмотреть имена.") end
         end
     end
 end
@@ -171,7 +179,7 @@ function T:Build()
     end
     for _,p in ipairs(pages) do self.pages[p[1]]=frame(root,34,252,872,337) end
     local p=self.pages.overview
-    label(p,L("РИТМ ВСТРЕЧ"),0,0,520,23,15,C.ink);label(p,L("14 календарных дней; бледные даты вне периода"),0,29,540,17,11,C.muted)
+    label(p,L("РИТМ ВСТРЕЧ"),0,0,520,23,15,C.ink);label(p,L("Нажми день, чтобы увидеть имена. Бледные даты вне периода."),0,29,540,17,11,C.muted)
     self.overviewDays=dayChart(p,0,55,548,176)
     label(p,L("ЗНАКОМЫЕ ИМЕНА"),580,0,288,23,15,C.ink);label(p,L("Повторные встречи / нажми имя"),580,29,288,17,11,C.muted)
     self.repeatRows={}
@@ -224,7 +232,7 @@ function T:Build()
     for i=1,24 do
         local b=CreateFrame("Button",nil,p);b:SetPoint("TOPLEFT",p,"TOPLEFT",(i-1)*36,-260);b:SetSize(32,52)
         b.bg=rect(b,0,0,32,29,C.track);b.value=label(b,"",0,7,32,16,11,C.ink);b.value:SetJustifyH("CENTER")
-        b.hour=label(b,string.format("%02d",i-1),0,35,32,15,10,C.muted);b.hour:SetJustifyH("CENTER");hover(b);self.hourCells[i]=b
+        b.hour=label(b,string.format("%02d",i-1),0,35,32,15,10,C.muted);b.hour:SetJustifyH("CENTER");hover(b);timeClick(b,"hours");self.hourCells[i]=b
     end
     self.activityFoot=label(p,"",0,319,872,18,10,C.muted)
     self.empty=frame(root,34,252,872,337);rect(self.empty,0,0,872,337,C.light)
@@ -289,17 +297,24 @@ function T:RenderDrawer(path)
             if name==path.name then self.drawerPage=math.ceil(i/8);break end
         end
     end
-    fit(self.drawerTitle,row.label,642,19)
+    local kind=self.group.kind
+    local heading=row.label
+    if kind=="days" then heading=row.key
+    elseif kind=="hours" then heading=string.format("%02d:00–%02d:59",row.key,row.key) end
+    fit(self.drawerTitle,heading,642,19)
     self.drawerInfo:SetText(whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")..L(". Нажми имя, чтобы открыть досье."))
     self.drawerTitleHover.tipTitle=(self.group.kind=="zones" or self.group.kind=="subzones") and L("Локации") or L("Статистика")
-    self.drawerTitleHover.tipBody=row.label.."\n"..whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")
+    self.drawerTitleHover.tipBody=heading.."\n"..whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")
     local pagesCount=math.max(1,math.ceil(#row.names/8));self.drawerPage=math.max(1,math.min(self.drawerPage,pagesCount))
     local byName={};for _,p in ipairs(self.data.people or {}) do byName[p.name]=p end
     for i,b in ipairs(self.drawerRows) do
         local name=row.names[(self.drawerPage-1)*8+i];b.personName=name;shown(b,name~=nil)
         if name then
-            local p=byName[name] or {};local here=(self.group.kind=="zones" or self.group.kind=="subzones") and row.encountersByName and row.encountersByName[name]
-            fit(b.label,name,350,12);b.meta:SetText(whole(here or p.count)..(here and L(" встреч здесь / ур. ") or L(" встреч за период / ур. "))..(p.level and whole(p.level) or L("неизвестен")))
+            local p=byName[name] or {}
+            local here=(kind=="zones" or kind=="subzones" or kind=="hours" or kind=="days") and row.encountersByName and row.encountersByName[name]
+            local unit=kind=="hours" and L(" за этот час / ур. ") or kind=="days" and L(" за этот день / ур. ")
+                or (here and L(" встреч здесь / ур. ") or L(" встреч за период / ур. "))
+            fit(b.label,name,350,12);b.meta:SetText(whole(here or p.count)..unit..(p.level and whole(p.level) or L("неизвестен")))
             b.tipTitle=name;b.tipBody=L("Открыть досье. Уровень — последний известный за выбранный период; в досье сведения могут быть новее.")
         end
     end
@@ -405,12 +420,13 @@ function T:RenderActivity(data)
     self.activityCaption:SetText(data.clockAvailable and (L("14 календарных дней / Дней со встречами за период: ")..whole(data.summary.activeDays)..L(". Бледные даты — вне периода.")) or L("Календарное время недоступно. Записи без даты не распределяются по дням и часам."))
     local maximum=0;for _,h in ipairs(data.hours or {}) do maximum=math.max(maximum,h.count) end
     for i,b in ipairs(self.hourCells) do
-        local h=data.hours and data.hours[i];local count=h and h.count or 0;local ratio=maximum>0 and count/maximum or 0
+        local h=data.hours and data.hours[i];b.record=h;local count=h and h.count or 0;local ratio=maximum>0 and count/maximum or 0
         b.bg:SetColorTexture(0.79-ratio*0.61,0.71-ratio*0.31,0.56-ratio*0.16,1);b.value:SetText(count>0 and whole(count) or "-")
         local c=ratio>0.55 and C.light or C.ink;b.value:SetTextColor(c[1],c[2],c[3],1)
         b.tipTitle=string.format("%02d:00–%02d:59",i-1,i-1);b.tipBody=whole(count)..L(" сохранённых встреч за выбранный период.\nЛокальное время клиента; это не оценка онлайна.")
+        if count>0 then b.tipBody=b.tipBody..L("\nНажми, чтобы посмотреть имена.") end
     end
-    self.activityFoot:SetText(L("Насыщенность = число встреч. Без даты: ")..whole(data.summary.undated)..L("; они не входят в графики времени. Часы клиента."))
+    self.activityFoot:SetText(L("Нажми день или час, чтобы увидеть имена. Без даты: ")..whole(data.summary.undated)..L("; они не входят в графики времени. Часы клиента."))
 end
 function T:OpenDossier(name)
     self:HideTooltip()

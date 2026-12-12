@@ -136,4 +136,142 @@ units.target={guid="P22",name="Real Target",distance=13}
 units.alternate=nil
 list=S.Model.Refresh(S.Model.New(),tokens,20.2)
 check(#list==1 and list[1].guid=="P22","Normal target changes remain independently observable")
+-- Two partial observations can still describe a single player. Only the
+-- client's current, affirmative same-unit check may bridge them.
+local unitEquals=UnitIsUnit
+local same=true
+UnitIsUnit=function(a,b)
+    if a=="nameplate1" and b=="target" or a=="target" and b=="nameplate1" then return same end
+    return unitEquals(a,b)
+end
+units={target={name="Ivy Moon",distance=12},nameplate1={guid="P35",aim=true,distance=12}}
+for _,order in ipairs({{"nameplate1","target"},{"target","nameplate1"}}) do
+    state=S.Model.New()
+    list,alerts,events=scan(state,30,unpack(order))
+    check(#list==1 and #alerts==1 and #events==2,"A same-unit answer bridges a name and a GUID without needing a third token")
+    check(list[1].name=="Ivy Moon" and list[1].guid=="P35" and list[1].id=="name:Ivy Moon"
+        and list[1].targetsMe and list[1].selected and #list[1].tokens==2,"Both tokens yield one targetable player")
+end
+same=false
+list=scan(S.Model.New(),31,"nameplate1","target")
+check(#list==2 and not list[1].name and not list[2].guid,"An unrelated GUID cannot borrow a nearby name")
+same=nil
+list=scan(S.Model.New(),31,"target","nameplate1")
+check(#list==2 and not list[1].guid and not list[2].name,"An unknown same-unit answer proves nothing")
+same=true
+UnitIsUnit=function(a,b)
+    if a=="nameplate1" and b=="target" or a=="target" and b=="nameplate1" then
+        units.target={name="Other Person",distance=80}
+        return true
+    end
+    return unitEquals(a,b)
+end
+list=scan(S.Model.New(),31,"target","nameplate1")
+check(#list==1 and list[1].guid=="P35" and not list[1].name,"Reassigned target cannot donate the previous occupant's name")
+UnitIsUnit=function(a,b)
+    if a:find("nameplate",1,true) and b=="target" then return true end
+    return unitEquals(a,b)
+end
+units.nameplate2={guid="P36",distance=25}
+for _,order in ipairs({{"nameplate1","target","nameplate2"},{"nameplate2","target","nameplate1"}}) do
+    list,alerts=scan(S.Model.New(),32,unpack(order))
+    check(#list==0 and #alerts==0,"Conflicting same-unit answers cannot choose a GUID arbitrarily")
+end
+UnitIsUnit=unitEquals
+
+-- Hiding a name and revealing it again under a continuously public GUID
+-- are not new encounters. Keep the anonymous row free of cached names.
+units={target={name="Ivy Moon",guid="P35",distance=12,aim=true}}
+state=S.Model.New()
+list=scan(state,40,"target")
+local first=list[1]
+units.target.name=nil
+list,alerts,events=scan(state,41,"target")
+check(#list==1 and list[1].id=="P35" and not list[1].name and #alerts==0 and #events==0,"Name loss does not trigger a new arrival or targeting event")
+check(list[1].order==first.order and list[1].firstSeen==first.firstSeen,"Stable public GUID preserves row order and exposure time")
+list=scan(state,42,"target")
+units.target.name="Ivy Moon"
+list,alerts,events=scan(state,43,"target")
+check(list[1].name=="Ivy Moon" and list[1].order==first.order and #alerts==0 and #events==0,"Revealing the same name does not replay the target warning")
+units.target.name=nil
+scan(state,44,"target")
+units.target.name="New Person"
+list,alerts,events=scan(state,45,"target")
+check(#alerts==1 and #events==2 and list[1].firstSeen==45,"Never transfer a cached name to a different named opponent")
+S.Model.Clear(state)
+units.target.name=nil
+scan(state,46,"target")
+units.target.name="New Person"
+list,alerts,events=scan(state,47,"target")
+check(#alerts==1 and #events==2,"First public identity still permits recognition when the name was previously unavailable")
+
+-- A target event that began while anonymous cannot notify by name. Report
+-- it once, only while still observed, when the client exposes that name.
+state=S.Model.New()
+units={target={name="Ivy Moon",guid="P35",distance=12,aim=false}}
+scan(state,48,"target")
+units.target.name=nil;units.target.aim=true
+list=scan(state,48.1,"target")
+check(not list[1].name and list[1].id=="P35","Never borrow the previous name during an anonymous targeting change")
+scan(state,48.2,"target")
+units.target.name="Ivy Moon"
+list,alerts,events=scan(state,48.3,"target")
+check(#alerts==0 and #events==1 and events[1].kind=="target" and events[1].record.name=="Ivy Moon",
+    "The first public confirmation of anonymous targeting warns without an invented arrival")
+units.target.name=nil;scan(state,48.4,"target")
+units.target.name="Ivy Moon"
+list,alerts,events=scan(state,48.5,"target")
+check(#events==0 and #alerts==0,"A second reveal of the same continuous targeting stays quiet")
+units.target.name=nil;units.target.aim=false;scan(state,48.6,"target")
+units.target.aim=true;scan(state,48.7,"target")
+units.target.aim=false;units.target.name="Ivy Moon"
+list,alerts,events=scan(state,48.8,"target")
+check(#events==0 and not list[1].targetsMe,"A target that ended before the reveal is never replayed")
+
+-- A different public GUID replaces the previous player, even under the
+-- same name and in the same scan order. A missing GUID proves no change.
+for _,order in ipairs({{"nameplate1","target"},{"target","nameplate1"}}) do
+    state=S.Model.New()
+    units={target={name="Ada",guid="P1",distance=8,aim=true}}
+    local old=scan(state,49,"target")[1]
+    units.target={name="Ada",guid="P2",distance=20,aim=true}
+    units.nameplate1={guid="P2",distance=20}
+    list,alerts,events=scan(state,49.1,unpack(order))
+    check(#list==1 and #alerts==1 and list[1].guid=="P2" and list[1].firstSeen==49.1
+        and list[1].order~=old.order and list[1].motion==nil,"A same-name replacement starts its own observation")
+    check(#events==2 and events[1].kind=="new" and events[2].kind=="target","Replacement cannot inherit previous targeting")
+    units.target.guid=nil
+    list,alerts,events=scan(state,49.2,"target")
+    check(not list[1].guid and #alerts==0 and #events==0,"Unavailable GUID does not leak or imply a new opponent")
+    units.target.guid="P2"
+    list,alerts,events=scan(state,49.3,"target")
+    check(#alerts==0 and #events==0 and list[1].firstSeen==49.1,"Restored GUID preserves a continuous sighting")
+    local hidden={};local secret=issecretvalue
+    issecretvalue=function(value) return value==hidden end
+    units.target.guid=hidden
+    list,alerts,events=scan(state,49.4,"target")
+    check(not list[1].guid and #alerts==0 and #events==0,"A secret GUID cannot trigger a replacement")
+    units.target.guid="P3"
+    list,alerts,events=scan(state,49.5,"target")
+    check(#alerts==1 and #events==2 and list[1].firstSeen==49.5,"Two differing public GUIDs remain conclusive across one unreadable sample")
+    units.target.name=hidden
+    list,alerts,events=scan(state,49.6,"target")
+    check(not list[1].name and #alerts==0 and #events==0,"A secret name never inherits the prior name after replacement")
+    issecretvalue=secret
+    S.Model.Clear(state)
+    check(not next(state.guidByName) and not next(state.namedByGuid),"World changes discard both directions of transient identity")
+end
+
+-- Prefer a complete health sample regardless of enumeration order. Never
+-- combine health and maximum from different unit snapshots into a ratio.
+UnitHealth=function(u)return units[u].hp end
+UnitHealthMax=function(u)return units[u].max end
+units={target={guid="P36",name="Rae",hp=1550,distance=5},nameplate1={guid="P36",name="Rae",hp=1500,max=2000,distance=5}}
+for _,order in ipairs({{"target","nameplate1"},{"nameplate1","target"}}) do
+    list=scan(S.Model.New(),50,unpack(order))
+    check(#list==1 and list[1].hp==1500 and list[1].maxHP==2000 and list[1].displayPercent==75,"Complete alias health supersedes incomplete readings")
+end
+units.nameplate1.hp=nil
+list=scan(S.Model.New(),50,"target","nameplate1")
+check(list[1].hp==1550 and not list[1].maxHP and not list[1].hasPercent,"Never synthesize percentages from partial aliases")
 print("Scan precision: "..checks.." checks passed")

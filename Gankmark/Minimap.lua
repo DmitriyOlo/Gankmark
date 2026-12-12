@@ -72,7 +72,7 @@ end
 function M:Summary(countOnly)
     local result={active=0,stale=0,important=0,targeting=0,names={}}
     if not S.db or not S.db.enabled then return result end
-    local unique={}
+    local unique,now={},S.Now()
     -- Current detection remains authoritative even when roster rendering is
     -- temporarily unavailable. An explicit empty observation clears certainty.
     for _,raw in ipairs(self.observedRecords or (S.UI and S.UI.fullRecords) or {}) do
@@ -82,7 +82,7 @@ function M:Summary(countOnly)
             if S.ValidName(name) then
                 local previous=unique[name] or -1
                 local active=S.Public(r.active)
-                if active==true and previous<3 then
+                if active==true and previous<3 and (not S.Features or not S.Features.IsFresh or S.Features.IsFresh(r,now)) then
                     local priority=0
                     if S.Public(r.targetsMe)==true then priority=3
                     elseif S.Features and S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) then priority=2

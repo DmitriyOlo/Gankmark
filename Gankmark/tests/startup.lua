@@ -151,6 +151,70 @@ local empty=boot({},legacy)
 empty.event("PLAYER_LOGIN")
 check(next(empty.S.db.notes)==nil and next(empty.S.db.relations.people)==nil,"an existing empty Gankmark database stays independent from legacy data")
 
+-- A downgrade followed by another /reload must leave future data untouched.
+-- Exercise both normal login and loading after the player has logged in.
+do
+    local payload={version=2,entries={{id=71,text="Не менять"}}}
+    local future={schema=12,notes={["Future Friend"]="Запись"},futureArchive=payload}
+    for _,loggedIn in ipairs({false,true}) do
+        local older=boot(future,legacy,nil,loggedIn,{observeTarget=true})
+        older.event("ADDON_LOADED","Gankmark")
+        older.event("PLAYER_LOGIN")
+        older.event("PLAYER_ENTERING_WORLD")
+        older.frame.scripts.OnUpdate(older.frame,1)
+        check(older.env.GankmarkDB==future and older.S.db==nil and future.schema==12,"a newer schema is never replaced with local defaults")
+        check(future.futureArchive==payload and payload.entries[1].text=="Не менять" and future.notes["Future Friend"]=="Запись"
+            and future.memory==nil,"newer fields and notes remain untouched without initializing an archive")
+        check(older.counts.build==0 and older.counts.configure==0 and older.counts.memory==0 and older.counts.refresh==0,
+            "an unsupported schema does not start UI, scanner or plate changes")
+        check(older.S.startupError and older.S.startupError:find("Обнови аддон",1,true) and #older.messages==1,
+            "a downgrade reports one actionable update notice even on duplicate login")
+        older.S.Command("book")
+        check(#older.messages==2 and older.messages[2]:find(older.S.startupError,1,true),"commands repeat the downgrade notice")
+        future=older.env.GankmarkDB
+    end
+    local futureString={schema="12",archive=payload}
+    local downgraded=boot(futureString)
+    downgraded.event("PLAYER_LOGIN")
+    check(downgraded.env.GankmarkDB==futureString and not downgraded.S.db and downgraded.S.startupError,
+        "a future schema encoded as a string is also preserved")
+    local older=boot({schema=7,retention=40,notes={["Old Friend"]="Не терять"}})
+    older.event("PLAYER_LOGIN")
+    check(older.S.db.schema==11 and older.S.db.retention==60 and older.S.db.notes["Old Friend"]=="Не терять",
+        "the downgrade guard still permits known migrations")
+end
+
+-- A hidden surname and a missing surname are different identities. Verify
+-- that the startup scan does not persist the public fragment as a new name.
+do
+    local session=boot(nil,nil,nil,false,{observeTarget=true})
+    local first,last="Observed","Hidden"
+    session.env.UnitName=function(unit) if unit=="target" then return first,last end end
+    session.env.issecretvalue=function(value)
+        if value=="Unreadable" then error("injected visibility failure") end
+        return value=="Hidden"
+    end
+    session.event("PLAYER_LOGIN")
+    check(session.S.FullName("target")==nil and session.S.startupError==nil and session.counts.memory==1,
+        "a hidden surname suppresses the ambiguous name without stopping the scan")
+    check(not session.S.Memory.Get("Observed") and #session.S.Memory.Timeline()==0,"no short-name profile or event is saved")
+    last="Unreadable"
+    session.S.Refresh()
+    check(session.S.FullName("target")==nil and #session.S.Memory.Timeline()==0,"an error checking the surname also fails closed")
+    last="Opponent"
+    session.S.Refresh()
+    check(session.S.Memory.Get("Observed Opponent") and not session.S.Memory.Get("Observed"),"the first public surname records just the exact identity")
+    local again=boot(session.env.GankmarkDB)
+    again.event("PLAYER_LOGIN")
+    check(again.S.Memory.Get("Observed Opponent") and not again.S.Memory.Get("Observed"),"reload retains only the full identity")
+    first,last="Observed Opponent","Hidden"
+    check(session.S.FullName("target")=="Observed Opponent","a full public name in slot one is sufficient")
+    first,last="Observed",nil
+    check(session.S.FullName("target")=="Observed","a genuinely absent surname allows a single name")
+    last=""
+    check(session.S.FullName("target")=="Observed","an empty public surname allows a single name")
+end
+
 for _,invalid in ipairs({false,true,7,"damaged"}) do
     local broken=boot(invalid,legacy)
     broken.event("PLAYER_LOGIN")

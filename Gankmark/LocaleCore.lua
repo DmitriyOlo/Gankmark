@@ -1,6 +1,10 @@
 local _, S = ...
 -- English fallbacks for Russian source keys; looked up only while rendering.
 S.RegisterLocale({
+    ["Эта база создана более новой версией Gankmark. Обнови аддон. Данные оставлены без изменений."]="A newer version of Gankmark created this database. Update the addon. Your data is unchanged.",
+    ["/gankmark remember on|off — сохранение наблюдений между сеансами."]="/gankmark remember on|off - save observations between sessions.",
+    ["drafts — несохранённые заметки и воспоминания"]="drafts - unsaved notes and memories",
+
     ["загрузка аддона"] = "addon loading",
     ["вызов не указан клиентом"] = "call not provided by the client",
     ["работа"] = "running",

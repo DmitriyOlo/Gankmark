@@ -108,7 +108,7 @@ function B:Build()
     if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,addonName.."Fieldbook") end
     root:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(root) end end)
     root:SetScript("OnHide",function()
-        B:HideTooltip();B.hoveredPerson=nil;B.hoveredEvent=nil;B.panelReturn=nil
+        B:HideTooltip();B.hoveredPerson=nil;B.hoveredEvent=nil;B.panelReturn=nil;B.pageData=nil
         if root.StopMovingOrSizing then root:StopMovingOrSizing() end
         if B.search then B.search:ClearFocus() end
         if B.memoryEditor then B:CloseRecollection() end
@@ -193,13 +193,13 @@ function B:Build()
         b:SetScript("OnLeave",function() if B.hoveredPerson==b then B.hoveredPerson=nil end;B:PaintPerson(b);B:HideTooltip() end)
     end
     self.emptyPeople=label(root,"",42,252,194,164,13,C.muted,true)
-    self.peoplePrev=button(root,"<",34,539,34,function() B.page=math.max(1,B.page-1);B:Render() end)
+    self.peoplePrev=button(root,"<",34,539,34,function() B.page=math.max(1,B.page-1);B:Render(true) end)
     self.peoplePage=label(root,"",76,546,54,17,11,C.muted);self.peoplePage:SetJustifyH("CENTER")
     self.currentPerson=button(root,L("Цель >"),138,539,66,function() if not B.demo and S.OpenCurrentPerson then S.OpenCurrentPerson() end end)
     self.currentPerson.tooltipHeading=L("Открыть текущую цель");self.currentPerson.tooltipBody=L("Сохранить выбранного игрока как личный контакт и открыть его страницу. Это не добавляет встречу или метку Избранное.")
     self.currentPerson:SetScript("OnEnter",function() B:Tooltip(B.currentPerson,B.currentPerson.tooltipHeading,B.currentPerson.tooltipBody) end)
     self.currentPerson:SetScript("OnLeave",function() B:HideTooltip() end)
-    self.peopleNext=button(root,">",212,539,34,function() B.page=B.page+1;B:Render() end)
+    self.peopleNext=button(root,">",212,539,34,function() B.page=B.page+1;B:Render(true) end)
     self.detail=CreateFrame("Frame",nil,root);self.detail:SetSize(532,486);self.detail:SetPoint("TOPLEFT",root,"TOPLEFT",294,-84)
     local d=self.detail
     self.identity=label(d,"",0,1,508,29,19,C.ink)
@@ -238,7 +238,7 @@ function B:Build()
         if content then S.Panels:ShowCopy(L("Досье: ")..B.selected,content) end
     end)
     self.playerActions=button(d,L("Действия"),414,212,94,function()
-        if not B.demo and B.selected and S.People then S.People.Open(B.selected) end
+        if not B.demo and B.selected and S.People then S.People.Open(B.selected,B:CaptureReading()) end
     end)
     self.playerActions.tooltipHeading=L("Действия с игроком");self.playerActions.tooltipBody=L("Приглушить обычные уведомления или настроить напоминание об этом игроке. Заметки и история сохраняются.")
     self.playerActions:SetScript("OnEnter",function() B:Tooltip(B.playerActions,B.playerActions.tooltipHeading,B.playerActions.tooltipBody) end)
@@ -307,7 +307,7 @@ function B:Build()
     self.eventsPage=label(root,"",686,555,96,17,11,C.muted);self.eventsPage:SetJustifyH("CENTER")
     self.eventsNext=button(root,">",790,548,34,function() B:StepEvents(1) end)
     self.footer=label(root,"",294,555,342,17,11,C.muted)
-    self.demoExit=button(root,L("К моим записям"),34,548,212,function() B.demo=false;B:RestoreView(B.realView);B.realView=nil;B:Render() end)
+    self.demoExit=button(root,L("К моим записям"),34,548,212,function() B:ResumeOrigin(B.realView) end)
     self.demoExit:Hide()
     root:EnableMouseWheel(true)
     root:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta) end)
@@ -533,14 +533,19 @@ end
 function B:CaptureOrigin()
     if not self.root or not self.root:IsShown() then return end
     if self.panelReturn then return self.panelReturn.book end
+    return self:CaptureReading()
+end
+-- A temporary action panel or demonstration returns to this exact dossier.
+function B:CaptureReading()
     local view=self:SnapshotView()
+    view.panelReturn=self.panelReturn
     view.returnView=self.returnView;view.demo=self.demo;view.realView=self.realView
     return view
 end
 function B:ResumeOrigin(view)
     if not view then self:Open(nil,false);return end
     self:Build();self:CloseTags();self:CloseRecollection();self:HideTooltip()
-    self.panelReturn=nil;self.demo=view.demo==true;self.realView=view.realView
+    self.panelReturn=view.panelReturn;self.demo=view.demo==true;self.realView=view.realView
     self:RestoreView(view);self.returnView=view.returnView
     self:Scale();self:Render();self.root:Show()
 end
@@ -576,7 +581,7 @@ end
 function B:Wheel(delta,left)
     self:HideTooltip()
     if left==nil then left=self.hoveredPerson~=nil or S.Read(self.peopleArea.IsMouseOver,self.peopleArea)==true end
-    if left then self.page=math.max(1,self.page-delta);self:Render() else self:StepEvents(-delta) end
+    if left then self.page=math.max(1,self.page-delta);self:Render(true) else self:StepEvents(-delta) end
 end
 function B:ResetEvents()
     self.eventPage=1;self.eventOffset=1;self.eventAnchor=nil;self.eventContext=nil
@@ -585,7 +590,10 @@ function B:StepEvents(delta)
     local size=self:PageSize();local start=self.eventOffset or ((self.eventPage-1)*size+1)
     if delta>0 and start+size>(self.eventTotal or 0) then return end
     self.eventOffset=math.max(1,start+delta*size);self.eventPage=math.ceil(self.eventOffset/size)
-    self.eventAnchor=nil;self.renderedEventPage=self.eventPage;self:Render()
+    -- Rows may have arrived after the last paint while the pointer held
+    -- refresh. Follow the intended next record, not its old numeric offset.
+    self.eventAnchor=self.pageData and self.pageData.items[self.eventOffset]
+    self.renderedEventPage=self.eventPage;self:Render(true)
 end
 function B:PageSize() return self.mode=="journal" and self.EVENTS or 4 end
 function B:SetSection(section)
@@ -668,12 +676,15 @@ function B:RefreshPresence()
     end
     self.renderedLiveRevision=S.Memory.liveRevision;self.lastPresence=S.Now()
 end
-function B:EventMatches(e)
+local function journalDay()
+    local wall=S.Memory.WallNow and S.Memory.WallNow()
+    return wall and S.Read(date,"%Y%m%d",wall)
+end
+function B:EventMatches(e,today)
     if self.period=="today" then
         if self.demo then if e.day~=L("Сегодня") then return false end
         else
-            local wall=S.Memory.WallNow and S.Memory.WallNow()
-            local today=wall and S.Read(date,"%Y%m%d",wall)
+            if today==nil then today=journalDay() end
             if not today or not e.at or S.Read(date,"%Y%m%d",e.at)~=today then return false end
         end
     end
@@ -697,17 +708,23 @@ function B:People()
         local matches=not self.demo or q=="" or fold(p.name.." "..(p.className or "")):find(q,1,true)
         if marked and matches and (not self.liveOnly or self:Presence(p.name).state=="live") and (not self.relationFilter or self:HasRelation(p.name,self.relationFilter)) then list[#list+1]=p end
     end
+    -- Fold Cyrillic names once per sort, including ties on lastSeen.
+    local folded={}
+    local function key(name)
+        if not folded[name] then folded[name]=fold(name) end
+        return folded[name]
+    end
     table.sort(list,function(a,b)
         if self.sortMode=="frequent" and (a.encounters or 0)~=(b.encounters or 0) then return (a.encounters or 0)>(b.encounters or 0) end
         if self.sortMode~="alpha" and (a.lastSeen or 0)~=(b.lastSeen or 0) then return (a.lastSeen or 0)>(b.lastSeen or 0) end
-        local an,bn=fold(a.name),fold(b.name)
+        local an,bn=key(a.name),key(b.name)
         if an~=bn then return an<bn end
         return a.name<b.name
     end)
     return list
 end
-function B:Overview()
-    local all=self.demo and self.demoPeople or S.Memory.People("",false)
+function B:Overview(unfiltered)
+    local all=unfiltered or self.demo and self.demoPeople or S.Memory.People("",false)
     local result={total=#all,favorite=0,today=0}
     local now=not self.demo and S.Memory.WallNow and S.Memory.WallNow()
     local today=now and S.Read(date,"%Y%m%d",now)
@@ -731,9 +748,10 @@ end
 -- episode intact; opening it shows the evidence, including adjacent context.
 function B:Feed(name,people)
     local out,names={},{}
-    for _,p in ipairs(people or {}) do names[p.name]=true end
     local journal=self.mode=="journal"
     local restricted=journal and (self.query~="" or self.watchedOnly or self.liveOnly or self.relationFilter)
+    if restricted then for _,p in ipairs(people or {}) do names[p.name]=true end end
+    local today=journal and not self.demo and self.period=="today" and journalDay() or false
     if not journal and self.section=="recollections" then
         local entries=self.demo and (self.demoRecollections or {}) or (S.Memory.Recollections and S.Memory.Recollections(name) or {})
         for _,r in ipairs(entries) do
@@ -751,7 +769,7 @@ function B:Feed(name,people)
     if episodes then
         for _,ep in ipairs(episodes) do
             local matches=not journal
-            if journal then for _,e in ipairs(ep.events or {}) do if self:EventMatches(e) then matches=true;break end end end
+            if journal then for _,e in ipairs(ep.events or {}) do if self:EventMatches(e,today) then matches=true;break end end end
             if matches and (not restricted or names[ep.name]) then
                 out[#out+1]=ep
                 if self.expanded[ep.id] then
@@ -764,7 +782,7 @@ function B:Feed(name,people)
     else
         -- Compatibility for an isolated UI harness or an older data provider.
         for _,e in ipairs(self:Timeline(name)) do
-            if (not journal or self:EventMatches(e)) and (not restricted or names[e.name]) then out[#out+1]=e end
+            if (not journal or self:EventMatches(e,today)) and (not restricted or names[e.name]) then out[#out+1]=e end
         end
     end
     return out
@@ -900,15 +918,16 @@ function B:PaintPerson(b)
     b.bg:SetColorTexture(0.54,0.34,0.16,selected and 0.19 or 0)
     b.mark:SetColorTexture(0.48,0.19,0.12,selected and 0.85 or 0)
 end
-function B:RenderFeed(p,people,journal)
+function B:RenderFeed(p,people,journal,cached)
     local name;if not journal and p then name=p.name end
-    local items=(journal or p) and self:Feed(name,people) or {}
-    local size=self:PageSize();local pages=math.max(1,math.ceil(#items/size))
     local context=table.concat({self.demo and "demo" or "real",self.mode,journal and "episodes" or self.section,journal and "" or (self.selected or ""),journal and self.query or "",journal and self.watchedOnly and "watch" or "all",journal and self.liveOnly and "live" or "all",journal and self.period or "all",journal and self.eventKind or "all",journal and (self.relationFilter or "all") or "all"},"\031")
+    if cached and cached.context~=context then cached=nil end
+    local items=cached and cached.items or (journal or p) and self:Feed(name,people) or {}
+    local size=self:PageSize();local pages=math.max(1,math.ceil(#items/size))
     local start=(self.eventPage-1)*size+1
     if self.eventContext==context and self.renderedEventPage==self.eventPage then
         start=self.eventOffset or start
-        if self.eventAnchor and start>1 then
+        if not cached and self.eventAnchor and start>1 then
             local key=anchorKey(self.eventAnchor)
             for i,item in ipairs(items) do if anchorKey(item)==key then start=i;break end end
         end
@@ -918,15 +937,18 @@ function B:RenderFeed(p,people,journal)
     self.eventOffset=start;self.eventAnchor=items[start];self.eventContext=context;self.eventTotal=#items
     self.eventPage=math.ceil(start/size);self.renderedEventPage=self.eventPage
     self.eventsPage:SetText(#items==0 and "0 / 0" or (start.."-"..math.min(#items,start+size-1).." / "..#items))
-    local episodeCount,playerCount,expandedCount=0,0,0;local matchingNames={}
-    for _,item in ipairs(items) do
-        if item.kind~="raw" then
-            episodeCount=episodeCount+1
-            if item.name and not matchingNames[item.name] then matchingNames[item.name]=true;playerCount=playerCount+1 end
-            if item.kind=="episode" and self.expanded[item.id] then expandedCount=expandedCount+1 end
+    if not cached then
+        local episodeCount,playerCount,expandedCount=0,0,0;local matchingNames={}
+        for _,item in ipairs(items) do
+            if item.kind~="raw" then
+                episodeCount=episodeCount+1
+                if item.name and not matchingNames[item.name] then matchingNames[item.name]=true;playerCount=playerCount+1 end
+                if item.kind=="episode" and self.expanded[item.id] then expandedCount=expandedCount+1 end
+            end
         end
+        self.feedSummary={episodes=episodeCount,players=playerCount,expanded=expandedCount}
     end
-    self.feedSummary={episodes=episodeCount,players=playerCount,expanded=expandedCount}
+    local episodeCount,playerCount,expandedCount=self.feedSummary.episodes,self.feedSummary.players,self.feedSummary.expanded
     if journal then
         local overview=self.overview or {total=#people,favorite=0}
         self.meta:SetText(L("Эпизодов: ")..episodeCount..L(" / игроков: ")..playerCount.." / "..(self.period=="today" and L("Сегодня") or L("Всё время")))
@@ -1013,13 +1035,32 @@ function B:RenderFeed(p,people,journal)
     local stats=not journal and not self.demo and self.section=="recollections" and S.Memory.RecollectionStats and S.Memory.RecollectionStats()
     self.footer:SetText(self.demo and L("Пример оформления / ничего не записывается") or (stats and (L("Твоих записей: ")..stats.count.." / "..(stats.max==0 and L("без ограничения") or stats.max)..L(" во всём журнале")) or journal and L("Эпизод раскрывает исходные записи") or self.section=="recollections" and L("Твои слова / нажми запись, чтобы изменить") or L("Смысл встречи / нажми эпизод для подробностей")))
     self.eventsPrev:SetAlpha(start>1 and 1 or 0.35);self.eventsNext:SetAlpha(start+size<=#items and 1 or 0.35)
+    return items
 end
-function B:Render()
+function B:NeedsRefresh()
+    local elapsed=S.Now()-(self.lastRender or 0)
+    return elapsed<0 or elapsed>=30 or self.renderedRevision~=S.Memory.revision
+        or self.renderedRelationsRevision~=(S.Relations and S.Relations.revision)
+        or self.renderedBlacklistRevision~=(S.Blacklist and S.Blacklist.revision)
+        or (self.liveOnly and self.renderedPeopleLiveRevision~=S.Memory.liveRevision)
+        or self.renderedNote~=(self.selected and note(self.selected))
+        or self.renderedWatch~=(self.selected and watched(self.selected))
+        or (self.period=="today" and self.pageData and self.pageData.day~=journalDay())
+end
+function B:Render(paging)
     if not self.root then return end
     -- Explicit navigation is allowed to replace rows. Automatic refreshes wait
     -- in Tick until the pointer leaves them, so a pending click keeps its name.
     self.hoveredPerson=nil;self.hoveredEvent=nil
-    local people=self:People();self.overview=self:Overview();local pages=math.max(1,math.ceil(#people/self.PAGE));self.page=math.max(1,math.min(self.page,pages))
+    -- Only page buttons and wheel events may reuse this snapshot. Filter,
+    -- editor and navigation actions always rebuild it. OnHide releases it.
+    local cached=paging and self.pageData and self.root:IsShown() and not self:NeedsRefresh() and self.pageData
+    local people=cached and cached.people or self:People()
+    if not cached then
+        local all=self.query=="" and not self.watchedOnly and not self.liveOnly and not self.relationFilter
+        self.overview=self:Overview(all and people)
+    end
+    local pages=math.max(1,math.ceil(#people/self.PAGE));self.page=math.max(1,math.min(self.page,pages))
     if self.seekSelection then
         for i,p in ipairs(people) do if p.name==self.selected then self.page=math.ceil(i/self.PAGE);break end end
         self.seekSelection=nil
@@ -1114,12 +1155,14 @@ function B:Render()
     for _,b in ipairs(controls) do if journal then b:Show() else b:Hide() end end
     for _,item in ipairs({{self.periodAll,self.period=="all"},{self.periodToday,self.period=="today"}}) do item[1].selected=item[2];item[1].bg:SetColorTexture(0.52,0.28,0.14,item[2] and 0.25 or 0.06) end
     for key,b in pairs(self.kindButtons) do b.selected=self.eventKind==key;b.bg:SetColorTexture(0.52,0.28,0.14,b.selected and 0.25 or 0.06) end
-    self:RenderFeed(p,people,journal)
+    local items=self:RenderFeed(p,people,journal,cached)
+    self.pageData={people=people,items=items,context=self.eventContext,day=self.period=="today" and journalDay()}
     self.peoplePrev:SetAlpha(self.page>1 and 1 or 0.35);self.peopleNext:SetAlpha(self.page<pages and 1 or 0.35)
     self.renderedBlacklistRevision=S.Blacklist and S.Blacklist.revision;self.renderedRelationsRevision=S.Relations and S.Relations.revision
     self.renderedPeopleLiveRevision=S.Memory.liveRevision
     self.renderedRevision=S.Memory.revision;self.renderedNote=self.selected and note(self.selected);self.renderedWatch=self.selected and watched(self.selected)
-    self.lastRender=S.Now();self:RefreshPresence();self:RefreshRelations();self:RefreshTooltip()
+    if not cached then self.lastRender=S.Now() end
+    self:RefreshPresence();self:RefreshRelations();self:RefreshTooltip()
 end
 function B:Open(name,watchedOnly,panelReturn)
     self:Build();self:CloseTags();self:CloseRecollection();self:HideTooltip()
@@ -1161,11 +1204,12 @@ function B:Tick()
     if not self.root or not self.root:IsShown() or self.demo then return end
     if self.renderedLiveRevision~=S.Memory.liveRevision or S.Now()-(self.lastPresence or 0)>=1 then self:RefreshPresence();self:RefreshTooltip() end
     if S.Now()-(self.lastRender or 0)<0.5 or self:IsRowHovered() then return end
-    if self.renderedRelationsRevision~=(S.Relations and S.Relations.revision) or self.renderedBlacklistRevision~=(S.Blacklist and S.Blacklist.revision) or (self.liveOnly and self.renderedPeopleLiveRevision~=S.Memory.liveRevision) or self.renderedRevision~=S.Memory.revision or self.renderedNote~=(self.selected and note(self.selected)) or self.renderedWatch~=(self.selected and watched(self.selected)) or S.Now()-(self.lastRender or 0)>=30 then self:Render() end
+    if self:NeedsRefresh() then self:Render() end
 end
 function B:Demo()
-    self.panelReturn=nil
-    self:Build();self:CloseTags();self:CloseRecollection();if not self.demo then self.realView=self:SnapshotView() end;self.returnView=nil;self.relationFilter=nil;self.section="episodes";self.expanded={};self:ResetEvents();self.liveOnly=false;self.sortMode="recent";self.period="all";self.eventKind="all";self.demo=true;self.mode="dossier";self.page=1;self.eventPage=1;self.query="";self.search:SetText("");self.searchHint:Show();self.watchedOnly=false
+    self:Build();self:CloseTags();self:CloseRecollection()
+    if not self.demo then self.realView=self:CaptureReading() end
+    self.panelReturn=nil;self.returnView=nil;self.relationFilter=nil;self.section="episodes";self.expanded={};self:ResetEvents();self.liveOnly=false;self.sortMode="recent";self.period="all";self.eventKind="all";self.demo=true;self.mode="dossier";self.page=1;self.eventPage=1;self.query="";self.search:SetText("");self.searchHint:Show();self.watchedOnly=false
     self.demoPeople={
         {name=L("Ворон Тихий"),class="ROGUE",className=L("Разбойник"),level=60,guild=L("Сумеречный дозор"),lastSeen=3,encounters=4,watched=true,story=L("Ваши пути впервые пересеклись в Предгорьях Хилсбрада. С тех пор записаны четыре встречи. Последняя - у дороги в Альтерак.")},
         {name=L("Эйра Северная"),class="MAGE",className=L("Маг"),level=59,lastSeen=2,encounters=2,story=L("Впервые замечена в Нагорье Арати. Две встречи на одной дороге; личных пометок пока нет.")},

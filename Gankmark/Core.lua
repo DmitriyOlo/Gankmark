@@ -132,6 +132,13 @@ local function initializeBody()
         S.Print(S.startupError)
         return
     end
+    local schema=input and input.schema
+    if type(schema)=="string" then schema=tonumber(schema) end
+    if (S.Number(schema) or 0)>S.defaults.schema then
+        S.startupError=L("Эта база создана более новой версией Gankmark. Обнови аддон. Данные оставлены без изменений.")
+        S.Print(S.startupError)
+        return
+    end
     S.startupError=nil
     S.db = S.Settings(input)
     GankmarkDB = S.db
@@ -265,6 +272,7 @@ function S.Command(message)
         return
     end
     if command == "" or command == "settings" then S.Panels:ToggleSettings(); return
+    elseif command=="drafts" then S.Panels:ShowDrafts();return
     elseif command=="rivals" then if S.Rivals then S.Rivals:Open() end;return
     elseif command=="guard" then S.Panels:ShowGuard();return
     elseif command=="map" then if S.MapUI then S.MapUI:Open() end;return
@@ -315,9 +323,17 @@ function S.Command(message)
         S.db.soundGap=math.max(1.5,math.min(15,n))
     elseif command == "tooltips" then S.db.tooltips=not S.db.tooltips;S.UI:HideTooltip()
     elseif command == "remember" then
-        S.db.rememberJournal=not S.db.rememberJournal
-        S.db.journal=S.db.rememberJournal and S.Features.journal or {}
-        S.Memory.SetPersistence(S.db.rememberJournal)
+        local enabled=value=="on" or (value=="" and not S.db.rememberJournal)
+        if value=="confirm" then
+            if not S.Panels:ConsumeHistoryPrompt("forget") then return end
+        elseif value=="off" or (value=="" and not enabled) then
+            if S.db.rememberJournal then S.Panels:AskHistory("forget") end
+            return
+        elseif not enabled then
+            S.Print(L("/gankmark remember on|off — сохранение наблюдений между сеансами."));return
+        elseif S.Panels.historyPrompt then S.Panels.historyPrompt:Hide() end
+        S.Memory.SetPersistence(enabled)
+        S.db.journal=enabled and S.Features.journal or {}
     elseif command == "deaths" then
         if value~="" and value~="on" and value~="off" then S.Print(L("/gankmark deaths on|off — запоминать подтверждённые смерти от игроков."));return end
         local enabled=value=="on" or (value~="off" and not S.db.rememberDeaths)
@@ -456,6 +472,7 @@ function S.Command(message)
     else
         S.Print(L("/gankmark - настройки; range max; retention 60; journal; watchlist; watch Имя; find текст; profile all|danger|silent"))
         S.Print(L("guard — дозор и дистанция; rivals — личные счёты"))
+        S.Print(L("drafts — несохранённые заметки и воспоминания"))
         S.Print(L("/gankmark recent - недавние тревоги за этот сеанс"))
         S.Print("on|off; sound on|off; lock; compact; autoheight; opacity 40-100; diagnose; rows 3-8; width 340-520; reset; test; debug; plates restore")
         S.Print(L("bg on|off; snooze 0-120; combatrows 3-8; combatcompact; scale 60-160; note Имя; preset balanced|minimal|large; banners; tooltips; remember"))

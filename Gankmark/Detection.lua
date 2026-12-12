@@ -16,7 +16,10 @@ function Detection.Configure(restore)
     local partial = false
     for _, name in ipairs(cvarNames) do
         local current = Detection.CVar(name)
-        if current ~= nil then
+        if current==nil and restore and S.db.plateBackup[name] then
+            -- A temporary read failure is not proof of an external change.
+            partial=true
+        elseif current ~= nil then
             local saved = S.db.plateBackup[name]
             if restore then
                 -- Do not overwrite later changes made by the user/another addon.
@@ -68,15 +71,21 @@ function Detection.Configure(restore)
     return true, partial and "partial" or nil
 end
 
+-- Some replacement frames deny field access even when the plate list
+-- itself is public. One inaccessible entry must not interrupt discovery.
+local function plateUnit(plate)
+    local token=S.Text(plate.namePlateUnitToken)
+    if token then return token end
+    local frame=S.Public(plate.UnitFrame)
+    if type(frame)=="table" then return S.Text(frame.unit) end
+end
 function Detection.Discover()
     local list = C_NamePlate and S.Read(C_NamePlate.GetNamePlates)
     if type(list) == "table" then
         for _, plate in ipairs(list) do
             plate = S.Public(plate)
             if type(plate) == "table" then
-                local token = S.Text(S.Public(plate.namePlateUnitToken))
-                local frame = S.Public(plate.UnitFrame)
-                if not token and type(frame) == "table" then token = S.Text(S.Public(frame.unit)) end
+                local token = S.Read(plateUnit,plate)
                 if token and token:match("^nameplate%d+$") then Detection.plates[token] = true end
             end
         end

@@ -39,6 +39,11 @@ function Locale:Reload()
         S.Print(S.L("Язык сохранён. Нажми «Применить и перезагрузить» после боя."))
         return false
     end
+    if S.Panels and S.Panels.DraftCount and S.Panels:DraftCount()>0 then
+        S.Print(S.L("Сначала сохрани или отмени правки. Язык применится после перезагрузки."))
+        S.Panels:ShowDrafts()
+        return false
+    end
     if type(ReloadUI) ~= "function" then
         S.Print(S.L("Перезагрузка недоступна. Выйди из игры и зайди снова, чтобы применить язык."))
         return false

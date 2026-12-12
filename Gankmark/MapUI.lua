@@ -33,9 +33,15 @@ function V:Tooltip(owner,title,body)
     if body then GameTooltip:AddLine(body,0.92,0.89,0.82,true) end
     GameTooltip:Show()
 end
-local function hover(widget)
-    widget:SetScript("OnEnter",function() if widget.tipTitle then V:Tooltip(widget,widget.tipTitle,widget.tipBody) end end)
-    widget:SetScript("OnLeave",function() if V.tooltipOwner==widget then V:HideTooltip() end end)
+local function hover(widget,bindPin)
+    widget:SetScript("OnEnter",function()
+        if bindPin then V:Preview(widget.record and V.pinByRecord and V.pinByRecord[widget.record],widget) end
+        if widget.tipTitle then V:Tooltip(widget,widget.tipTitle,widget.tipBody) end
+    end)
+    widget:SetScript("OnLeave",function()
+        if bindPin then V:Preview() end
+        if V.tooltipOwner==widget then V:HideTooltip() end
+    end)
 end
 local function button(parent,value,x,y,w,action,dark)
     local b=CreateFrame("Button",nil,parent);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y);b:SetSize(w,28);b.dark=dark
@@ -173,7 +179,7 @@ function V:Build()
         local b=CreateFrame("Button",nil,root);b:SetSize(314,53)
         b.bg=rect(b,0,0,314,53,C.light,"BACKGROUND");b.stripe=rect(b,0,0,3,53,C.teal,"ARTWORK")
         b.name=label(b,"",12,5,290,17,12,C.ink)
-        b.detail=label(b,"",12,23,290,14,10,C.muted);b.place=label(b,"",12,38,290,13,10,C.muted);hover(b)
+        b.detail=label(b,"",12,23,290,14,10,C.muted);b.place=label(b,"",12,38,290,13,10,C.muted);hover(b,true)
         b:SetScript("OnClick",function() if b.record and S.Book then V:OpenDossier(b.record) end end)
         self.listRows[i]=b
     end
@@ -295,7 +301,8 @@ end
 function V:Refresh(path)
     if not self.frame or not S.MapHistory then return end
     self.data=S.MapHistory.Build({period=self.period,kind=self.kind});self.cluster=nil;self.page=path and path.page or 1
-    local exists=self.mapID==false
+    self.mapScope=nil;self.pinScope=nil
+    local exists=self.mapID==false and (self.data.unlocated>0 or #self.data.maps==0)
     for _,m in ipairs(self.data.maps) do if m.id==self.mapID then exists=true end end
     if not exists then self.mapID=self.data.maps[1] and self.data.maps[1].id or false end
     local groupExists=false
@@ -312,11 +319,25 @@ function V:Refresh(path)
 end
 function V:PaintPin(b,hovering)
     local selected=self.cluster==b.record
-    local color=selected and C.gold or hovering and C.light or C.leather
+    local mixed=b.record and b.record.kind=="mixed"
+    local color=hovering and C.light or selected and (mixed and C.light or C.gold) or C.leather
     b.border:SetColorTexture(color[1],color[2],color[3],1)
-    local c=b.record and (b.record.kind=="death" and C.rust or b.record.kind=="mixed" and C.gold or C.teal) or C.teal
+    local c=b.record and (b.record.kind=="death" and C.rust or mixed and C.gold or C.teal) or C.teal
     b.fill:SetColorTexture(c[1],c[2],c[3],1)
-    b.label:SetTextColor(1,1,1,1);b.selected=selected
+    if mixed then b.label:SetTextColor(0,0,0,1) else b.label:SetTextColor(1,1,1,1) end
+    b.selected=selected
+end
+-- Cross-highlight the six visible records and their badges. A hover never
+-- changes the selected cluster, page, or filters, even for mixed markers.
+function V:Preview(pin,row)
+    if self.previewPin and self.previewPin.record then self:PaintPin(self.previewPin,false) end
+    self.previewPin=pin
+    if pin then self:PaintPin(pin,true) end
+    for _,item in ipairs(self.listRows) do
+        local active=item==row or (not row and pin and self.pinByRecord[item.record]==pin)
+        local c=active and C.track or C.light
+        item.bg:SetColorTexture(c[1],c[2],c[3],1)
+    end
 end
 function V:RefreshPinStates()
     for _,b in ipairs(self.pins) do if b.record then self:PaintPin(b,false) end end
@@ -364,13 +385,27 @@ function V:PaintArt()
         end
     end
 end
+-- Keep one filtered list for the visible map and one for the active pin.
+-- Paging six rows must never rebuild the entire archive selection.
+function V:ScopedRecords(pin)
+    local key=self.mapID==false and self.groupKey or nil
+    local slot=pin and "pinScope" or "mapScope"
+    local cached=self[slot]
+    if cached and cached.data==self.data and cached.mapID==self.mapID and cached.pin==pin
+        and cached.key==key and cached.query==self.query then return cached.selected end
+    local selected=S.MapHistory.Select(pin and {records=pin.records} or self.data,
+        {mapID=self.mapID,groupKey=key,search=self.query})
+    self[slot]={data=self.data,mapID=self.mapID,pin=pin,key=key,query=self.query,selected=selected}
+    return selected
+end
 function V:PaintPins()
+    self.pinScope=nil;self.previewPin=nil;self.pinByRecord={}
     for _,pin in ipairs(self.pins) do pin:Hide();pin.record=nil end
     self.clustered=nil;self.pinCount:SetText("")
     if not self.artReady or not self.data or not self.mapID then return end
     local w,h=self.art:GetWidth(),self.art:GetHeight()
-    local selected=S.MapHistory.Select(self.data,{mapID=self.mapID,search=self.query})
-    local clustered=S.MapHistory.Cluster(selected.records,self.mapID,self.PINS);self.clustered=clustered
+    local selected=self:ScopedRecords()
+    local clustered=S.MapHistory.Cluster(selected.records,self.mapID,self.PINS,w,h);self.clustered=clustered
     for i,p in ipairs(clustered.pins) do
         if i>self.PINS then break end
         local b=self.pins[i]
@@ -380,11 +415,11 @@ function V:PaintPins()
             b.fill=rect(b,3,3,20,20,C.teal,"ARTWORK");drawLayer(b.fill,"ARTWORK",1)
             b.label=label(b,"",1,6,24,16,11,C.light);b.label:SetJustifyH("CENTER");drawLayer(b.label,"OVERLAY",2)
             b:SetScript("OnEnter",function()
-                V:PaintPin(b,true)
+                V:Preview(b)
                 if b.tipTitle then V:Tooltip(b,b.tipTitle,b.tipBody.."\n"..(V.cluster==b.record
                     and L("Нажми ещё раз, чтобы снять выбор метки.") or L("Нажми, чтобы посмотреть записи справа."))) end
             end)
-            b:SetScript("OnLeave",function() V:PaintPin(b,false);if V.tooltipOwner==b then V:HideTooltip() end end)
+            b:SetScript("OnLeave",function() V:Preview();if V.tooltipOwner==b then V:HideTooltip() end end)
             b:SetScript("OnClick",function()
                 if b.record then
                     V:HideTooltip()
@@ -395,6 +430,7 @@ function V:PaintPins()
             self.pins[i]=b
         end
         b.record=p;b:ClearAllPoints()
+        for _,event in ipairs(p.records) do self.pinByRecord[event]=b end
         -- The badge remains fully inside art while its tooltip reports
         -- actual captured coordinates; clamping changes no saved data.
         local x=math.max(13,math.min(w-13,p.x*w));local y=math.max(13,math.min(h-13,p.y*h))
@@ -427,8 +463,8 @@ end
 function V:RenderList(path)
     if not self.frame or not self.data then return end
     self:HideTooltip()
-    local source=self.cluster and {records=self.cluster.records} or self.data
-    local selected=S.MapHistory.Select(source,{mapID=self.mapID,groupKey=self.mapID==false and self.groupKey or nil,search=self.query})
+    self:Preview()
+    local selected=self:ScopedRecords(self.cluster)
     local entries=selected.records;self.selection=selected;self.visibleRecords=entries
     if path then
         for i,event in ipairs(entries) do
@@ -479,7 +515,9 @@ function V:RenderList(path)
     self.listPager:SetText(self.page.." / "..pages.." / "..#entries)
     self.listPrev:SetAlpha(self.page>1 and 1 or 0.4);self.listNext:SetAlpha(self.page<pages and 1 or 0.4)
     shown(self.clearCluster,self.cluster~=nil and not archive)
-    if self.cluster then
+    if not self.artReady and not archive then
+        self.selectionSummary:SetText(L("Событий: ")..selected.count..L(" / имён: ")..selected.players)
+    elseif self.cluster then
         self.selectionSummary:SetText(L("Выбрана метка: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"..L("Встречи / смерти: ")..selected.encounters.." / "..selected.deaths)
     elseif self.query and self.query~="" then
         self.selectionSummary:SetText(L("По поиску: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"
@@ -490,6 +528,7 @@ function V:RenderList(path)
     end
 end
 function V:Render(path)
+    self.searchRevision=(self.searchRevision or 0)+1
     if not self.frame or not self.data then return end
     self:HideTooltip()
     for key,b in pairs(self.periodButtons) do selectButton(b,key==self.period) end
@@ -497,7 +536,7 @@ function V:Render(path)
     local title=L("Без координат");local map
     for _,m in ipairs(self.data.maps) do if m.id==self.mapID then title=mapName(m);map=m end end
     fit(self.mapTitle,title.."  v",450,12);self.mapSelect.tipTitle=title
-    if not self.data.now and self.period~="all" then self.mapCount:SetText(L("Время недоступно: выбери весь архив."))
+    if (not self.data.now or self.data.clockAvailable==false) and self.period~="all" then self.mapCount:SetText(L("Время недоступно: выбери весь архив."))
     elseif map then self.mapCount:SetText(L("На этой карте: ")..map.count..L(" событий / имён: ")..map.players)
     else self.mapCount:SetText(L("Без координат: ")..self.data.unlocated..L(" событий / мест: ")..#(self.data.unlocatedGroups or {})) end
     self.coverage:SetText(L("За период: ")..self.data.total..L(" / с координатами: ")..self.data.located..L(" / без: ")..self.data.unlocated)

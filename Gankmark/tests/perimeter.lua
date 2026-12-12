@@ -64,10 +64,12 @@ check(#F.journal==0 and H.serial==1 and H.entries[1].important and H.entries[1].
 cross();check(#notices==1,"flapping contacts respect per-name gap")
 now=now+31;scan({row(10)});check(#notices==1,"no replay at timeout")
 cross();check(#notices==2,"fresh crossing after gap")
-for _,reason in ipairs({"conflict","stale","missing","demo","removed","changed","unknown","lag","dead","settings","overlap","disabled","secret","muted","silent","instance","failed","same scan"}) do
+for _,reason in ipairs({"conflict","stale","aged","future","missing","demo","removed","changed","unknown","lag","dead","settings","overlap","disabled","secret","muted","silent","instance","failed","same scan"}) do
     reset();scan({row(20,math.huge)})
     local r=row(10)
     if reason=="conflict" then r.rangeConflict=true
+    elseif reason=="aged" then r.lastSeen=now-3
+    elseif reason=="future" then r.lastSeen=now+3
     elseif reason=="stale" then r.active=false
     elseif reason=="demo" then r.demo=true
     elseif reason=="removed" then r.removed=true

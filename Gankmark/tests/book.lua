@@ -78,6 +78,13 @@ assert(loadfile(base.."/Book.lua"))("Gankmark",S)
 local B=S.Book
 local function click(widget) assert(widget.scripts.OnClick)(widget) end
 B:Open(nil,false)
+do
+    local reads=calls;B:StepEvents(1);B:Wheel(-1,true)
+    check(B.eventPage==2 and B.page==2 and calls==reads,"turning either page reuses the visible journal snapshot")
+    S.Memory.revision=S.Memory.revision+1;B:StepEvents(-1)
+    check(calls>reads,"new archive revision invalidates the snapshot even before next tick")
+    B:Wheel(1,true)
+end
 check(B.root:IsShown() and B.root.mouse and B.root.strata=="DIALOG","book absorbs input above live controls")
 -- BackdropTemplate owns a BACKGROUND texture. A same-layer paper rectangle is
 -- not a reliable surface above that cover; creation order alone hid this bug.
@@ -189,6 +196,14 @@ B:Open(nil,false);B.query="Scout";B.search:SetText("Scout");B.eventPage=2;B.page
 local saved=B:SnapshotView();B:Toggle();B:Toggle()
 check(B.mode==saved.mode and B.page==saved.page and B.eventPage==saved.eventPage and B.query==saved.query and B.period==saved.period and B.eventKind==saved.eventKind,"reopening remembers complete reading context")
 click(B.eventRows[1]);check(B.back:IsShown(),"timeline-to-dossier exposes return navigation")
+do
+    local dossier=B.selected;B:Demo();click(B.demoExit)
+    check(B.back:IsShown() and B.returnView and B.selected==dossier,"demo exit preserves the dossier's return route to the filtered journal")
+    local origin;S.People={Open=function(_,v) origin=v end}
+    click(B.playerActions);B:Hide()
+    check(origin and origin.returnView and origin.selected==dossier,"player actions keep a route to the dossier and its journal")
+    B:ResumeOrigin(origin);S.People=nil
+end
 B.search:SetText("Mage");B.search.scripts.OnTextChanged(B.search,true)
 click(B.back)
 check(B.mode=="journal" and B.query=="Scout" and B.search.text=="Scout" and B.eventPage==saved.eventPage and B.page==saved.page and B.period=="today" and B.eventKind=="encounter","back restores timeline filters query and independent pages")
@@ -273,7 +288,22 @@ local retainedSeq=B.eventRows[1].event.seq
 local cloned={};for _,e in ipairs(events) do local c={};for k,v in pairs(e) do c[k]=v end;cloned[#cloned+1]=c end;events=cloned
 S.Memory.revision=S.Memory.revision+1;now=now+2;B:Tick()
 check(B.eventRows[1].event.seq==retainedSeq,"chronology anchors survive rebuilt event tables with same sequence IDs")
+do
+    local nextRow=B.eventRows[6].event.seq-1
+    table.insert(events,1,{seq=105,name="Scout 3",kind="encounter",at=wall+5})
+    S.Memory.revision=S.Memory.revision+1
+    B:StepEvents(1)
+    check(B.eventRows[1].event.seq==nextRow,"a pending arrival between render and click must not repeat the last row")
+end
 click(B.periodToday);check(B.eventOffset==1,"explicit period change restarts at newest matching event")
+do
+    local savedWall=wall
+    wall=wall+86400;B:Wheel(-1,true)
+    check(B.eventTotal==0,"today pages invalidate at local midnight even without an archive revision")
+    wall=savedWall;B:Hide()
+    check(not B.pageData,"hidden journal does not retain its page cache")
+    B:Toggle()
+end
 events=archiveEvents;B.period="all";B.eventKind="all";B:SetPeopleFilter("all");B:SetSort("recent")
 -- 0.9 blacklist separates confirmed attacks from target observations and manual choices.
 local oldSummary=S.Memory.Summary;local automatic={}

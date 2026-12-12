@@ -1,6 +1,10 @@
 -- English display text for statistics, relationships and encounter alerts.
 local _,S=...
 S.RegisterLocale({
+    [" за этот день / ур. "]=" that day / lvl ",
+    [" за этот час / ур. "]=" in this hour / lvl ",
+    ["Нажми день или час, чтобы увидеть имена. Без даты: "]="Click a day or hour to see names. Undated: ",
+    ["Нажми день, чтобы увидеть имена. Бледные даты вне периода."]="Click a day to see names. Faded dates are outside the period.",
     ["Зоны"]="Zones",
     ["Подзоны"]="Subzones",
     ["Подзона не записана"]="Subzone not recorded",

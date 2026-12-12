@@ -45,6 +45,13 @@ local revision=M.revision
 check(R.Toggle(name,"favorite") and R.Has(name,"favorite"),"manual favorite can be created without a recorded encounter")
 check(M.revision>revision and R.revision>0 and not S.db.watchlist[name],"relation updates invalidate dossier views without blacklisting")
 check(R.Set(name,"friend",true) and R.Set(name,"helpful",true) and R.Set(name,"rival",true),"manual relationships coexist without overriding one another")
+local tagsBefore=R.Tags
+R.Tags=function() error("manual tags read the personal flags directly") end
+for _,key in ipairs({"favorite","friend","helpful","rival"}) do
+    check(R.Has(name,key) and not R.Has("Unknown",key) and not R.Has(secret,key),"direct manual flag lookup "..key)
+end
+check(not R.Has(name,secret),"hidden keys are not relationships")
+R.Tags=tagsBefore
 local tags=R.Tags(name)
 check(tags[1].key=="favorite" and tags[2].key=="friend" and tags[3].key=="helpful" and tags[4].key=="rival","manual relation order is stable")
 check(tags[1].source=="manual" and tags[3].detail:find("Твоя",1,true),"manual help and friendship keep explicit authorship")

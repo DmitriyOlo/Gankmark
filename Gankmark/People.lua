@@ -113,7 +113,8 @@ function P.Observe(tokens,groupTokens,now)
         local appeared=not previous or now<previous or now-previous>=P.ABSENCE
         local last=P.cooldown[name]
         if (joined or appeared) and (not last or now<last or now-last>=P.GAP)
-            and not P.Muted(name) and notificationsOn() then
+            and not P.Muted(name) and notificationsOn()
+            and not (S.Alerts and S.Alerts.IsDuplicate and S.Alerts:IsDuplicate("friendly",name,2,now)) then
             candidates[#candidates+1]={name=name,joined=joined==true}
         end
         P.seen[name]=now
@@ -127,13 +128,19 @@ function P.Observe(tokens,groupTokens,now)
         local note=S.CleanNote(S.db.notes and S.db.notes[first.name])
         local reason=first.joined and L("В твоей группе") or L("Дружелюбный игрок замечен")
         local detail=reason..(note~="" and (" / "..S.CleanText(note,180)) or "")
-        if #candidates>1 then detail=detail..L(" / ещё ")..(#candidates-1) end
-        local delivered=S.Alert(false,first.joined and L("ЗНАКОМЫЙ ИГРОК В ГРУППЕ") or L("ЛИЧНОЕ НАПОМИНАНИЕ"),first.name,2,detail,
-            {name=first.name,kind="friendly",eventKind="friendly",note=note,detail=reason,friendly=true})
+        local context={name=first.name,kind="friendly",eventKind="friendly",note=note,detail=reason,friendly=true,
+            cohortCount=#candidates,otherCount=#candidates-1,others={}}
+        -- The banner and recent-alert history can expose five secondary names.
+        local visible=math.min(6,#candidates)
+        for i=2,visible do
+            local name=candidates[i].name
+            context.others[#context.others+1]={name=name,kind="friendly",context={name=name,kind="friendly",friendly=true}}
+        end
+        local delivered=S.Alert(false,first.joined and L("ЗНАКОМЫЙ ИГРОК В ГРУППЕ") or L("ЛИЧНОЕ НАПОМИНАНИЕ"),first.name,2,detail,context)
         -- A higher-priority warning may decline this reminder. It must not
         -- consume a five-minute personal cooldown. Seen/group state still
         -- advances, so suppression cannot cause a retry every scan.
-        if delivered~=false then for _,item in ipairs(candidates) do P.cooldown[item.name]=now end end
+        if delivered~=false then for i=1,visible do P.cooldown[candidates[i].name]=now end end
     end
     return #candidates
 end
@@ -157,11 +164,13 @@ function P.Tick()
     P.Observe(units,groups,now)
 end
 
-local function act(name,kind)
+local function act(name,kind,origin)
     if not S.ValidName(name) then return false end
-    if kind=="dossier" and S.Book then S.Book:Open(name)
+    if (kind=="dossier" or kind=="marks") and S.Book then
+        if origin and origin.selected==name and S.Book.ResumeOrigin then S.Book:ResumeOrigin(origin)
+        else S.Book:Open(name) end
+        if kind=="marks" then S.Book:OpenTags(name) end
     elseif kind=="note" and S.Panels then S.Panels:ShowNote(name)
-    elseif kind=="marks" and S.Book then S.Book:Open(name);S.Book:OpenTags(name)
     elseif kind=="actions" then P.Open(name)
     else return false end
     return true
@@ -266,11 +275,12 @@ function P.RefreshPanel()
         P.reminderStatus:SetText(state)
     end
 end
-function P.Open(name)
+function P.Open(name,origin)
     if not S.db then return false end
     if name~=nil and name~="" and not S.ValidName(name) then return false end
     if not S.ValidName(name) then name=exactUnit("target") end
-    if not S.ValidName(name) and S.Book and not S.Book.demo then name=S.Book.selected end
+    if not S.ValidName(name) and S.Book and not S.Book.demo and S.Book.mode=="dossier"
+        and S.Book.root and S.Book.root:IsShown() then name=S.Book.selected end
     if not S.ValidName(name) then if S.Print then S.Print(L("Выбери игрока или открой его досье. Затем /gankmark player.")) end;return false end
     if not P.frame then
         local w=CreateFrame("Frame",addonName.."PeopleWindow",UIParent,BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -291,9 +301,9 @@ function P.Open(name)
             if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==P.nameHit then GameTooltip:Hide() end
         end)
         button(w,"x",510,12,34,function() w:Hide() end)
-        button(w,L("Открыть досье"),22,86,164,function() act(P.name,"dossier") end)
+        P.dossierButton=button(w,L("Открыть досье"),22,86,164,function() act(P.name,"dossier",P.origin) end)
         button(w,L("Личная пометка"),198,86,164,function() act(P.name,"note") end)
-        button(w,L("Метки игрока"),374,86,164,function() act(P.name,"marks") end)
+        P.marksButton=button(w,L("Метки игрока"),374,86,164,function() act(P.name,"marks",P.origin) end)
         label(w,L("Пауза обычных уведомлений"),22,140,510,15)
         P.status=label(w,"",22,170,510,12)
         P.muteButtons={}
@@ -310,12 +320,13 @@ function P.Open(name)
         label(w,L("Пауза между напоминаниями — 5 минут. История и личные пометки сохраняются."),22,446,516,11)
         w:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(w) end end)
         w:SetScript("OnHide",function()
-            w:StopMovingOrSizing()
+            P.origin=nil;w:StopMovingOrSizing()
             if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==P.nameHit then GameTooltip:Hide() end
         end)
         if S.Panels and S.Panels.RegisterPrimaryWindow then S.Panels:RegisterPrimaryWindow(w) end
         if type(UISpecialFrames)=="table" then UISpecialFrames[#UISpecialFrames+1]=addonName.."PeopleWindow" end
     end
+    P.origin=origin and origin.mode=="dossier" and origin.selected==name and origin or nil
     P.name=name;P.RefreshPanel()
     P.Scale()
     P.frame:Show();return true

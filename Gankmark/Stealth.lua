@@ -31,33 +31,65 @@ local function snapshot(r)
     return {id="name:"..r.name,name=r.name,guid=r.guid,active=true,unit=r.unit,
         class=r.class,className=r.className,level=r.level,targetsMe=r.targetsMe==true,source=r.source}
 end
-local function pruneMap(map, now, lifetime, records)
-    local count, oldest, oldestAt = 0, nil, nil
+-- Identity and quarantine slots are reserved for their full lifetime.
+-- Count free slots once per scan/event. A full table must not evict an
+-- existing binding just because we refreshed the same token again.
+local freeTokens,freeRebounds
+local function pruneMap(map,now,lifetime,records,reserve)
+    local count,oldest,oldestAt=0,nil,nil
     for key,value in pairs(map) do
         local at=records and value.at or value
         if now-at>lifetime then map[key]=nil
         else
             count=count+1
-            if not oldestAt or at<oldestAt then oldest,oldestAt=key,at end
+            if reserve and (not oldestAt or at<oldestAt) then oldest,oldestAt=key,at end
         end
     end
-    -- Each input event can add only one entry, so bounded eviction is enough.
-    if count>=MAX_CACHE and oldest then map[oldest]=nil end
+    -- A single cast can add at most one entry to each deduplication map.
+    if reserve and count>=MAX_CACHE and oldest then map[oldest]=nil end
+    return MAX_CACHE-count
 end
 local function prune(now)
-    pruneMap(T.tokens,now,TOKEN_TTL,true)
-    pruneMap(T.casts,now,CAST_TTL)
-    pruneMap(T.recent,now,CAST_TTL)
-    pruneMap(T.warned,now,CAST_TTL)
-    pruneMap(T.rebound,now,REMOVED_TTL)
+    freeTokens=pruneMap(T.tokens,now,TOKEN_TTL,true)
+    freeRebounds=pruneMap(T.rebound,now,REMOVED_TTL)
+    pruneMap(T.casts,now,CAST_TTL,false,true)
+    pruneMap(T.recent,now,CAST_TTL,false,true)
+    pruneMap(T.warned,now,CAST_TTL,false,true)
 end
 function T.Reset()
     T.tokens,T.casts,T.recent,T.warned,T.rebound={},{},{},{},{}
+    T.untrackedAt=nil
 end
 function T.Initialize() T.Reset();T.stats={} end
+local function quarantine(unit,now)
+    if not T.rebound[unit] then
+        if freeRebounds<=0 then T.untrackedAt=now;return false end
+        freeRebounds=freeRebounds-1
+    end
+    T.rebound[unit]=now
+    return true
+end
+local function invalidate(unit,now)
+    if not T.tokens[unit] then return end
+    quarantine(unit,now)
+    T.tokens[unit]=nil
+    freeTokens=freeTokens+1
+end
 local function cache(unit,r,now)
     local previous=T.tokens[unit]
-    if previous and previous.record.guid~=r.guid then T.rebound[unit]=now end
+    if previous then
+        if previous.record.guid~=r.guid and not quarantine(unit,now) then
+            T.tokens[unit]=nil
+            freeTokens=freeTokens+1
+            return
+        end
+    else
+        -- Never replace a verified binding with a new one when saturated.
+        -- During overflow only unknown tokens need the removal grace.
+        if freeTokens<=0 then T.untrackedAt=now;return end
+        if T.untrackedAt and now-T.untrackedAt<=REMOVED_TTL and not quarantine(unit,now) then return end
+        freeTokens=freeTokens-1
+    end
     T.tokens[unit]={record=r,at=now}
 end
 
@@ -96,13 +128,11 @@ function T.Observe(records)
                     -- The model already validates its samples. Recheck binding
                     -- before caching, because another event may reuse a token.
                     if unit and guid(S.Read(UnitGUID,unit))==id and S.FullName(unit)==name then
-                        local safe=snapshot({name=name,guid=id,unit=unit,
-                            class=S.Text(S.Public(r.class)),className=S.Text(S.Public(r.className)),
-                            level=S.Number(S.Public(r.level)),targetsMe=S.Public(r.targetsMe)==true,
-                            source=S.Text(S.Public(r.source))})
+                        local safe={id="name:"..name,name=name,guid=id,unit=unit,active=true,
+                            class=S.Text(r.class),className=S.Text(r.className),level=S.Number(r.level),
+                            targetsMe=S.Public(r.targetsMe)==true,source=S.Text(r.source)}
                         cache(unit,safe,now)
-                        pruneMap(T.tokens,now,TOKEN_TTL,true)
-                    elseif unit then T.tokens[unit]=nil end
+                    elseif unit then invalidate(unit,now) end
                 end
             end
         end
@@ -143,13 +173,10 @@ function T.Cast(unit,castGUID,spellID)
     local r=identity(unit) or removedIdentity(unit,now)
     if not r then bump("unresolved");return false,"identity" end
     local previous=T.tokens[unit]
-    if previous and previous.record.guid~=r.guid then
-        T.rebound[unit]=now
-        T.tokens[unit]={record=r,at=now}
-    end
+    if previous and previous.record.guid~=r.guid then cache(unit,r,now) end
     -- The cast event has no independent caster GUID. A token reassigned very
     -- recently cannot safely attribute a possibly delayed event to its new user.
-    if T.rebound[unit] and now-T.rebound[unit]<=REMOVED_TTL then
+    if T.rebound[unit] or (not T.tokens[unit] and T.untrackedAt and now-T.untrackedAt<=REMOVED_TTL) then
         bump("unresolved");return false,"reused"
     end
     if not r.removed then cache(unit,r,now) end
@@ -202,14 +229,9 @@ function T.OnEvent(event,unit,castGUID,spellID)
     unit=token(unit)
     if not unit or not unit:match("^nameplate%d+$") then return end
     if event=="NAME_PLATE_UNIT_ADDED" then
-        local previous=T.tokens[unit]
         local r=identity(unit)
         local now=S.Now();prune(now)
-        if r then cache(unit,r,now)
-        else
-            if previous then T.rebound[unit]=now end
-            T.tokens[unit]=nil
-        end
+        if r then cache(unit,r,now) else invalidate(unit,now) end
     elseif event=="NAME_PLATE_UNIT_REMOVED" then
         local cached=T.tokens[unit]
         if cached then cached.removed=S.Now() end

@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.22.0"
+S.VERSION = "0.23.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -41,16 +41,21 @@ function S.Now()
 end
 
 function S.FullName(unit)
-    local first, surname = S.Read(UnitName, unit)
-    first, surname = S.Text(first), S.Text(surname)
-    if not first then return nil end
-    if first == UNKNOWNOBJECT or first == UNKNOWN then return nil end
-    -- Forever's second UnitName result is a surname, not a realm.
-    -- Some units/builds already return the complete name as the first result.
-    if surname and not first:find(" ", 1, true) then
-        return first .. " " .. surname
+    if type(UnitName)~="function" then return nil end
+    local ok,first,surname=pcall(UnitName,unit)
+    if not ok then return nil end
+    first=S.Text(first)
+    if not first or first==UNKNOWNOBJECT or first==UNKNOWN then return nil end
+    -- Forever may already supply the full public name in slot one. Otherwise
+    -- an unavailable surname must not be mistaken for an absent surname.
+    if first:find(" ",1,true) then return first end
+    if type(issecretvalue)=="function" then
+        local readable,hidden=pcall(issecretvalue,surname)
+        if not readable or hidden then return nil end
     end
-    return first
+    if surname==nil or surname=="" then return first end
+    if type(surname)~="string" or surname==UNKNOWNOBJECT or surname==UNKNOWN then return nil end
+    return first.." "..surname
 end
 
 function S.ValidName(name)

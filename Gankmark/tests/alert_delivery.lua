@@ -150,6 +150,12 @@ check(A.recentCount<=31,"old transient dedup entries expire independently of jou
 A.recent={};A.recentCount=0;now=2000
 for i=1,400 do deliver("Игрок "..i,1,"new") end
 check(A.recentCount<=256,"burst identities cannot grow transient cache unbounded")
+A.recent={};A.recentCount=0;now=3000
+deliver("Oldest",1,"new")
+now=3000.1
+for i=1,255 do deliver("Other "..i,1,"new") end
+ok,why=deliver("Oldest",1,"new")
+check(not ok and why=="duplicate" and A.recentCount==256,"a full cache cannot evict the matching identity during lookup")
 reset();P:BuildSettings();P:SyncAlerts()
 check(P.activeAlertSection=="rules" and P.alertSections.rules:IsShown() and not P.alertSections.sounds:IsShown(),"alert settings open on one readable policy page")
 P.alertSectionButtons.sounds.scripts.OnClick();check(P.alertSections.sounds:IsShown() and not P.alertSections.rules:IsShown(),"sound subpage hides policy controls")
@@ -216,6 +222,10 @@ P:Banner("ЦЕЛЯТСЯ В ТЕБЯ","Falcon",5,nil,who)
 local row={name="Falcon",active=true,targetsMe=true,rangeExact=true,rangeLo=23,rangeHi=23}
 S.AlertCard.UpdateLive(P,{row})
 check(P.bannerMeta.text=="23 ярд" and P.bannerName.points.TOPLEFT.y==-23,"late distance makes room under the name")
+row.rangeLo,row.rangeHi,row.rangeExact=10,30,false
+S.AlertCard.UpdateLive(P,{row})
+check(P.bannerMeta.text=="10-30 ярд","an estimated interval carries the unit, just like exact distances")
+row.rangeLo,row.rangeHi,row.rangeExact=23,23,true
 row.rangeConflict=true;S.AlertCard.UpdateLive(P,{row})
 check(P.bannerMeta.text=="" and P.bannerPriority==5,"conflicting range never cancels a real targeting observation")
 row.rangeConflict=false;row.targetsMe=false;S.AlertCard.UpdateLive(P,{row})
@@ -231,6 +241,13 @@ P:Banner("ЦЕЛЯТСЯ В ТЕБЯ","Falcon",5,nil,who)
 row.guid="Player-1-TWO";row.targetsMe=true
 S.AlertCard.UpdateLive(P,{row})
 check(P.bannerTitle.text=="НЕТ СВЕЖИХ ДАННЫХ" and P.bannerPriority==1,"a conflicting GUID cannot refresh the old banner")
+check(P.bannerFallback.text=="G","an expired fallback never retains the urgent exclamation")
+P:Banner("ЦЕЛЯТСЯ В ТЕБЯ","Falcon",5,nil,who)
+row.guid=who.leadGUID;row.lastSeen=now-2
+S.AlertCard.UpdateLive(P,{row})
+check(P.bannerTitle.text=="НЕТ СВЕЖИХ ДАННЫХ" and P.bannerPriority==1,"a matching old row cannot retain urgency")
+local _,ally=S.AlertCard.Group({others={{name="Friend",context={name="Friend",kind="friendly"}}}})
+check(ally[1]=="Friend / Знакомый союзник","friendly companions get a friendly group label")
 P:Banner("Stealth","Falcon",4,nil,{name="Falcon",kind="stealth"})
 S.AlertCard.UpdateLive(P,nil)
 check(P.bannerTitle.text=="Stealth","server cast event is a snapshot")

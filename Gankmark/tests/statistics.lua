@@ -154,6 +154,16 @@ local duplicates={people={},events={
     [13]=encounter("Legacy",now,nil,nil,nil,0),
     metadata=encounter("NotArray",now,"MAGE",1,"Zone",88),
 }}
+local eligible=A.Build("all",{events={
+    encounter("Alpha",now,"MAGE",40,"Zone",12),encounter("Alpha",now+1,"MAGE",60,"Zone",12),
+}},now)
+equal(eligible.summary.encounters,1,"future duplicate cannot suppress a valid visit")
+equal(eligible.summary.maxLevel,40,"future duplicate cannot leak a later level")
+equal(eligible.coverage.nextFutureAt,now+1,"future duplicate expires the cache at its boundary")
+equal(all.hours[14].players,1,"hourly drilldown keeps unique identities across multiple days")
+equal(all.hours[14].names[1],"Alpha","hourly drilldown lists actual people")
+equal(all.hours[14].encountersByName.Alpha,2,"hourly drilldown counts only this hour")
+equal(all.days[14].encountersByName.Alpha,1,"daily drilldown counts only this day")
 local d=A.Build("all",duplicates,now)
 equal(d.summary.encounters,5,"same positive sequence dedupes; distinct sequences and zero legacy remain")
 equal(d.coverage.duplicates,1,"duplicate evidence is reported separately")

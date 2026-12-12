@@ -104,6 +104,7 @@ function P:RegisterPrimaryWindow(frame)
     self.primaryWindows[frame]=true
 end
 function P:ActivatePrimaryWindow(active)
+    if self.historyPrompt then self.historyPrompt:Hide() end
     -- Same-strata sibling windows do not form indivisible layer groups: their
     -- descendants can draw through one another. Keep one main reading surface.
     -- Note/copy overlays are deliberately excluded; their drafts stay intact.
@@ -231,8 +232,165 @@ local function window(title,width,height,overlay)
     f.panelClose=button(f,"x",width-44,-10,30,function() f:Hide() end)
     return f
 end
+-- Two controls with different positions. A double-click on the original
+-- setting, an old chat command or a closed prompt cannot clear the archive.
+function P:AskHistory(kind)
+    if not self.historyPrompt then
+        local w=window(L("История наблюдений"),514,246,true)
+        self.historyPrompt=w
+        w:SetFrameStrata("FULLSCREEN_DIALOG")
+        self.historySummary=label(w,"",18,-44,11,454)
+        self.historyWarning=label(w,"",22,-87,13,467)
+        self.historyWarning:SetTextColor(0.47,0.13,0.06)
+        label(w,L("Заметки, воспоминания, избранное и история смертей сохранятся."),22,-155,11,464)
+        self.historyCancel=button(w,L("Оставить как есть"),22,-198,222,function() w:Hide() end)
+        self.historyCancel:SetActive(true)
+        self.historyApply=button(w,"",266,-198,224,function()
+            if P.historyAction=="forget" then S.Command("remember confirm")
+            elseif P:ConsumeHistoryPrompt("clear") then
+                S.Features.ClearJournal()
+                P.journalPaused=false;P.journalDirty=true;P:RefreshJournal()
+            end
+        end)
+        w:SetScript("OnHide",function() P.historyAction=nil;P.historyUntil=nil end)
+    end
+    local stats=S.Memory and S.Read(S.Memory.StorageStats)
+    self.historySummary:SetText(stats and string.format(L("Имена   %d   /   События   %d"),stats.people,stats.events) or "")
+    self.historyAction=kind;self.historyUntil=S.Now()+30
+    self.historyWarning:SetText(kind=="forget"
+        and L("После выхода из игры или перезагрузки интерфейса пропадёт вся история наблюдений. До выхода сохранение можно включить снова.")
+        or L("Очистить все наблюдения, включая карту встреч и статистику? Отменить удаление нельзя."))
+    self.historyApply:SetCaption(kind=="forget" and L("Отключить сохранение") or L("Удалить наблюдения"))
+    self.historyPrompt:Show()
+    if self.historyPrompt.Raise then self.historyPrompt:Raise() end
+end
+function P:ConsumeHistoryPrompt(kind)
+    if not self.historyPrompt or not self.historyPrompt:IsShown() or self.historyAction~=kind then return false end
+    local valid=S.Now()<self.historyUntil
+    self.historyPrompt:Hide()
+    return valid
+end
+-- Session drafts are never written to the journal or SavedVariables.
+-- A blank edited note still matters: the player might be deleting old text.
+function P:DraftCount()
+    local n=self.storageDirty and 1 or 0
+    for _ in pairs(self.noteDrafts or {}) do n=n+1 end
+    for _ in pairs(S.Book and S.Book.drafts or {}) do n=n+1 end
+    return n
+end
+local function listDrafts()
+    local list={}
+    for name,d in pairs(P.noteDrafts or {}) do
+        list[#list+1]={name=name,kind="note",preview=d.text}
+    end
+    for key,text in pairs(S.Book and S.Book.drafts or {}) do
+        local name,id=key:match("^(.-)\031(.+)$")
+        if S.ValidName(name) then
+            list[#list+1]={name=name,kind="memory",key=key,id=tonumber(id),preview=text}
+        end
+    end
+    table.sort(list,function(a,b)
+        if a.name~=b.name then return a.name<b.name end
+        if a.kind~=b.kind then return a.kind=="note" end
+        return (a.id or math.huge)>(b.id or math.huge)
+    end)
+    if P.storageDirty then
+        table.insert(list,1,{kind="limits",name=L("Лимиты хранения"),preview=L("Проверь значения и примени или отмени правки.")})
+    end
+    return list
+end
+function P:ResumeDraft(d)
+    if not d then return end
+    if d.kind=="limits" then self:ShowStorage();return end
+    if d.kind=="note" then
+        if not self.noteDrafts[d.name] then self:ShowDrafts();return end
+        self.draftWindow:Hide();self:ShowNote(d.name);return
+    end
+    if not S.Book.drafts[d.key] then self:ShowDrafts();return end
+    local record
+    if d.id then
+        for _,entry in ipairs(S.Memory.Recollections(d.name)) do
+            if entry.id==d.id and entry.name==d.name then record=entry;break end
+        end
+        -- A removed entry must never silently become a new dated memory.
+        if not record then
+            self:ShowCopy(L("Текст черновика"),S.Book.drafts[d.key])
+            return
+        end
+    end
+    S.Book:Open(d.name)
+    if S.Book.selected~=d.name then
+        self:ShowCopy(L("Текст черновика"),S.Book.drafts[d.key])
+        return
+    end
+    S.Book:EditRecollection(record)
+end
+local DRAFT_ROWS=6
+function P:ShowDrafts(page)
+    if self.noteWindow and self.noteWindow:IsShown() then self.noteWindow:Hide() end
+    if S.Book and S.Book.memoryKey and S.Book.CaptureRecollectionDraft then S.Book:CaptureRecollectionDraft() end
+    if not self.draftWindow then
+        local w=window(L("Черновики"),566,484)
+        self.draftWindow=w
+        self.draftRows={}
+        label(w,L("Открой и сохрани нужные правки до выхода из игры или перезагрузки."),18,-45,11,530)
+        self.draftEmpty=label(w,L("Несохранённых правок нет."),20,-110,14,500)
+        for i=1,DRAFT_ROWS do
+            local row=button(w,"",18,-84-(i-1)*57,530,function(b) P:ResumeDraft(b.draft) end)
+            row:SetHeight(51)
+            row.personLabel=label(row,"",12,-7,13,342)
+            row.personLabel:SetHeight(17);row.personLabel:SetWordWrap(false)
+            row.typeLabel=label(row,"",361,-8,11,156)
+            row.typeLabel:SetJustifyH("RIGHT");row.typeLabel:SetTextColor(0.44,0.17,0.08)
+            row.preview=label(row,"",12,-28,11,506)
+            row.preview:SetHeight(16);row.preview:SetWordWrap(false)
+            self.draftRows[i]=row
+        end
+        self.draftBack=button(w,L("К настройкам"),18,-436,150,function()
+            P:BuildSettings();P.settings:Show();P:Sync()
+        end)
+        self.draftPrev=button(w,"<",348,-436,44,function() P:ShowDrafts(P.draftPage-1) end)
+        self.draftNext=button(w,">",504,-436,44,function() P:ShowDrafts(P.draftPage+1) end)
+        self.draftPosition=label(w,"",396,-443,12,104)
+        self.draftPosition:SetJustifyH("CENTER")
+    end
+    local list=listDrafts()
+    local pages=math.max(1,math.ceil(#list/DRAFT_ROWS))
+    self.draftPage=math.min(pages,math.max(1,page or 1))
+    -- Keep the controls stationary while paging. Short lists fit their content.
+    local h=484-(DRAFT_ROWS-math.min(DRAFT_ROWS,math.max(1,#list)))*57
+    local w=self.draftWindow
+    if w.panelHeight~=h then
+        w.panelHeight=h;w:SetHeight(h);self:ScaleWindows()
+        local function place(widget,x,y)
+            widget:ClearAllPoints();widget:SetPoint("TOPLEFT",w,"TOPLEFT",x,y-h)
+        end
+        place(self.draftBack,18,48);place(self.draftPrev,348,48)
+        place(self.draftNext,504,48);place(self.draftPosition,396,41)
+    end
+    if #list==0 then self.draftEmpty:Show() else self.draftEmpty:Hide() end
+    for i,row in ipairs(self.draftRows) do
+        local d=list[(self.draftPage-1)*DRAFT_ROWS+i];row.draft=d
+        if d then
+            row.personLabel:SetText(d.name)
+            row.typeLabel:SetText(d.kind=="note" and L("Личная пометка") or d.kind=="memory" and L("Воспоминание") or L("Настройки"))
+            local text=S.CleanText(d.preview,180)
+            row.preview:SetText(text~="" and text or L("Правки без текста"))
+            row:Show()
+        else row:Hide() end
+    end
+    self.draftPosition:SetText(self.draftPage.." / "..pages)
+    if self.draftPage>1 then self.draftPrev:Show() else self.draftPrev:Hide() end
+    if self.draftPage<pages then self.draftNext:Show() else self.draftNext:Hide() end
+    self.draftWindow:Show()
+end
 function P:SelectTab(key)
+    if self.activeTab~=key and self.historyPrompt then self.historyPrompt:Hide() end
     self.activeTab=key
+    if key=="data" then self:UpdateArchiveStatus()
+    elseif key=="language" then self:SyncLanguage()
+    elseif key=="blacklist" then self:UpdateSocialStatus()
+    elseif key=="alerts" then self:SyncAlerts() end
     for id,tab in pairs(self.tabs) do
         if id==key then tab:Show() else tab:Hide() end
         local b=self.tabButtons[id]
@@ -350,9 +508,13 @@ function P:BuildStorage()
         e:SetScript("OnEnterPressed",function(box) box:ClearFocus() end)
         e:SetScript("OnTextChanged",function(_,user)
             if user and not P.storageSyncing then
-                P.storageDirty=true;P.storageConfirmation=nil
+                P.storageDirty=false;P.storageConfirmation=nil
+                local limits=S.GetStorageLimits(S.db)
+                for field,input in pairs(P.storageInputs) do
+                    if input:GetText()~=tostring(limits[field]) then P.storageDirty=true;break end
+                end
                 P.storageApply:SetCaption(L("Применить лимиты"))
-                P.storageMessage:SetText(L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки."))
+                P.storageMessage:SetText(P.storageDirty and L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки.") or L("Изменения вступят в силу только после нажатия «Применить лимиты»."))
             end
         end)
         self.storageInputs[key]=e
@@ -430,9 +592,12 @@ function P:BuildSettings()
     w.panelTitle:SetTextColor(1,0.91,0.74);S.Font(w.panelTitle,16)
     w.panelClose:ClearAllPoints();w.panelClose:SetPoint("TOPLEFT",w,"TOPLEFT",556,-18)
     w.panelClose:SetActive(true)
+    w:SetScript("OnHide",function() if P.historyAction=="forget" then P.historyPrompt:Hide() end end)
     self.settingsStatus=label(w,"",18,-42,11,368)
     self.settingsStatus:SetTextColor(0.93,0.80,0.56)
-    self.pauseQuick=button(w,"",397,-18,148,function()
+    self.draftsShortcut=button(w,"",245,-12,142,function() P:ShowDrafts() end)
+    self.draftsShortcut:SetActive(true);self.draftsShortcut:Hide()
+    self.pauseQuick=button(w,"",397,-12,148,function()
         local paused=S.Context.snoozeUntil and S.Context.snoozeUntil>S.Now()
         S.Command(paused and "snooze 0" or "snooze 5")
     end)
@@ -680,6 +845,10 @@ function P:SyncLanguage()
         self.languageStatus:SetText(L("Сейчас: ")..(active=="ruRU" and "Русский" or "English"))
     end
     self.languageReload:SetCaption(pending and (S.Combat() and L("Применение доступно после боя") or L("Применить и перезагрузить UI")) or L("Выбранный язык уже применён"))
+    if pending and not S.Combat() and self:DraftCount()>0 then
+        self.languageStatus:SetText(L("Сначала сохрани или отмени правки. Язык применится после перезагрузки."))
+        self.languageReload:SetCaption(L("Открыть черновики"))
+    end
     self.languageReload:SetActive(pending and not S.Combat())
     local unread=S.WhatsNew and S.WhatsNew:Unread()
     self.whatsNew:SetCaption(unread and L("Что нового / новая версия") or L("Что нового"))
@@ -722,18 +891,30 @@ function P:UpdateSocialStatus()
     self.socialStatus:SetText(S.Text(status) or L("Память о PvP недоступна"))
     self.socialDetail:SetText(S.Text(detail) or L("Метки встреч и личные отношения доступны. Для отметки смерти нужны подтверждённые данные клиента."))
 end
-function P:Sync()
-    if not self.settings then return end
-    self:SyncLanguage()
-    self:SyncHome()
-    self:SyncStorage()
-    self:SyncAlerts()
-    local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
+function P:SyncHeader()
+    local count=self:DraftCount()
+    if count~=self.headerDraftCount then
+        self.headerDraftCount=count
+        if count>0 then
+            self.draftsShortcut:SetCaption(string.format(L("Черновики (%d)"),count))
+            self.draftsShortcut:Show()
+        else self.draftsShortcut:Hide() end
+    end
     local paused=S.Context.snoozeUntil and S.Context.snoozeUntil>S.Now()
     self.pauseQuick:SetCaption(paused and L("Продолжить тревоги") or L("Пауза на 5 минут"))
     if paused or (S.db.enabled and S.db.profile~="silent" and not S.Context.quiet) then self.pauseQuick:Show()
     else self.pauseQuick:Hide() end
-    self.settingsStatus:SetText(S.Context:Status()..(S.Context.visibilityPending and L(" / видимость изменится после боя") or ""))
+    local status=S.Context:Status()..(S.Context.visibilityPending and L(" / видимость изменится после боя") or "")
+    if status~=self.headerStatus then self.headerStatus=status;self.settingsStatus:SetText(status) end
+end
+function P:Sync()
+    if not self.settings then return end
+    self:SyncLanguage()
+    self:SyncHome()
+    self:SyncHeader()
+    if self.storage and self.storage:IsShown() then self:SyncStorage() end
+    self:SyncAlerts()
+    local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
     self.observation:SetCaption(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))
     self.observation:SetActive(S.db.enabled)
     self.rangeStatus:SetText(L("Дальность: ")..mode..L(". Реальный предел задаёт клиент. Видимая модель без доступного источника данных не попадёт в список автоматически."))
@@ -771,7 +952,7 @@ function P:Sync()
     self.recollectionStatus:SetText(L("Твоих записей: ")..#recollections..L(". Добавить: досье / Мои записи."))
     self.retentionControl:Sync(S.db.retention or 60)
     self.retentionMinute:SetActive(S.db.retention==60)
-    self:UpdateArchiveStatus()
+    if self.activeTab=="data" then self:UpdateArchiveStatus() end
     self:UpdateSocialStatus()
     self.combatCompact:SetCaption(S.LayoutValue("combatCompact") and L("Бой: компактный") or L("Бой: полный"));self.combatCompact:SetActive(S.LayoutValue("combatCompact"))
     self.combatStatus:SetText(L("В бою показано строк: ")..S.LayoutValue("combatRows")..L(". Остальные игроки доступны на следующих страницах."))
@@ -977,9 +1158,8 @@ function P:ShowJournal(watchedOnly)
         scroll:SetScrollChild(edit); self.logText=edit
         button(w,L("Встречи"),18,-382,110,function() P:ShowJournal(false) end)
         button(w,L("Чёрный список"),140,-382,110,function() P:ShowJournal(true) end)
-        button(w,L("Очистить журнал"),262,-382,160,function()
-            S.Features.ClearJournal(); P.journalDirty=true; P:RefreshJournal()
-        end)
+        self.clearJournal=button(w,L("Очистить журнал"),262,-382,160,function() P:AskHistory("clear") end)
+        w:SetScript("OnHide",function() if P.historyAction=="clear" then P.historyPrompt:Hide() end end)
         button(w,L("Обновить"),434,-382,168,function()
             P.journalPaused=false;P.logText:ClearFocus();P.journalDirty=true;P:RefreshJournal()
         end)
@@ -1125,12 +1305,36 @@ function P:Banner(heading,name,priority,detail,context)
     return true
 end
 function P:Tick()
+    if self.historyUntil and S.Now()>=self.historyUntil then self.historyPrompt:Hide() end
     if self.banner and self.banner:IsShown() then
         S.AlertCard.Progress(self,S.Now())
         local reading=self.bannerPinnedName and self.bannerOpen:IsMouseOver() and S.Now()<(self.bannerStarted or 0)+12
         if S.Context:Muted() or (not self.bannerPreview and (not S.db.banners or S.db.profile=="silent")) or (not reading and not self.banner.alertDragging and S.Now()>=(self.bannerUntil or 0)) then self.banner:Hide() end
     end
-    if self.settings and self.settings:IsShown() then self:Sync() end
+    -- Commands synchronise controls immediately. Only refresh live values
+    -- here, and never walk a large archive for a hidden counter.
+    local now=S.Now()
+    if self.settings and self.settings:IsShown() then
+        self:SyncHeader()
+        local tab=self.activeTab
+        if tab=="alerts" then
+            if self.activeAlertSection=="guard" then self:SyncGuard()
+            elseif self.activeAlertSection=="history" and S.AlertHistory then S.AlertHistory:Refresh(false) end
+        end
+        if now>=(self.dynamicAt or 0) then
+            self.dynamicAt=now+1
+            if tab=="data" then self:UpdateArchiveStatus()
+            elseif tab=="blacklist" then self:UpdateSocialStatus()
+            elseif tab=="language" then self:SyncLanguage()
+            elseif tab=="alerts" then
+                self:SyncAlerts()
+                self.snooze:SetActive(S.Context.snoozeUntil and now<S.Context.snoozeUntil or false)
+                self.soundStatus:SetText(self:GetPreviewFeedback("sound") or (L("Пауза между звуками: ")..S.db.soundGap..L(" с. Защита от частых повторений.")))
+            end
+        end
+    elseif self.storage and self.storage:IsShown() and now>=(self.storageAt or 0) then
+        self.storageAt=now+1;self:SyncStorage()
+    end
     self:RefreshJournal()
     self:UpdateDiagnosis(false)
 end

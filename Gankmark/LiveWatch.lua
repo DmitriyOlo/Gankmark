@@ -32,20 +32,18 @@ local function bounds(r)
     if (hi==math.huge or S.Number(hi)) and hi>lo then return lo,hi,false end
 end
 local function candidate(r,risks,now)
-    if type(r)~="table" or S.Public(r.active)~=true or S.Public(r.demo) or S.Public(r.removed) then return end
+    if not S.Features.IsFresh(r,now) then return end
     local target=S.Public(r.targetsMe)==true
     if not target and not risks then return end
-    local name,id=S.Text(r.name),S.Text(r.id)
-    if not S.ValidName(name) or (id and id:sub(1,5)=="name:" and id~="name:"..name) then return end
-    local seen=S.Number(r.lastSeen)
-    if seen and (seen>now or now-seen>1) then return end
+    local name=S.Text(r.name)
+    if not S.ValidName(name) then return end
     local watched=S.Features.IsWatched(r)
     local killer=S.db.warnKnownKillers==true and S.Features.IsKnownKiller(r)
     if not target and not watched and not killer then return end
     local lo,hi,exact=bounds(r)
     local class=S.Text(r.class)
     return {
-        name=name, class=class and #class<17 and class:match("^[A-Z]+$") and class or nil,
+        name=name,guid=S.Text(r.guid),class=class and #class<17 and class:match("^[A-Z]+$") and class or nil,
         target=target, killer=killer, watched=watched,
         rank=(target and 4 or 0)+(killer and 2 or 0)+(watched and 1 or 0),
         band=not hi and 4 or hi<=10 and 1 or hi<=40 and 2 or 3,
@@ -260,6 +258,7 @@ function W:Update(list)
     local data=banner and not panels.bannerPreview and panels.bannerContext
     local item=items[1]
     local attached=total==1 and data and S.Text(data.name)==item.name
+        and (not data.leadGUID or not item.guid or item.guid==data.leadGUID)
     -- The regular card already follows its own range and target status.
     -- Only add a live line when it contributes another fact or the card
     -- has become a snapshot. Hand back to the full row after it closes.

@@ -234,6 +234,12 @@ TargetUnit=function() error("automatic target change is forbidden") end
 local savedStartupRecap=C_DeathRecap
 local startupRecapReads=0
 C_DeathRecap={GetRecapEvents=function() startupRecapReads=startupRecapReads+1;return {} end}
+-- The package suite reuses this client without loading the partial module list.
+if arg and arg[2]=="package" then
+    return {methods=methods,entities=entities,secret=secret,
+        drive=function(value) combat=value;updateDrivers() end,
+        advance=function(delta) now=now+delta;updateDrivers() end}
+end
 local S={}
 for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Statistics.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","AlertCard.lua","Panels.lua","Book.lua","StatisticsUI.lua","Minimap.lua","Core.lua"}) do
     assert(loadfile(base .. "/" .. name))("Gankmark",S)
@@ -496,6 +502,13 @@ S.UI.root.mouseOver=true; S.UI.rows[1].hit.mouseOver=true;S.UI.rows[1].hit.scrip
 entities.nameplate2.distance=3; S.Refresh()
 check(S.UI.rows[1].record.name=="Ближний Разбойник" and click(1)=="/targetexact Ближний Разбойник","hover keeps label and click mapped to original player despite sort")
 check(click(2)=="/targetexact Дальний Маг","other visible rows never duplicate the pinned identity after a resort")
+S.UI:Page(1);S.UI:Page(-1)
+check(S.UI.page==1 and click(1)=="/targetexact Ближний Разбойник","wheel at page boundary never silently switches the pinned player")
+S.UI.rows[1].hit.scripts.OnEnter()
+entities.nameplate1.guid="REPLACEMENT";S.Refresh()
+check(not S.UI.rows[1].record and not S.UI.hoverTooltip and click(1)==nil,"same display name with a different GUID cannot inherit a hovered target")
+entities.nameplate1.guid="A";S.Refresh()
+check(click(1)=="/targetexact Ближний Разбойник","return of the pinned GUID restores the correct target")
 entities.nameplate1=nil;event("NAME_PLATE_UNIT_REMOVED","nameplate1")
 check(not S.UI.rows[1].record.active and click(1)==nil,"hovered departed row is inactive, not rebound")
 S.UI.rows[1].hit.mouseOver=false;S.UI.rows[1].shield.mouseOver=true
@@ -891,7 +904,7 @@ for i=1,260 do S.Features.Log("new",{name="Saved "..i,className="Маг",level=6
 local saved=S.Settings(S.db)
 check(#saved.journal==200 and saved.journal[1].name=="Saved 260","persisted journal bounded and ordered")
 check(saved.journal[1].hp==nil and saved.journal[1].unit==nil and saved.journal[1].at==nil,"saved journal has neither health nor unit handles nor session clock")
-S.Command("remember")
+S.Command("remember off");S.Command("remember confirm")
 check(not S.db.rememberJournal and #S.db.journal==0 and #S.Features.journal==200,"disabling persistence retains current session but removes saved history")
 S.Features.Log("new",{name="Unsaved Event"})
 check(#S.db.journal==0,"subsequent events do not repopulate disabled saved journal")
@@ -1042,7 +1055,7 @@ do
     check(S.Memory.db.serial==serial and #S.Memory.People()==peopleCount,"demo reading and disabled actions cannot write real memory")
     S.Book.demoExit.scripts.OnClick()
     check(not S.Book.demo,"demo exit returns to real archive")
-    S.Command("remember")
+    S.Command("remember off");S.Command("remember confirm")
     check(not S.db.rememberJournal and next(S.db.memory)==nil and #S.Memory.People()==peopleCount,"persistence off clears saved memory but retains session")
     S.Command("remember")
     check(S.db.memory==S.Memory.db and S.db.rememberJournal,"persistence on reconnects current session archive")
@@ -1188,6 +1201,7 @@ do
     S.Detection.Discover();S.UI.page=1;S.Refresh()
     check(S.UI.threat:IsShown() and not S.UI.threatFiltered:IsShown() and S.UI.hiddenThreatCount==2,"hidden active threats have one visible count control")
     check(S.UI.threatChoice.name=="Roster7 Enemy","target-you threat takes priority over a nearer marked enemy")
+    check(S.UI.footer.text=="1/3   Выбрал тебя целью / Roster7 Enemy","first page identifies the hidden priority player and live reason without hovering")
     check(S.UI.rows[1].record.name=="Roster1 Enemy" and S.UI.rows[3].record.name=="Roster3 Enemy","threat affordance never reorders nearest-first roster")
     local priorClick=S.lastClick
     check(S.UI:JumpToThreat() and S.UI.page==3 and S.UI.rows[1].record.name=="Roster7 Enemy","manual threat jump opens correct nearest-sort page")
@@ -1215,6 +1229,9 @@ do
     entities.nameplate7=enemy("ROSTER7","Roster7","Enemy");entities.nameplate7.exactDistance=70;entities.nameplate7.targetsMe=true
     S.Refresh();S.UI.threat.scripts.OnEnter()
     check(S.UI.threat.threatIdentity.name=="Roster7 Enemy","tooltip holds advertised identity while hovered")
+    entities.nameplate7.guid="REPLACED7";S.Refresh()
+    check(not S.UI:JumpToThreat(S.UI.threat.threatIdentity) and S.UI.page==1,"threat shortcut rejects a replacement GUID with the same displayed name")
+    entities.nameplate7.guid="ROSTER7";S.Refresh()
     entities.nameplate7.exactDistance=42
     S.UI.threat.scripts.OnClick()
     check(S.UI.page==2,"click resolves latest sorted position rather than stale cached page")
@@ -1240,6 +1257,7 @@ do
     S.UI.threat.scripts.OnLeave();entities.nameplate7.targetsMe=true;S.Refresh();S.UI.threat.scripts.OnEnter()
     entities.nameplate7.targetsMe=false;S.Refresh()
     local changedTip=table.concat(GameTooltip.lines or {},"\n")
+    check(not S.UI.footer.text:find("Tip",1,true),"expired pinned shortcut cannot advertise a replacement as its destination")
     local changed=changedTip:find("Переход недоступен",1,true) and not changedTip:find("Показать в списке:",1,true)
     entities.nameplate7=nil;S.Refresh()
     local vanishedTip=table.concat(GameTooltip.lines or {},"\n")
@@ -1437,12 +1455,14 @@ do
     S.db.watchlist["Marked Player"]=true;S.Detection.Discover();S.Refresh()
     check(S.UI.threatChoice.name==killer and S.UI.hiddenThreatCount==2 and click(1)=="/targetexact Nearby Player",
         "hidden verified killer outranks a nearer manual mark without reordering visible rows")
+    check(S.UI.footer.text:find("Раньше убивал тебя / "..killer,1,true),"off-page risk summary distinguishes past death from a current attack")
     S.UI.threat.scripts.OnEnter()
     check(tipText():find("Раньше убивал тебя",1,true) and tipText():find("не подтверждение новой атаки",1,true),
         "hidden risk tooltip identifies personal history without claiming an attack")
     S.UI.threat.scripts.OnLeave()
     entities.nameplate1=nil;S.Refresh()
     check(S.UI.threatChoice.name=="Marked Player" and S.UI.hiddenThreatCount==1,"lost observations no longer rank as current threats")
+    check(S.UI.footer.text:find("В чёрном списке / Marked Player",1,true),"off-page summary immediately replaces a departed player with the manual mark")
 
     -- Leave the surrounding suite's globals, saved data and model untouched.
     C_DeathRecap=savedRecap;S.db=savedDB;S.blockedActions=savedBlocked
@@ -1949,6 +1969,17 @@ do
         and U.threatChoice.name=="Другой Игрок","near the bottom, auto-fit keeps the hovered target still and signals the offscreen arrival")
     U.rows[1].hit.mouseOver=false;U.root.mouseOver=false;S.Refresh()
     check(U.visibleSlots==2 and U.root:GetTop()>originalTop and not U.threatChoice,"leaving the edge roster releases deferred upward growth")
+    U.headerArea.mouseOver=true;U.root.mouseOver=true
+    entities.nameplate5=enemy("Player-Edge-Manual","Пятый","Игрок");entities.nameplate5.targetsMe=true
+    event("NAME_PLATE_UNIT_ADDED","nameplate5")
+    check(U.visibleSlots==2 and U.threatChoice and U.threatChoice.name=="Пятый Игрок","threat below edge stays available from the shortcut while the pointer holds the header")
+    local refresh,scans=S.Refresh,0
+    S.Refresh=function() scans=scans+1;return refresh() end
+    local jumped=U:JumpToThreat()
+    S.Refresh=refresh
+    check(jumped and scans==1 and U.visibleSlots==3 and U.rows[3].record.name=="Пятый Игрок"
+        and click(3)=="/targetexact Пятый Игрок" and not U.threatChoice,"explicit threat navigation reveals the requested row in one scan at the bottom edge")
+    U.headerArea.mouseOver=false;U.root.mouseOver=false
     S.db.autoHeight=false
     UIParent.GetCenter=previousCenter;S.db.x=beforeX;S.db.y=beforeY;S.db.scale=beforeScale;U:Layout();S.Refresh()
     combat=true;event("PLAYER_REGEN_DISABLED")

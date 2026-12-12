@@ -151,8 +151,11 @@ local function recollectionIndex(preferences)
     for _,entry in ipairs(index.all) do
         local list=index.byName[entry.name] or {};index.byName[entry.name]=list
         list[#list+1]=entry
-        index.text[entry.name]=(index.text[entry.name] or "").."\n"..entry.text.." "..(location(entry.zone,entry.subZone) or "")
+        local parts=index.text[entry.name] or {}
+        parts[#parts+1]=entry.text.." "..(location(entry.zone,entry.subZone) or "")
+        index.text[entry.name]=parts
     end
+    for name,parts in pairs(index.text) do index.text[name]=table.concat(parts,"\n") end
     recollectionCache=index
     return index
 end
@@ -282,7 +285,7 @@ local function evict(db,name)
     -- the current archive can end this session's encounter for that identity.
     if db==M.db then M.runtime[name]=nil end
 end
-local function trim(db,now,preferences)
+local function trim(db,now,preferences,evicted)
     local cap=limits(preferences);local ttl=cap.days*86400
     local protected={};local total=0
     local function keep(name)
@@ -309,13 +312,17 @@ local function trim(db,now,preferences)
             evict(db,ordinary[i].name);removed.peopleRemoved=removed.peopleRemoved+1
         end
     end
-    local kept={}
-    for _,e in ipairs(db.events) do
-        if db.people[e.name] and not reached(#kept,cap.events)
-            and (ttl==0 or not now or not e.at or now<e.at or now-e.at<=ttl or keep(e.name)) then kept[#kept+1]=e
-        else removed.eventsRemoved=removed.eventsRemoved+1 end
+    -- Apply the event cap only after eliminating expired and orphaned
+    -- entries. A departing player's rows must not consume another slot.
+    if evicted or removed.peopleRemoved>0 or ttl>0 or (cap.events>0 and #db.events>cap.events) then
+        local kept={}
+        for _,e in ipairs(db.events) do
+            if db.people[e.name] and not reached(#kept,cap.events)
+                and (ttl==0 or not now or not e.at or now<e.at or now-e.at<=ttl or keep(e.name)) then kept[#kept+1]=e
+            else removed.eventsRemoved=removed.eventsRemoved+1 end
+        end
+        if removed.eventsRemoved>0 then db.events=kept end
     end
-    if removed.eventsRemoved>0 then db.events=kept end
     removed.requiresConfirmation=removed.peopleRemoved>0 or removed.eventsRemoved>0 or removed.zonesRemoved>0
     return removed.requiresConfirmation,removed
 end
@@ -369,7 +376,9 @@ function M.Sanitize(input,preferences)
     return out
 end
 
+local blockedPool
 function M.Initialize()
+    blockedPool=nil
     authoredSource=nil;authoredStore();M.recollectionRevision=M.recollectionRevision+1
     M.db=M.Sanitize(S.db.rememberJournal~=false and S.db.memory or nil)
     M.data=M.db;S.db.memory=S.db.rememberJournal~=false and M.db or {}
@@ -390,9 +399,9 @@ local function addEvent(kind,p,at,zone,action,sub,position,batch)
     local e=mapPosition({seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,subZone=subZone(zone,sub),stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action},position)
     p.lastSeq=e.seq
     if batch then batch[#batch+1]=e;return e end
+    -- Single additions (note, watch, attack, stealth) are pruned by
+    -- their caller after profile membership has been finalized.
     table.insert(db.events,1,e)
-    local maximum=limits().events
-    while maximum>0 and #db.events>maximum do table.remove(db.events) end
     return e
 end
 -- The model may discover a whole raid in one refresh. Move the retained
@@ -480,6 +489,23 @@ local function rememberZone(p,zone,sub)
     return true
 end
 
+-- A fully protected archive cannot admit ordinary newcomers. Cache only
+-- this negative result, never a list of possible victims. A changed roster,
+-- archive or social record invalidates it. Manual notes and marks can be
+-- edited directly, so verify their exact values before reusing a refusal.
+local function stillBlocked(db,cap)
+    local hit=blockedPool
+    if not hit then return false end
+    blockedPool=nil
+    if hit.db~=db or hit.cap~=cap or hit.revision~=M.revision or hit.live~=M.liveRevision
+        or hit.relations~=S.db.relations or hit.recollections~=S.db.recollections then return false end
+    local notes,watch=S.db.notes or {},S.db.watchlist or {}
+    for name,value in pairs(hit.notes) do if S.Text(notes[name])~=value then return false end end
+    for name in pairs(hit.watch) do if S.Public(watch[name])~=true then return false end end
+    blockedPool=hit
+    return true
+end
+
 function M.Update(records)
     local db=ensure();records=object(records) or {}
     local now,mono=wallNow(),S.Now();local changed=false;local needsPrune=false
@@ -507,6 +533,16 @@ function M.Update(records)
         while victim and protectedName(victim.name) do
             inactive[#inactive]=nil;victim=inactive[#inactive]
         end
+        if not victim and not blockedPool and not changed then
+            local pool={db=db,cap=cap.people,size=size,revision=M.revision,live=M.liveRevision,
+                relations=S.db.relations,recollections=S.db.recollections,notes={},watch={}}
+            for name in pairs(db.people) do
+                local note=field(S.db.notes,name)
+                if S.Text(note) then pool.notes[name]=note end
+                if field(S.db.watchlist,name)==true then pool.watch[name]=true end
+            end
+            blockedPool=pool
+        end
         -- A personally marked newcomer may also displace an ordinary live
         -- record. Recheck this much smaller set because a profile earlier
         -- in the same scan may just have received a new sequence number.
@@ -523,7 +559,13 @@ function M.Update(records)
     end
     local function admit(name)
         if db.people[name] then return db.people[name] end
-        if cap.people>0 and not size then size=0;for _ in pairs(db.people) do size=size+1 end end
+        if cap.people>0 and not size then
+            if stillBlocked(db,cap.people) then
+                size=blockedPool.size;inactive={}
+            else
+                size=0;for _ in pairs(db.people) do size=size+1 end
+            end
+        end
         if cap.people>0 and size>=cap.people then
             local victim=oldest(protectedName(name))
             if not victim then return nil end
@@ -539,6 +581,7 @@ function M.Update(records)
             seen[name]=true
             local p=admit(name)
             if not p then
+                r.previousEncounterAt=nil;r.previousEncounterZone=nil;r.previousEncounterSubZone=nil
                 r.familiar=false;r.encounters=0;r.memoryFull=true
             else
             r.memoryFull=nil;r.previousEncounterAt=nil;r.previousEncounterZone=nil;r.previousEncounterSubZone=nil
@@ -574,9 +617,10 @@ function M.Update(records)
             end
         end
     end
-    prependBatch(db.events,batch,cap.events)
-    if needsPrune or mono>=M.nextPrune then
-        if trim(db,now) then changed=true end
+    local pruning=needsPrune or mono>=M.nextPrune
+    prependBatch(db.events,batch,pruning and 0 or cap.events)
+    if pruning then
+        if trim(db,now,nil,needsPrune) then changed=true end
         M.nextPrune=mono+60
     end
     if changed then M.revision=M.revision+1 end
@@ -724,7 +768,7 @@ local function storagePreferences(values)
     end
     return preferences
 end
-local function storagePreview(preferences)
+local function storagePreview(preferences,now)
     -- A shallow profile copy with independent zone lists is enough: pruning
     -- only removes map/array entries, never changes event or authored contents.
     local source=object(M.db) or object(field(object(S.db),"memory")) or {}
@@ -735,18 +779,19 @@ local function storagePreview(preferences)
         copy.people[name]=p
     end
     for i,event in ipairs(object(field(source,"events")) or {}) do copy.events[i]=event end
-    local _,preview=trim(copy,wallNow(),preferences)
+    local _,preview=trim(copy,now,preferences)
     return preview
 end
 function M.PreviewStorageLimits(values)
     local preferences,message=storagePreferences(values)
     if not preferences then return {peopleRemoved=0,eventsRemoved=0,zonesRemoved=0,requiresConfirmation=false,invalid=true,message=message} end
-    return storagePreview(preferences)
+    return storagePreview(preferences,wallNow())
 end
 function M.ApplyStorageLimits(values,confirmed)
     local preferences,message=storagePreferences(values)
     if not preferences then return false,message end
-    local preview=storagePreview(preferences)
+    local now=wallNow()
+    local preview=storagePreview(preferences,now)
     if preview.requiresConfirmation and confirmed~=true then
         return false,L("Сокращение архива удалит старые наблюдения. Подтверди применение."),preview
     end
@@ -754,7 +799,7 @@ function M.ApplyStorageLimits(values,confirmed)
     -- deletion preview have passed. Personal records use admission-only caps.
     for _,key in pairs(S.STORAGE_KEYS) do S.db[key]=preferences[key] end
     if M.db then
-        trim(M.db,wallNow(),S.db)
+        trim(M.db,now,S.db)
         M.revision=M.revision+1
     else M.Initialize() end
     M.nextPrune=S.Now()+60
@@ -767,6 +812,7 @@ function M.SetPersistence(enabled)
     M.revision=M.revision+1
 end
 function M.Clear()
+    blockedPool=nil
     M.db={schema=1,people={},events={},serial=0};M.data=M.db;M.runtime={};M.live={};M.liveRevision=M.liveRevision+1
     S.db.memory=S.db.rememberJournal~=false and M.db or {}
     M.nextPrune=0;M.revision=M.revision+1
@@ -834,7 +880,7 @@ function M.Attack(name,evidence)
     end
     local e=addEvent("attack",p,epoch(field(evidence,"at")),clean(field(evidence,"zone"),100),nil,field(evidence,"subZone"))
     e.event=event;e.spell=clean(field(evidence,"spell"),100)
-    trim(db,wallNow());M.revision=M.revision+1
+    trim(db,wallNow(),nil,true);M.revision=M.revision+1
     return true
 end
 function M.RecordStealth(record,stealthKind,spellID)

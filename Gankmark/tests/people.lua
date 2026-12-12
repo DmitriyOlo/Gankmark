@@ -122,6 +122,26 @@ check(accepted==1 and not P.cooldown["Full Name"],"priority suppression consumes
 P.Observe({}, {},2310);P.Observe({"target"},{},2332)
 check(accepted==2,"a later genuine reappearance can remind after a declined warning")
 P.SetReminder("Full Name",false)
+do
+    local group,tokens=nil,{}
+    local previous=S.Alert
+    S.Alert=function(...) group=select(6,...);return true end
+    for i=1,7 do
+        local u="party"..(i+8);tokens[#tokens+1]=u
+        units[u]={name="Group "..i,guid="Player-1-G"..i,friendly=true,visible=true}
+        P.SetReminder("Group "..i,true)
+    end
+    P.Observe({},tokens,2600)
+    check(group and group.cohortCount==7 and #group.others==5 and group.others[1].name=="Group 2" and group.others[5].kind=="friendly","group alert carries exact additional reminder identities")
+    check(P.cooldown["Group 6"] and not P.cooldown["Group 7"],"unlisted identities retain their next reminder")
+    P.Observe({}, {},2620)
+    S.Alerts={IsDuplicate=function(_,category,name) return category=="friendly" and name=="Group 1" end}
+    P.Observe({},tokens,3050)
+    check(group.name=="Group 2" and group.cohortCount==6 and group.others[5].name=="Group 7","duplicate reminder cannot shadow the rest of a group")
+    S.Alerts=nil
+    for i=1,7 do P.SetReminder("Group "..i,false) end
+    S.Alert=previous
+end
 
 -- Minimap information is independent from filtered presentation and snapshots.
 assert(loadfile(base.."/Minimap.lua"))("Gankmark",S)
@@ -161,6 +181,19 @@ UISpecialFrames={}
 S.Panels={RegisterPrimaryWindow=function(_,frame) registeredFrame=frame end,ActivatePrimaryWindow=function(_,frame) primary=frame end}
 S.db.enabled=true
 check(P.Open("Full Name") and P.frame.shown and registeredFrame==P.frame and primary==P.frame,"player panel participates in main-panel exclusivity")
+do
+    local view={mode="dossier",selected="Full Name"};local resumed
+    S.Book.ResumeOrigin=function(_,v) resumed=v end
+    P.Open("Full Name",view);P.dossierButton.scripts.OnClick()
+    check(resumed==view,"player panel restores original dossier")
+    resumed=nil;P.Open("Other Name",view);P.dossierButton.scripts.OnClick()
+    check(not resumed and captured=="Other Name","stale origin never overrides a different name")
+    local old=units.target;units.target=nil
+    S.Book.mode="dossier";S.Book.selected="Full Name";S.Book.root={IsShown=function() return false end}
+    check(not P.Open() and P.name=="Other Name","closed dossiers cannot silently target an old identity")
+    units.target=old
+    P.Open("Full Name")
+end
 check(P.nameLabel.text=="Full Name" and P.reminder.text.text=="Friendly-player reminders: off","panel displays captured full identity and translated preference state")
 P.reminder.scripts.OnClick()
 check(S.db.peoplePrefs["Full Name"].remind==true and P.reminder.text.text=="Friendly-player reminders: on","panel reminder control is explicit and immediately reflected")

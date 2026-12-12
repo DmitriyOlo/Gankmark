@@ -6,9 +6,21 @@ function Health.Sample(record, unit)
     record.displayHP, record.hasHP = S.DisplayNumber(UnitHealth, unit)
     record.displayMax, record.hasMax = S.DisplayNumber(UnitHealthMax, unit)
     record.hp, record.maxHP = S.Number(record.displayHP), S.Number(record.displayMax)
-    record.hasPercent = false
+    -- Health and maximum can be refreshed on different client frames.
+    -- Discard inconsistent public bounds. Never calculate with secret data.
+    if record.hp and record.hp<0 then
+        record.hp,record.displayHP,record.hasHP=nil,nil,false
+    end
+    if record.maxHP and (record.maxHP<=0 or (record.hp and record.hp>record.maxHP)) then
+        record.maxHP,record.displayMax,record.hasMax=nil,nil,false
+    end
+    record.displayPercent,record.hasPercent = nil,false
     if type(UnitHealthPercent) == "function" and CurveConstants and CurveConstants.ScaleTo100 then
         record.displayPercent, record.hasPercent = S.DisplayNumber(UnitHealthPercent, unit, true, CurveConstants.ScaleTo100)
+        local percent=S.Number(record.displayPercent)
+        if percent and (percent<0 or percent>100) then
+            record.displayPercent,record.hasPercent=nil,false
+        end
     end
     if not record.hasPercent and record.hp and record.maxHP and record.maxHP > 0 then
         record.displayPercent, record.hasPercent = record.hp / record.maxHP * 100, true

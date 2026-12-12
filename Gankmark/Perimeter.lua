@@ -11,8 +11,8 @@ function P:Reset()
     self.lastScan=nil
 end
 
-local function sample(r,radius)
-    if S.Public(r.active)~=true or S.Public(r.demo) or S.Public(r.removed)
+local function sample(r,radius,now)
+    if not S.Features.IsFresh(r,now)
         or S.Public(r.rangeConflict) or not S.ValidName(r.name)
         or S.Text(r.id)~="name:"..r.name then return end
     local lo=S.Number(r.rangeLo)
@@ -43,7 +43,7 @@ function P:Scan(list)
         -- Avoid unit and clock queries for the common case of an ordinary player.
         local name=S.Text(r.name)
         if name and (S.Features.IsWatched(r) or S.Features.IsKnownKiller(r)) then
-            local state=sample(r,radius)
+            local state=sample(r,radius,now)
             local track=self.tracks[name]
             local guid=S.Text(r.guid)
             if track and (track.guid~=guid or now-track.outside>4) then

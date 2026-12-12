@@ -54,7 +54,7 @@ check(P.settings:IsVisible() and P.activeTab=="alerts" and P.activeAlertSection=
 check(H.emptyTitle:IsVisible() and H.emptyTitle.text=="No alerts this session","empty state uses the saved locale")
 check(not H.rows[1]:IsVisible() and not H.next:IsVisible() and not H.prev:IsVisible(),"empty view has no active row or pager")
 local second={name="Same Two",level=55,classFile="ROGUE",kind="new",knownKiller={count=3},rangeText="20 yd",note="private"}
-local first={name="Same One",kind="target",classFile="MAGE",targetsMe=true,level=59,note="private",id="guid",others={
+local first={name="Same One",kind="target",rangeText="10-30",classFile="MAGE",targetsMe=true,level=59,note="private",id="guid",others={
     {name=second.name,kind=second.kind,context=second},
     {name="Same One",context={name="Same One"}},
     {name="Malformed",context={name="Different"}},
@@ -78,6 +78,7 @@ check(H.refresh.caption=="Refresh +3" and H.emptyTitle:IsVisible(),"new entries 
 click(H.refresh)
 check(H.rows[1].title.text=="Same One" and H.rows[1].clock.text=="06:03" and H.rows[1].icon.atlas=="classicon-mage","localized list includes local clock and class atlas")
 check(H.rows[2].classFallback.alpha==1 and contains(H.rows[2].info.text,"Killed you before (3)") and contains(H.rows[2].info.text,"Rogue 55"),"class fallback, level and killer fact")
+check(contains(H.rows[1].info.text,"10-30 yd") and not contains(H.rows[2].info.text,"yd yd"),"bounded intervals include a localized unit exactly once")
 check(H.rows[3].info.text=="Repeat encounter","ordinary companion is not marked dangerous")
 local before=lookups
 for i=1,20 do P:SyncAlerts() end

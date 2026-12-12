@@ -180,4 +180,25 @@ check(#historical==127 and historical[1].mapX==.1,"selection and summaries never
 M.db.events={historical[3]}
 local pruned=H.Build({period="all",now=now})
 check(pruned.total==1 and #pruned.maps==0 and #pruned.unlocatedGroups==1,"map follows actual retained events rather than reconstructing pruned history")
+M.db.events={
+    {kind="encounter",name="Same",seq=9,at=now-2},
+    {kind="encounter",name="Same",seq=9,at=now-1,mapID=1,mapX=.5,mapY=.5},
+    {kind="encounter",name="Same",seq=9,at=now+1},
+    {kind="encounter",name="Demo",seq=10,demo=true,at=now},
+    {kind="encounter",name="Legacy",seq=0,at=now-1},
+    {kind="encounter",name="Legacy",seq=0,at=now-1},
+}
+local repaired=H.Build({period="all",now=now})
+check(repaired.total==3 and repaired.located==1 and repaired.excludedFuture==1,"map accepts latest eligible copy per person and sequence, excludes demos")
+check(H.Select(repaired,{mapID=false,search="Legacy"}).count==2,"two legacy observations without sequence do not collapse into one")
+check(H.Select(repaired,{search="Demo"}).count==0,"demo records cannot leak into personal history")
+local pair={
+    {kind="encounter",name="One",id="a",at=now,mapID=1,mapX=.4999,mapY=.4999},
+    {kind="death",name="Two",id="b",at=now-1,mapID=1,mapX=.5001,mapY=.5001},
+}
+local close=H.Cluster(pair,1,64,510,340)
+check(close.shown==1 and close.total==2 and close.pins[1].kind=="mixed","two overlapping badges across a cell edge stay reachable together")
+check(close.pins[1].x==.4999 and close.pins[1].players==2,"merged markers retain the newest real position and distinct players")
+pair[2].mapX=.8
+check(H.Cluster(pair,1,64,510,340).shown==2,"separate badges remain separate")
 print("map: "..checks.." checks passed")

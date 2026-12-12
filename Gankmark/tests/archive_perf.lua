@@ -124,4 +124,84 @@ advance(120)
 M.Update({player(1),player(2)})
 check(M.db.people["Name 1"].encounters==2 and M.db.people["Name 2"].encounters==2,"both stale and missing transitions restart after a real gap")
 
+-- A newer but departed name can be evicted while the oldest name is
+-- still on screen. Evicting its events must precede applying the event cap.
+reset({archivePeople=3,archiveEvents=3})
+M.Update({player(1),player(2),player(3)});advance(1)
+M.Update({player(1),player(2),player(4)})
+check(#M.db.events==3 and #M.Timeline("Name 1")==1 and #M.Timeline("Name 3")==0,
+    "preserve the oldest live name when an inactive profile is replaced")
+check(M.db.events[1].seq==4 and M.db.events[2].seq==2 and M.db.events[3].seq==1,"pruned gaps do not reorder the archive")
+check(#M.Sanitize(M.db).events==3,"retained evidence survives an update and reload")
+
+-- Single additions must follow the same rule as scan batches.
+reset({archivePeople=2,archiveEvents=2})
+M.Update({player(1),player(2)});M.Update({player(1)})
+check(M.Attack("Attacker",{event="SWING_DAMAGE",at=wall}),"admit a new attack")
+check(#M.db.events==2 and #M.Timeline("Name 2")==0 and #M.Timeline("Name 1")==1,
+    "a new attack cannot displace an unrelated live encounter along with the departed name")
+reset({archivePeople=1,archiveEvents=1})
+S.db.notes["Name 1"]="Personal"
+M.Update({player(1)})
+M.Mark("unwatch","Name 2")
+check(#M.Timeline("Name 1")==1 and #M.Timeline("Name 2")==0,"a rejected mark cannot consume an event slot")
+
+-- One ordinary newcomer must not sort a fully protected archive 5 times
+-- per second. Releasing any single protection still admits it next scan.
+for _,kind in ipairs({"note","watch","relation","memory"}) do
+    reset({archivePeople=20})
+    local held={}
+    for i=1,20 do
+        held[i]=player(i)
+        S.db.notes[held[i].name]="Protected"
+    end
+    local name=held[1].name
+    S.db.notes[name]=nil
+    local entry
+    if kind=="watch" then S.db.watchlist[name]=true
+    elseif kind=="relation" then assert(S.Relations.Set(name,"favorite",true))
+    elseif kind=="memory" then entry=assert(M.SaveRecollection(name,"Personal text"))
+    else S.db.notes[name]="Authored" end
+    M.Update(held)
+    local other=player(21)
+    other.previousEncounterZone="Obsolete"
+    M.Update({other})
+    check(other.memoryFull and not other.previousEncounterZone,"failed admission clears stale context")
+    local savedSort,sorts=table.sort,0
+    table.sort=function(t,...) if #t>=20 then sorts=sorts+1 end;return savedSort(t,...) end
+    for i=1,5 do M.Update({other}) end
+    table.sort=savedSort
+    check(sorts==0 and other.memoryFull,"repeated blocked admission does not sort the archive "..kind)
+    if kind=="watch" then S.db.watchlist[name]=nil
+    elseif kind=="relation" then assert(S.Relations.Set(name,"favorite",false))
+    elseif kind=="memory" then assert(M.DeleteRecollection(entry.id))
+    else S.db.notes[name]=nil end
+    M.Update({other})
+    check(not other.memoryFull and not M.db.people[name],"removing protection releases a slot "..kind)
+end
+reset({archivePeople=1})
+M.Update({player(1)})
+local live=player(2)
+M.Update({player(1),live});M.Update({player(1),live})
+check(live.memoryFull,"all active ordinary players are protected against another ordinary newcomer")
+S.db.watchlist[live.name]=true
+M.Update({player(1),live})
+check(not live.memoryFull and M.db.people[live.name],"an important newcomer can still displace a live ordinary name")
+reset({archivePeople=1})
+M.Update({player(1),live});M.Update({player(1),live})
+M.Update({live})
+check(not live.memoryFull,"when an occupant leaves, a blocked newcomer is admitted immediately")
+
+-- Applying age limits at exactly the cutoff must use the same clock for
+-- the deletion preview and for the actual retention operation.
+reset()
+M.Update({player(1)})
+advance(86400)
+local clock=GetServerTime
+GetServerTime=function() local now=wall;wall=wall+1;return now end
+local changed,_,planned=M.ApplyStorageLimits({days=1})
+GetServerTime=clock
+check(changed and not planned.requiresConfirmation and M.db.people["Name 1"] and #M.db.events==1,
+    "no hidden extra age expiry between preview and apply")
+
 print("PASS archive performance: "..checks.." assertions")

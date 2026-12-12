@@ -53,7 +53,10 @@ function UI:DegradeObservation()
     end
     if self.subtitle then self.subtitle:SetText(L("Обновление недоступно")) end
     if self.rangeHeader then self.rangeHeader:Hide() end
-    if self.footer then self.footer:SetText(L("Повтор автоматически / Меню > Диагностика")) end
+    if self.footer then
+        self.footer:SetTextColor(unpack(UI.palette.muted))
+        self.footer:SetText(L("Повтор автоматически / Меню > Диагностика"))
+    end
 end
 function UI:PageSize() return S.Combat() and self.driverReady and S.db.combatRows or S.db.rows end
 function UI:ViewRecords(records)
@@ -69,28 +72,52 @@ function UI:ViewRecords(records)
     else shown=records end
     return S.Features.Filter(shown)
 end
+-- Resolve explicit navigation against the same fresh scan used to paint it.
+-- Scrolling past either end must never release the identity under the pointer.
 function UI:Page(delta)
-    self:HideTooltip();self.frozen=nil;self.skipFreeze=true
-    self.page=math.max(1,self.page+delta);S.Refresh()
+    self:HideTooltip()
+    self.navigation={delta=delta}
+    S.Refresh()
+    self.navigation=nil
+end
+local function identity(r)
+    return {id=r.id,name=r.name,guid=S.Text(r.guid)}
+end
+local function matches(pin,r)
+    if not pin or not r or pin.id~=r.id or pin.name~=r.name then return false end
+    local guid=S.Text(r.guid)
+    if pin.guid and guid and pin.guid~=guid then return false end
+    pin.guid=pin.guid or guid
+    return true
 end
 local function threatPriority(r)
     if not r or not r.active or r.demo or not S.ValidName(r.name) then return 0 end
     return r.targetsMe and 3 or (S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) and 2 or (S.Features.IsWatched(r) and 1 or 0))
 end
+local function threatReason(priority)
+    if priority==3 then return L("Выбрал тебя целью") end
+    if priority==2 then return L("Раньше убивал тебя") end
+    return L("В чёрном списке")
+end
+local function threatTint(priority)
+    if priority==3 then return 1,0.52,0.38 end
+    if priority==2 then return 1,0.73,0.39 end
+    return 0.96,0.86,0.57
+end
 function UI:ThreatTooltip(button)
     if not button or not self.threatChoice then return end
-    button.threatIdentity=button.threatIdentity or {id=self.threatChoice.id,name=self.threatChoice.name}
+    button.threatIdentity=button.threatIdentity or identity(self.threatChoice)
     local choice=button.threatIdentity
     GameTooltip:SetOwner(button,"ANCHOR_TOP")
     GameTooltip:SetText(L("Вне показанных строк: ")..(self.hiddenThreatCount or 0),1,0.72,0.38)
     local current
     for _,r in ipairs(self.fullRecords or {}) do
-        if r.id==choice.id and r.name==choice.name then current=r;break end
+        if matches(choice,r) then current=r;break end
     end
     local priority=threatPriority(current)
     if priority>0 then
         GameTooltip:AddLine(L("Показать в списке: ")..choice.name,1,0.9,0.7,true)
-        GameTooltip:AddLine(priority==3 and L("Выбрал тебя целью") or (priority==2 and L("Раньше убивал тебя") or L("В чёрном списке")),1,0.65,0.35,true)
+        GameTooltip:AddLine(threatReason(priority),1,0.65,0.35,true)
         if priority==2 then GameTooltip:AddLine(L("Это напоминание из истории, не подтверждение новой атаки."),0.8,0.77,0.68,true) end
         GameTooltip:AddLine(L("Переход на страницу игрока. Цель не меняется."),0.8,0.77,0.68,true)
         if not S.db.background and S.db.filter~="" then GameTooltip:AddLine(L("Поиск будет очищен, если он скрывает этого игрока."),0.8,0.77,0.68,true) end
@@ -104,30 +131,16 @@ end
 function UI:JumpToThreat(choice)
     choice=choice or self.threatChoice
     if not choice then return false end
-    -- Resolve the exact displayed identity against a new scan. Never substitute
-    -- a different threat if this one vanished while the pointer was on the button.
-    local wantedID,wantedName=choice.id,choice.name
+    local request={threat=identity(choice)}
+    self.navigation=request
     S.Refresh()
-    if not S.db.enabled or S.Context.quiet then return false end
-    local current
-    for _,r in ipairs(self.fullRecords or {}) do
-        if r.id==wantedID and r.name==wantedName and threatPriority(r)>0 then current=r;break end
+    self.navigation=nil
+    return request.shown==true and not self.observationUnavailable
+end
+local function locateThreat(records,choice)
+    for index,r in ipairs(records) do
+        if matches(choice,r) and threatPriority(r)>0 then return index end
     end
-    if not current then return false end
-    local list=self:ViewRecords(self.fullRecords or {})
-    local at
-    for i,r in ipairs(list) do if r.id==wantedID then at=i;break end end
-    if not at then
-        S.db.filter=""
-        list=self:ViewRecords(self.fullRecords or {})
-        for i,r in ipairs(list) do if r.id==wantedID then at=i;break end end
-    end
-    if not at then return false end
-    self:HideTooltip();self.frozen=nil;self.skipFreeze=true
-    self.page=math.max(1,math.ceil(at/self:PageSize()))
-    if GameTooltip:GetOwner()==self.threat or GameTooltip:GetOwner()==self.threatFiltered then GameTooltip:Hide() end
-    S.Refresh()
-    return true
 end
 function UI:UpdateThreatControl(records,demo,filtered)
     local displayed={}
@@ -145,7 +158,7 @@ function UI:UpdateThreatControl(records,demo,filtered)
             end
         end
     end
-    self.hiddenThreatCount=count;self.threatChoice=best and {id=best.id,name=best.name} or nil
+    self.hiddenThreatCount=count;self.threatChoice=best and identity(best) or nil
     local visible=count>0 and (filtered and self.threatFiltered or self.threat) or nil
     for _,button in ipairs({self.threat,self.threatFiltered}) do
         button.label:SetText(L("Угроза: ")..count)
@@ -157,7 +170,18 @@ function UI:UpdateThreatControl(records,demo,filtered)
     end
     self.subtitle:SetWidth(S.db.width-(filtered and visible and 194 or 110))
     if filtered or visible then self.rangeHeader:Hide() else self.rangeHeader:Show() end
-    if visible and GameTooltip:GetOwner()==visible then self:ThreatTooltip(visible) end
+    if not visible then return end
+    if GameTooltip:GetOwner()==visible then self:ThreatTooltip(visible) end
+    -- The footer and the shortcut must refer to the same person. A pinned
+    -- tooltip can lag behind a priority change or an expired observation.
+    local pin=visible.threatIdentity
+    if pin and not matches(pin,best) then
+        local index=locateThreat(records,pin)
+        best=index and records[index] or nil
+        priority=threatPriority(best)
+    end
+    visible.label:SetTextColor(threatTint(priority))
+    if best and not displayed[best.id] then return best.name,priority end
 end
 -- Only the slot under the pointer is pinned. The shield and the secure button
 -- share its bounds, even if an observation changes state or tooltips are off.
@@ -167,7 +191,8 @@ function UI:HoldRows()
         if row.holder:IsVisible() and (row.hit:IsMouseOver() or row.shield:IsMouseOver()) then
             if not self.frozen or self.frozen.slot~=i then
                 local r=row.record
-                self.frozen={slot=i,id=r and r.id,name=r and r.name}
+                self.frozen=r and identity(r) or {}
+                self.frozen.slot=i
             end
             return
         end
@@ -180,7 +205,7 @@ local function pinnedPage(records,offset,capacity,pin)
     local page,nextSlot={},1
     local last=math.min(offset+capacity,#records)
     for i,r in ipairs(records) do
-        if r.id==pin.id and r.name==pin.name then
+        if matches(pin,r) then
             page[pin.slot]=r
         elseif i>offset and i<=last then
             if nextSlot==pin.slot then nextSlot=nextSlot+1 end
@@ -298,7 +323,8 @@ function UI:Tooltip(row,owner)
     self:HideTooltip()
     if self.observationUnavailable or not row.record or not S.db.enabled or not S.db.tooltips or S.Context.quiet then return end
     owner=owner or row.hit
-    self.hoverTooltip={row=row,id=row.record.id,owner=owner}
+    self.hoverTooltip=identity(row.record)
+    self.hoverTooltip.row,self.hoverTooltip.owner=row,owner
     GameTooltip:SetOwner(owner,"ANCHOR_NONE"); GameTooltip:SetClampedToScreen(true)
     self:DrawTooltip(row)
 end
@@ -307,7 +333,7 @@ function UI:RefreshTooltip()
     -- A spell/item or another addon may have acquired the shared tooltip since OnEnter.
     if GameTooltip:GetOwner()~=hover.owner then self.hoverTooltip=nil; return end
     local r=hover.row.record
-    if not S.db.enabled or not r or r.id~=hover.id or not hover.owner:IsVisible()
+    if not S.db.enabled or not S.db.tooltips or S.Context.quiet or not matches(hover,r) or not hover.owner:IsVisible()
         or not hover.owner:IsMouseOver() or not GameTooltip:IsShown() then
         self:HideTooltip(); return
     end
@@ -724,15 +750,40 @@ function UI:Render(records)
     self.fullRecords=not demo and records or {}
     local background=S.db.background and not demo
     if not demo then records=self:ViewRecords(records) end
+    local request=self.navigation
+    self.navigation=nil
+    local reveal,slot
+    if request and request.threat and not demo and S.db.enabled and not S.Context.quiet then
+        local at=locateThreat(records,request.threat)
+        if not at and not background and S.db.filter~="" and locateThreat(self.fullRecords,request.threat) then
+            S.db.filter=""
+            records=self:ViewRecords(self.fullRecords)
+            at=locateThreat(records,request.threat)
+        end
+        if at then
+            self.page=math.ceil(at/capacity)
+            reveal,slot=true,(at-1)%capacity+1
+            if GameTooltip:GetOwner()==self.threat or GameTooltip:GetOwner()==self.threatFiltered then GameTooltip:Hide() end
+        end
+    end
     self.backgroundThreatCount=background and #records or 0
-    local pages=math.max(1,math.ceil(#records/capacity)); self.page=math.min(pages,self.page)
+    local pages=math.max(1,math.ceil(#records/capacity))
+    self.page=math.min(pages,self.page)
+    if request and request.delta then
+        local nextPage=math.max(1,math.min(pages,self.page+request.delta))
+        reveal=nextPage~=self.page
+        self.page=nextPage
+    end
+    if reveal then self:HideTooltip();self.frozen=nil;self.skipFreeze=true end
     if total>0 and not demo and not self.skipFreeze and S.Read(self.root.IsMouseOver,self.root)==true then self:HoldRows() else self.frozen=nil end
     self.skipFreeze=false
     local offset=(self.page-1)*capacity
     self.lastCount=math.max(0,#records-offset)
     local page,slots
     if self.frozen then page,slots=pinnedPage(records,offset,capacity,self.frozen) end
-    self:Fit(slots or self.lastCount)
+    -- Passive changes stay pinned near the lower edge. Clicking a page or
+    -- threat explicitly requests its rows, even if revealing them grows up.
+    self:Fit(slots or self.lastCount,reveal and not self.dragging)
     self:UpdateCollapse(total,demo)
     local filtered=not demo and not background and S.db.filter~=""
     if filtered then
@@ -793,7 +844,13 @@ function UI:Render(records)
             row.bg:SetColorTexture(0.07,0.06,0.04,0.28); row.rail:SetColorTexture(0,0,0,0); S.Health.Draw(row,nil); row.hpText:SetText(""); row.bar:SetAlpha(0)
         end
     end
-    self:UpdateThreatControl(self.fullRecords,demo,filtered)
+    if slot then
+        local row=self.rows[slot]
+        request.shown=row and row.holder:IsVisible() and not self.collapseParked
+            and not self.collapseRecoveryPending and matches(request.threat,row.record)
+    end
+    local hiddenName,priority=self:UpdateThreatControl(self.fullRecords,demo,filtered)
+    self.footer:SetTextColor(unpack(UI.palette.muted))
     if not S.db.enabled then self.footer:SetText(L("Выключено / /gankmark on"))
     elseif S.Context.quiet then self.footer:SetText(L("БГ: без тревог / скрытие после боя"))
     elseif S.Context:Muted() then self.footer:SetText(S.Context:Status())
@@ -802,9 +859,15 @@ function UI:Render(records)
     elseif S.Click.built<capacity then self.footer:SetText(L("Подготовка кнопок вне боя..."))
     elseif demo then self.footer:SetText(L("Пример / /gankmark test - закрыть"))
     elseif blocked>0 then self.footer:SetText(L("Часть кликов недоступна / /gankmark debug"))
+    elseif hiddenName then
+        local position=pages>1 and self.page.."/"..pages.."   " or ""
+        self.footer:SetText(position..threatReason(priority).." / "..hiddenName)
+        self.footer:SetTextColor(threatTint(priority))
     elseif background then self.footer:SetText(L("Только опасности / ")..self.page..L(" из ")..pages..L(" / Меню: вернуть окно"))
     elseif filtered then self.footer:SetText(L("Фильтр: ")..S.db.filter.." / "..#records..L(" из ")..searchTotal.." / "..self.page.."-"..pages)
-    elseif self.frozen then self.footer:SetText(L("Порядок закреплён / ")..self.page..L(" из ")..pages)
+    elseif self.frozen then
+        local held=self.rows[self.frozen.slot].record
+        self.footer:SetText((held and L("Строка закреплена / ") or L("Уведи курсор со строки / "))..self.page..L(" из ")..pages)
     elseif pages>1 then self.footer:SetText(L("Страница ")..self.page..L(" из ")..pages..L(" / колесо мыши"))
     elseif S.Combat() and self.lastCount<capacity then self.footer:SetText(L("Новые противники появятся здесь"))
     elseif alive==0 and not demo then self.footer:SetText(L("Журнал: встречи и заметки"))

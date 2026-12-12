@@ -129,4 +129,55 @@ S.Memory={Get=function() end,Recollections=function(name) if name=="Beta" then e
 F.Consume({}, {a,b})
 check(#attempts==1 and attempts[1].ok and attempts[1].context.others[1].name=="Beta" and S.Runtime.failures["alert-context"],
     "a secondary archive failure is diagnosed and preserves the live group warning")
+-- Reversing the ranking must not smuggle the blocked identity into a
+-- different player's accepted warning, count or Recent entries.
+reset()
+local repeating,freshTarget=player("Repeat",12,20),player("First",5,15)
+freshTarget.targetsMe=true
+S.db.watchlist.Repeat=true
+F.Consume({event("new",repeating)},{repeating})
+now=102.2
+F.Consume({event("return",repeating,2.1),event("target",freshTarget)},{freshTarget})
+check(#attempts==2 and attempts[2].context.cohortCount==1 and #attempts[2].context.others==0 and attempts[2].display=="First",
+    "a duplicate runner-up is excluded from an accepted card")
+check(H.serial==2 and H.entries[1].name=="First" and not F.cooldown["return:"..repeating.id],
+    "no hidden duplicate or cooldown is created through history")
+now=103.2;F.Consume({event("return",repeating,2.1)},{repeating})
+check(#attempts==3 and attempts[3].ok,"another transition can warn when the original gap ends")
+now=103.3;repeating.targetsMe=true
+local second=player("Second",0,5);second.targetsMe=true
+F.Consume({event("target",second),event("target",repeating)},{repeating,second})
+check(attempts[4].context.cohortCount==2,"watch cooldown cannot silence a new targeting fact")
+
+reset()
+local firstPlayer=player("Ranger",8,15)
+firstPlayer.targetsMe=true
+F.Consume({event("target",firstPlayer)},{firstPlayer})
+local replacement=player("Ranger",8,15)
+replacement.targetsMe=true;replacement.guid="Player-2-OTHER"
+now=100.2
+F.Consume({event("target",replacement)},{replacement})
+check(#attempts==2 and attempts[2].ok and attempts[2].context.kind=="target"
+    and attempts[2].context.leadGUID==replacement.guid,"two public GUIDs can each deliver a target warning under the same name")
+check(H.serial==2 and not H.entries[1].guid and not H.entries[1].leadGUID,"only transient cooldowns use the current GUID")
+now=100.3;replacement.guid=nil
+F.Consume({event("target",replacement)},{replacement})
+check(#attempts==3 and attempts[3].reason=="duplicate" and H.serial==2,"an unreadable GUID cannot bypass grouped delivery cooldowns")
+now=100.4;replacement.guid="Player-2-OTHER"
+F.Consume({event("target",replacement)},{})
+check(#attempts==3 and H.serial==2,"the replacement has its own target cooldown")
+now=100.5;replacement.guid="Player-2-NEXT"
+local lead=player("Lead",0,5);lead.targetsMe=true
+F.Consume({event("target",lead),event("target",replacement)},{lead,replacement})
+check(attempts[4].context.name=="Lead" and attempts[4].context.cohortCount==2
+    and attempts[4].context.others[1].name=="Ranger","secondary cooldowns also distinguish proven replacements")
+
+reset()
+local past=player("History")
+death(past)
+F.Consume({},{past})
+now=102;past.guid="Player-2-REPLACED"
+F.Consume({},{past})
+check(#attempts==1 and F.cooldown["known:History"]==100,"the historical warning gap remains name-based across GUID replacements")
+
 print("PASS group alerts: "..checks.." assertions; Lua 5.1.")

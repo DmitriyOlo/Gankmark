@@ -142,6 +142,11 @@ check(f.scale==1.5 and math.abs(f.x*f.scale-397)<0.001 and f.y*f.scale==-64-114*
 S.Panels.bannerContext.tracking=true;S.Panels.bannerContext.targeted=true
 current.motion=nil;W:Update({current})
 check(not f:IsShown(),"no redundant strip while the card tracks the same single targeter")
+current.guid="Player-1-TWO";S.Panels.bannerContext.leadGUID="Player-1-ONE"
+W:Update({current})
+check(f:IsShown() and first.name:IsVisible() and not first.attached:IsVisible(),
+    "a reused name with a different GUID gets a separate live identity")
+current.guid=nil;S.Panels.bannerContext.leadGUID=nil
 current.motion="in";W:Update({current})
 check(first.attached:IsVisible() and first.motion.text=="CLOSER","movement adds useful information to a live card")
 current.motion=nil;S.Panels.bannerContext.targeted=false;W:Update({current})
