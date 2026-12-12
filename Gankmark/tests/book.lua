@@ -668,6 +668,93 @@ do
     check(B.clearFilters.label.text=="Сброс" and B.tagFilterControl.points.TOPLEFT.x+B.tagFilterControl.w<B.clearFilters.points.TOPLEFT.x,"filter recovery uses a word instead of an ambiguous close icon")
     episodeFeed=savedEpisodes;B.drafts["ux:keep"]=nil;B:ClearFilters()
 end
+-- Exercise real OnHide / OnShow ordering across the three reading panels.
+-- Mix chart and map paths so a one-way link or stale return cannot pass.
+do
+    function methods:Show()
+        local changed=not self.shown;self.shown=true
+        if changed and self.scripts.OnShow then self.scripts.OnShow(self) end
+    end
+    function methods:Hide()
+        local changed=self.shown;self.shown=false
+        if changed and self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
+    function methods:GetFrameLevel() return self.frameLevel or 1 end
+    function methods:SetFrameLevel(level) self.frameLevel=level end
+    function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+    function methods:SetTexture(id) return true end
+    function methods:SetTexCoord() end
+    GetServerTime=function() return wall end
+    C_Map={GetMapInfo=function() return {name="Azshara"} end,
+        GetMapArtLayers=function() return {{layerWidth=256,layerHeight=256,tileWidth=256,tileHeight=256}} end,
+        GetMapArtLayerTextures=function() return {11} end}
+    for _,file in ipairs({"Panels","Map","MapArt","MapUI","Statistics","StatisticsUI"}) do
+        assert(loadfile(base.."/"..file..".lua"))("Gankmark",S)
+    end
+    local V,T=S.MapUI,S.StatisticsUI
+    S.Command=function(command) if command=="map" then V:Open() elseif command=="stats" then T:Open() end end
+    local records={}
+    for i=1,16 do
+        records[i]={name="Scout "..i,at=wall-30-i,seq=i,kind="encounter",class="MAGE",level=55,
+            zone="Azshara",subZone="Camp",mapID=1,mapX=0.1,mapY=0.3}
+    end
+    records[17]={name="Scout 1",at=wall-100,seq=17,kind="encounter",zone="South",subZone="Bridge"}
+    S.Memory.db={events=records}
+    B:Open(nil,false);B:ClearFilters();B:SetSort("alpha")
+    B.search:SetText("Scout");B.search.scripts.OnTextChanged(B.search,true)
+    B.page=2;B:Render();click(B.eventRows[1]);local episode=B.eventRows[1].item.id
+    check(B.expanded[episode] and B.page==2,"navigation starts on a filtered, expanded journal")
+    click(B.tabMap)
+    check(V.frame:IsShown() and not B.root:IsShown() and V.bookOrigin.mode=="journal","map retains only the original reading context")
+    V:SetPeriod("30d");V:SetKind("encounter");V.search:SetText("Scout");V.search.scripts.OnTextChanged(V.search)
+    click(V.pins[1]);click(V.listNext)
+    local picked=V.listRows[6].record
+    click(V.listRows[6])
+    check(B.selected==picked.name and B.back:IsShown() and B.back.label.text=="< К карте" and not V.frame:IsShown(),"map row exposes an exact dossier and return destination")
+    B.search:SetText("missing");B.search.scripts.OnTextChanged(B.search,true)
+    check(B.back:IsShown() and B.reveal:IsShown() and B.reveal.points.TOPLEFT.relative==B.detail,"filtered-out dossier has separate reveal and return actions")
+    click(B.reveal);B:EditRecollection();B.memoryEdit:SetText("draft for the chosen map player")
+    local draftKey=B.memoryKey
+    table.insert(records,1,{name="Scout 16",at=wall-2,seq=18,kind="encounter",zone="Azshara",subZone="Camp",mapID=1,mapX=0.1,mapY=0.3})
+    S.Memory.revision=S.Memory.revision+1
+    click(B.back)
+    check(V.frame:IsShown() and not B.root:IsShown() and not B.memoryEditor:IsShown() and B.drafts[draftKey]=="draft for the chosen map player","return closes editor without dropping the bound session draft")
+    check(V.period=="30d" and V.kind=="encounter" and V.query=="Scout" and V.search.text=="Scout" and V.cluster and V.pins[1].selected and V.page==3 and V.listRows[1].record.id==picked.id,"return rebinds the selected marker and follows the exact event to its new page")
+    click(V.journal)
+    check(B.root:IsShown() and B.mode=="journal" and B.query=="Scout" and B.page==2 and B.sortMode=="alpha" and B.expanded[episode] and not B.panelReturn,"map restores the original journal and its expansion")
+    click(B.tabMap);click(V.unknown);click(V.groupRows[1]);local group=V.groupKey
+    click(V.listRows[1]);click(B.tabMap)
+    check(V.mapID==false and V.groupKey==group and V.listRows[1].record.name=="Scout 1","map tab returns to the selected coordinate-free place")
+    click(V.listRows[1]);click(B.tabJournal)
+    check(B.mode=="journal" and not B.panelReturn and B.expanded[episode],"Encounters skips the explorer and resumes the original journal")
+    B:GoDossier("Scout 2");B:SetSection("recollections");click(B.tabStatistics)
+    check(T.back.label.text=="К досье" and T.root:IsShown() and not B.root:IsShown(),"statistics identifies the source dossier")
+    T:SelectPage("locations");T:SetLocationMode("subzones");T:SetPeriod("all");click(T.zoneRows[1]);click(T.drawerNext)
+    local groupKey,chosen=T.group.key,T.drawerRows[1].personName
+    click(T.drawerRows[1])
+    check(B.selected==chosen and B.back.label.text=="< К статистике" and not T.root:IsShown(),"statistics names open their dossier with a distinct return")
+    click(B.back)
+    check(T.page=="locations" and T.locationMode=="subzones" and T.period=="all" and T.drawer:IsShown() and T.group.key==groupKey and T.drawerPage==2 and T.drawerRows[1].personName==chosen,"statistics restores the same location group, period and people page")
+    click(T.drawerClose);click(T.back)
+    check(B.selected=="Scout 2" and B.section=="recollections" and B.back.label.text=="< К встречам","return restores the dossier section and the earlier journal route")
+    click(B.back);check(B.mode=="journal" and B.expanded[episode],"nested dossier returns to the original expanded journal")
+    click(B.tabStatistics);T:SelectPage("overview");click(T.repeatRows[1])
+    check(B.selected=="Scout 1" or B.selected=="Scout 16","repeat row opens its original named dossier")
+    click(B.tabStatistics)
+    check(T.page=="overview" and not T.drawer:IsShown(),"statistics tab restores the overview without a stale group")
+    T:SelectPage("locations");click(T.zoneRows[1]);click(T.drawerRows[1])
+    for i=1,#records do records[i].subZone="Different place" end
+    S.Memory.revision=S.Memory.revision+1;click(B.back)
+    check(not T.group and not T.drawer:IsShown() and T.page=="locations","removed group cannot silently turn into another place at the same row")
+    click(T.back);click(B.tabMap);V:SelectMap(1);click(V.pins[1]);click(V.listRows[1])
+    table.remove(records,1);S.Memory.revision=S.Memory.revision+1;click(B.back)
+    check(not V.cluster and not V.pins[1].selected and #V.visibleRecords==16,"removed event cannot reselect another record or stale marker")
+    click(V.listRows[1]);click(B.tabStatistics);click(T.repeatRows[1]);click(B.back);click(T.back)
+    check(B.mode=="journal" and B.expanded[episode] and not B.panelReturn,"crossing explorers retains a bounded route to the initial journal")
+    click(B.tabStatistics);T:SelectPage("overview");click(T.repeatRows[1]);click(B.close)
+    B:Toggle();check(not B.panelReturn and not B.back:IsShown(),"explicit close clears transient explorer routes")
+    B:Open(nil,false);B:ClearFilters();B.selected=nil
+end
 people={};events={};episodeFeed={};B.selected=nil;B:Open(nil,false)
 check(B.emptyPeople.text~="" and B.timelineHelp.text~="" and not B.eventRows[1]:IsShown(),"empty archive has helpful states")
 check(B.emptyAction:IsShown() and B.emptyRecovery=="target","a fresh journal offers the explicit current-target contact action")

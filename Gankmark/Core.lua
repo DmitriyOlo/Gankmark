@@ -343,6 +343,7 @@ function S.Command(message)
         elseif value=="minimal" then S.SetLayout({rows=3,width=340,compact=true,combatRows=3,combatCompact=true,autoHeight=true})
         elseif value=="large" then S.SetLayout({rows=8,width=460,compact=false,combatRows=6,combatCompact=false,autoHeight=true})
         else S.Print("/gankmark preset balanced|minimal|large");return end
+    elseif command == "recent" then S.Panels:ShowRecentAlerts();return
     elseif command == "journal" or command == "watchlist" or command == "blacklist" then S.Book:Open(nil,command~="journal"); return
     elseif command == "autoblacklist" then
         if value=="on" or value=="off" then S.Blacklist.SetEnabled(value=="on")
@@ -440,6 +441,7 @@ function S.Command(message)
     elseif command == "debug" then debugReport(); return
     else
         S.Print(L("/gankmark - настройки; range max; retention 60; journal; watchlist; watch Имя; find текст; profile all|danger|silent"))
+        S.Print(L("/gankmark recent - недавние тревоги за этот сеанс"))
         S.Print("on|off; sound on|off; lock; compact; autoheight; opacity 40-100; diagnose; rows 3-8; width 340-520; reset; test; debug; plates restore")
         S.Print(L("bg on|off; snooze 0-120; combatrows 3-8; combatcompact; scale 60-160; note Имя; preset balanced|minimal|large; banners; tooltips; remember"))
         S.Print(L("background on|off — фоновый режим, наблюдаемые угрозы и прежние убийцы; scale 75|100|125 — быстрый размер"))

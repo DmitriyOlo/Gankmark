@@ -147,12 +147,16 @@ function T:Build()
     if S.Panels then S.Panels.windows=S.Panels.windows or {};S.Panels.windows[#S.Panels.windows+1]=root end
     if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,addonName.."Statistics") end
     root:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(root) end end)
-    root:SetScript("OnHide",function() T:HideTooltip();T.group=nil;if T.drawer then T.drawer:Hide() end;root:StopMovingOrSizing() end)
+    root:SetScript("OnHide",function() T:HideTooltip();T.bookOrigin=nil;T.group=nil;if T.drawer then T.drawer:Hide() end;root:StopMovingOrSizing() end)
     local grip=frame(root,0,0,690,61);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function() root:StartMoving() end);grip:SetScript("OnDragStop",function() root:StopMovingOrSizing() end)
     rect(root,8,8,924,1,{0.53,0.39,0.20,0.65},"ARTWORK");rect(root,16,64,908,578,C.paper,"BORDER")
     label(root,"GANKMARK",34,17,210,24,19,C.light);label(root,L("АТЛАС ВСТРЕЧ"),252,23,250,18,12,C.gold)
-    self.back=button(root,L("К журналу"),752,18,112,function() if S.Book then if S.Book.Toggle then S.Book:Toggle() else S.Book:Open(nil,false) end end end,true)
+    self.back=button(root,L("К журналу"),752,18,112,function()
+        if not S.Book then return end
+        if S.Book.ResumeOrigin then S.Book:ResumeOrigin(T.bookOrigin)
+        elseif S.Book.Toggle then S.Book:Toggle() else S.Book:Open(nil,false) end
+    end,true)
     self.close=button(root,"x",880,18,34,function() T:Hide() end,true)
     self.tabs={};self.periodButtons={};self.pages={};self.cards={}
     for i,p in ipairs(pages) do local key=p[1];self.tabs[key]=button(root,L(p[2]),34+(i-1)*222,78,208,function() T:SelectPage(key) end) end
@@ -174,7 +178,7 @@ function T:Build()
     for i=1,5 do
         local b=button(p,"",580,56+(i-1)*33,292,function() end);b.label:SetJustifyH("LEFT");b.label:SetWidth(228)
         b.count=label(b,"",238,6,46,17,12,C.rust);b.count:SetJustifyH("RIGHT")
-        b:SetScript("OnClick",function() if b.person and S.Book then S.Book:Open(b.person.name,false) end end);self.repeatRows[i]=b
+        b:SetScript("OnClick",function() if b.person and S.Book then T:OpenDossier(b.person.name) end end);self.repeatRows[i]=b
     end
     self.repeatEmpty=label(p,L("Повторных встреч пока нет.\nЗдесь появятся знакомые имена."),580,66,284,80,13,C.muted,true)
     self.insights={}
@@ -250,7 +254,7 @@ function T:BuildDrawer()
         local b=button(d,"",18+column*426,94+row*43,410,function() end);b:SetHeight(37);b.bg:SetHeight(37);b.rule:SetHeight(1);b.rule:ClearAllPoints();b.rule:SetPoint("TOPLEFT",b,"TOPLEFT",0,-36)
         b.label:SetJustifyH("LEFT");b.label:SetWidth(350);b.meta=label(b,"",7,23,390,13,10,C.muted)
         label(b,">",386,6,16,17,12,C.muted)
-        b:SetScript("OnClick",function() if b.personName and S.Book then S.Book:Open(b.personName,false) end end);self.drawerRows[i]=b
+        b:SetScript("OnClick",function() if b.personName and S.Book then T:OpenDossier(b.personName) end end);self.drawerRows[i]=b
     end
     self.drawerPrev=button(d,"<",18,296,32,function() T.drawerPage=math.max(1,T.drawerPage-1);T:RenderDrawer() end)
     self.drawerNext=button(d,">",822,296,32,function() T.drawerPage=T.drawerPage+1;T:RenderDrawer() end)
@@ -275,11 +279,16 @@ end
 function T:CloseGroup()
     self.group=nil;self:HideTooltip();if self.drawer then self.drawer:Hide() end
 end
-function T:RenderDrawer()
+function T:RenderDrawer(path)
     if not self.group or not self.data then return end
     local row
     for _,item in ipairs(self.data[self.group.kind] or {}) do if item.key==self.group.key then row=item;break end end
     if not row or not row.names or #row.names==0 then self:CloseGroup();return end
+    if path then
+        for i,name in ipairs(row.names) do
+            if name==path.name then self.drawerPage=math.ceil(i/8);break end
+        end
+    end
     fit(self.drawerTitle,row.label,642,19)
     self.drawerInfo:SetText(whole(#row.names)..L(" уникальных имён / ")..(self.data.periodLabel or "")..L(". Нажми имя, чтобы открыть досье."))
     self.drawerTitleHover.tipTitle=(self.group.kind=="zones" or self.group.kind=="subzones") and L("Локации") or L("Статистика")
@@ -296,7 +305,7 @@ function T:RenderDrawer()
     end
     self.drawerPager:SetText(whole(self.drawerPage).." / "..whole(pagesCount));self.drawerPrev:SetAlpha(self.drawerPage>1 and 1 or 0.35);self.drawerNext:SetAlpha(self.drawerPage<pagesCount and 1 or 0.35);self.drawer:Show()
 end
-function T:Render()
+function T:Render(path)
     if not self.root or not S.Statistics then return end
     self.data=S.Statistics.Get(self.period);local data=self.data;local sum=data.summary;local cov=data.coverage
     for key,b in pairs(self.tabs) do selectButton(b,key==self.page) end
@@ -328,9 +337,9 @@ function T:Render()
         .."\n"..L("Хранение настраивается в меню. Увеличение лимита не восстанавливает удалённые записи.")
     self.storageNote:SetText(cov.rememberJournal==false and L("Сохранение наблюдений выключено: статистика текущего сеанса исчезнет после выхода.") or (cov.atCapacity and L("Архив достиг лимита: часть более ранних наблюдений могла быть вытеснена.") or L("Это твои сохранённые наблюдения, а не статистика всего сервера.")))
     if sum.encounters>0 then
-        self:RenderOverview(data);self:RenderPopulation(data);self:RenderLocations(data);self:RenderActivity(data)
+        self:RenderOverview(data);self:RenderPopulation(data);self:RenderLocations(data,path);self:RenderActivity(data)
     else self:CloseGroup() end
-    if self.group then self:RenderDrawer() end
+    if self.group then self:RenderDrawer(path) end
     self.lastTick=S.Now()
 end
 function T:RenderOverview(data)
@@ -367,9 +376,14 @@ function T:RenderPopulation(data)
     end
     self.populationFoot:SetText(L("Неизвестный класс: ")..whole(data.coverage.unknownClass)..L(" имён / неизвестный уровень: ")..whole(data.coverage.unknownLevel)..L(". Доли включают неизвестное; среднее — только известные уровни."))
 end
-function T:RenderLocations(data)
+function T:RenderLocations(data,path)
     local mode=self.locationMode=="subzones" and "subzones" or "zones"
     local rows=data[mode] or {}
+    if path and self.group and self.group.kind==mode then
+        for i,row in ipairs(rows) do
+            if row.key==self.group.key then self.zonePage=math.ceil(i/8);break end
+        end
+    end
     for key,b in pairs(self.locationModes) do selectButton(b,key==mode) end
     local pagesCount=math.max(1,math.ceil(#rows/8));self.zonePage=math.max(1,math.min(self.zonePage,pagesCount))
     for i,b in ipairs(self.zoneRows) do paintBar(b,rows[(self.zonePage-1)*8+i],data.summary.encounters,C.teal,mode) end
@@ -398,8 +412,26 @@ function T:RenderActivity(data)
     end
     self.activityFoot:SetText(L("Насыщенность = число встреч. Без даты: ")..whole(data.summary.undated)..L("; они не входят в графики времени. Часы клиента."))
 end
-function T:Open(page)
-    self:Build();if page and self.pages[page] then self.page=page end;self:CloseGroup();self:Scale();self:Render();self.root:Show()
+function T:OpenDossier(name)
+    self:HideTooltip()
+    S.Book:Open(name,false,{
+        key="stats",book=self.bookOrigin,period=self.period,page=self.page,name=name,
+        locationMode=self.locationMode,zonePage=self.zonePage,drawerPage=self.drawerPage,
+        group=self.group and {kind=self.group.kind,key=self.group.key},
+    })
+end
+function T:Open(page,path)
+    self:Build();self:CloseGroup()
+    if path then
+        self.bookOrigin=path.book;self.period=path.period;self.page=path.page
+        self.locationMode=path.locationMode;self.zonePage=path.zonePage
+        self.group=path.group;self.drawerPage=path.drawerPage
+    else
+        if not self.root:IsShown() then self.bookOrigin=S.Book and S.Book.CaptureOrigin and S.Book:CaptureOrigin() end
+        if page and self.pages[page] then self.page=page end
+    end
+    self.back.label:SetText(self.bookOrigin and self.bookOrigin.mode=="dossier" and L("К досье") or L("К журналу"))
+    self:Scale();self:Render(path);self.root:Show()
 end
 function T:Hide() if self.root then self.root:Hide() end end
 function T:Tick()

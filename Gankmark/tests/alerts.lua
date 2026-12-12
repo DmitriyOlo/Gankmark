@@ -401,6 +401,8 @@ S.db.profile="all";now=101
 check(consume({targeting(a)}, {})~=nil,"a new targeting transition after unmuting remains eligible")
 reset();a=player("secondary","Не Показанная Цель");a.targetsMe=true
 b=player("primary","Показанная Цель");b.targetsMe=true
+-- Explicit bounds make the primary choice independent of token order.
+b.rangeLo,b.rangeHi=0,10
 consume({targeting(b),targeting(a)}, {})
 check(F.cooldown["target:primary"]==100 and F.cooldown["target:secondary"]==nil,
     "cohort count does not consume another identity's unshown target warning")

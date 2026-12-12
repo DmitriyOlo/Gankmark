@@ -20,6 +20,8 @@ function A.NormalizeSettings(result,input)
     result.alertX=math.max(-10000,math.min(10000,S.Number(input.alertX) or 0))
     result.alertY=math.max(-10000,math.min(10000,S.Number(input.alertY) or -140))
     result.alertLocked=input.alertLocked~=false
+    local dock=S.Text(input.alertDock)
+    if dock=="left" or dock=="right" or dock=="center" then result.alertDock=dock end
 end
 function A:Category(context,explicit,priority)
     if keys[explicit] then return explicit end
@@ -100,6 +102,12 @@ function A:Deliver(force,heading,name,priority,detail,context,category)
         local played=self:Play(category)
         if played then S.lastSound=now;self.lastSoundPriority=priority end
     end
+    if not force and context and S.AlertHistory then
+        -- Session history is optional. Its failure must not undo accepted
+        -- delivery and let a later transition replay the sound.
+        if S.Runtime then S.Runtime.Call("alert-history",S.AlertHistory.Record,S.AlertHistory,context,category)
+        else S.AlertHistory:Record(context,category) end
+    end
     return true,"delivered"
 end
 
@@ -112,6 +120,11 @@ function A:LayoutBanner(frame)
     local scale=math.max(0.1,math.min(desired,(width-16)/420,(height-16)/h))
     local x=S.Number(S.db.alertX) or 0;local y=S.Number(S.db.alertY) or -140
     local margin=math.max(0,(width-420*scale)/2-8)
+    -- Docks follow viewport changes. A manual drag switches back to absolute offsets.
+    if S.db.alertDock then
+        x=S.db.alertDock=="left" and -margin or S.db.alertDock=="right" and margin or 0
+        y=-64
+    end
     x=math.max(-margin,math.min(margin,x))
     y=math.max(math.min(-8,-height+h*scale+8),math.min(-8,y))
     frame:SetScale(scale);frame:ClearAllPoints();frame:SetPoint("TOP",UIParent,"TOP",x/scale,y/scale)
@@ -124,6 +137,7 @@ function A:SaveBannerPosition(frame)
     local parentX=S.Number(S.Read(UIParent.GetCenter,UIParent));local parentTop=S.Number(S.Read(UIParent.GetTop,UIParent))
     local scale=S.Number(S.Read(frame.GetEffectiveScale,frame));local parentScale=S.Number(S.Read(UIParent.GetEffectiveScale,UIParent))
     if not x or not top or not parentX or not parentTop or not scale or not parentScale or parentScale<=0 then return false end
+    S.db.alertDock=nil
     S.db.alertX=x*scale/parentScale-parentX;S.db.alertY=top*scale/parentScale-parentTop
     return true
 end
@@ -131,7 +145,13 @@ function A:SetScale(value)
     S.db.alertScale=math.max(0.6,math.min(1.6,S.Number(value) or 1))
     self:LayoutBanner(S.Panels.banner)
 end
+function A:Dock(side)
+    if side~="left" and side~="center" and side~="right" then return end
+    S.db.alertDock=side
+    self:LayoutBanner(S.Panels.banner)
+end
 function A:ResetPlacement()
+    S.db.alertDock=nil
     S.db.alertX,S.db.alertY,S.db.alertScale,S.db.alertLocked=0,-140,1,true
     self:LayoutBanner(S.Panels.banner)
 end

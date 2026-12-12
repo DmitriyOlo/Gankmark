@@ -28,7 +28,10 @@ for letter in ("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮ
 function F.Fold(value)
     return (value or ""):lower():gsub("[\208\209][\128-\191]", caps)
 end
-function F.IsWatched(r) return r and r.name and S.db.watchlist[r.name] == true or false end
+function F.IsWatched(r)
+    local name=r and S.Text(r.name)
+    return name and S.db.watchlist[name]==true or false
+end
 local deathSources={death_recap="Подтверждённый отчёт о смерти",party_kill="Событие убийства с точной жертвой"}
 local function object(value) value=S.Public(value);return type(value)=="table" and value or nil end
 local function field(value,key) return value and S.Public(value[key]) or nil end
@@ -155,6 +158,7 @@ function F.SetFilter(query)
 end
 function F.Allows(r)
     if S.db.enabled==false or (S.Context and S.Context.Muted and S.Context:Muted()) then return false end
+    if not r or S.Public(r.active)~=true or S.Public(r.demo)==true or S.Public(r.removed)==true then return false end
     if S.db.background and not F.IsDanger(r) then return false end
     return S.db.profile=="all" or (S.db.profile=="danger" and F.IsDanger(r))
 end
@@ -177,14 +181,31 @@ local function historicalTime(value)
     if wall and at>wall then return nil end
     return at,S.Read(date,"%d.%m.%Y %H:%M",at)
 end
+-- Use the same public bounds as the roster. A conflict, a lost observation,
+-- or an expired nameplate cannot supply a range for a fresh warning.
+local function alertRange(r)
+    if S.Public(r.active)~=true or S.Public(r.removed) or S.Public(r.rangeConflict) then return end
+    local lo=S.Number(r.rangeLo)
+    if not lo or lo<0 then return end
+    if S.Public(r.rangeExact)==true then return lo,lo,true end
+    local hi=S.Public(r.rangeHi)
+    if (hi==math.huge or S.Number(hi)) and hi>lo then return lo,hi,false end
+end
 function F.AlertContext(r,kind,includeArchive)
     local name=S.Text(r.name)
     if not S.ValidName(name) then name=nil end
-    local context={name=name,id=S.Text(r.id),kind=kind,watched=F.IsWatched(r),targetsMe=r.targetsMe==true,
+    local context={name=name,id=S.Text(r.id),kind=kind,watched=F.IsWatched(r),targetsMe=S.Public(r.targetsMe)==true,
         observedAt=S.Now(),provenance=L("Наблюдение клиента")}
     -- A queued banner names the observed player, never whichever row happens
     -- to occupy the same place when the user later opens its dossier.
     if not name then return nil,context end
+    local class,level=S.Text(r.class),S.Number(r.level)
+    if class and #class<=16 and class:match("^[A-Z]+$") then context.classFile=class end
+    if level and level>0 and level<=999 and level==math.floor(level) then context.level=level end
+    local lo,hi,exact=alertRange(r)
+    if lo and S.Range and S.Range.Text then
+        context.rangeText=S.Text(S.Read(S.Range.Text,{rangeLo=lo,rangeHi=hi,rangeExact=exact}))
+    end
     local relations=includeArchive~=false and not r.demo and F.RelationContext(name) or {tags={}}
     context.relations=relations.tags;context.relationText=relations.text
     context.knownKiller=F.KnownKillerContext(r)
@@ -233,14 +254,68 @@ function F.AlertContext(r,kind,includeArchive)
     context.detail=detail
     return detail,context
 end
+local function identityOf(r)
+    if S.ValidName(r.name) then return "name:"..r.name end
+    local id=S.Text(r.id)
+    return id and ("id:"..id) or r
+end
+-- A token's discovery order is not a threat signal. Prefer current targeting,
+-- verified history and then a manual mark within each delivery priority.
+-- Compare upper/lower bounds like the roster; unknown distances sort last.
+local function before(a,b)
+    if a.priority~=b.priority then return a.priority>b.priority end
+    if a.risk~=b.risk then return a.risk>b.risk end
+    if a.hi~=b.hi then return a.hi<b.hi end
+    if a.lo~=b.lo then return a.lo<b.lo end
+    if a.kind~=b.kind then return a.kind=="return" end
+    if a.name and b.name and a.name~=b.name then return a.name<b.name end
+    if a.name~=b.name then return a.name~=nil end
+    if a.id~=b.id then return a.id<b.id end
+    return a.index<b.index
+end
+local function snapshot(candidate,archiveReady)
+    if not candidate.context then
+        -- An optional archive lookup on a secondary name must not suppress a
+        -- fresh warning for the entire group. Retry without archive lookups.
+        local r,kind=candidate.record,candidate.kind
+        if S.Runtime and S.Runtime.Call and archiveReady~=false then
+            local ok,detail,context=S.Runtime.Call("alert-context",F.AlertContext,r,kind,true)
+            if ok then candidate.detail,candidate.context=detail,context end
+            archiveReady=false
+        end
+        if not candidate.context then
+            candidate.detail,candidate.context=F.AlertContext(r,kind,archiveReady)
+        end
+    end
+    return candidate.context
+end
+local function groupContext(ranked,index,archiveReady)
+    -- A runner-up may become the lead after duplicate rejection. Keep its
+    -- individual snapshot independent of either group's presentation.
+    local context={}
+    for key,value in pairs(snapshot(ranked[index],archiveReady)) do context[key]=value end
+    context.otherCount=#ranked-index
+    context.cohortCount=context.otherCount+1
+    context.others={}
+    -- Copy only the bounded visible group. No unit tokens, mutable roster
+    -- records, nested groups or anonymous dossier links enter the snapshot.
+    for i=index+1,#ranked do
+        local other=ranked[i]
+        if other.name then
+            context.others[#context.others+1]={name=other.name,kind=other.kind,context=snapshot(other,archiveReady)}
+            if #context.others==5 then break end
+        end
+    end
+    return context
+end
 function F.Consume(events, alerts, archiveReady)
     local candidates, now = {}, S.Now()
     local returning={}
-    for _,e in ipairs(events) do if e.kind=="return" then returning[e.record.id or e.record.name or e.record]=true end end
+    for _,e in ipairs(events) do if e.kind=="return" then returning[identityOf(e.record)]=true end end
     for _,r in ipairs(alerts) do
         -- The model can announce a return in both streams. It is one episode;
         -- the return policy below must not be bypassed by a second "new" alert.
-        if not returning[r.id or r.name or r] then candidates[#candidates+1]={kind="new",record=r,priority=(F.IsWatched(r) or F.IsKnownKiller(r)) and 4 or (r.familiar and 2 or 1)} end
+        if not returning[identityOf(r)] then candidates[#candidates+1]={kind="new",record=r} end
     end
     for _,e in ipairs(events) do
         local r=e.record
@@ -255,9 +330,9 @@ function F.Consume(events, alerts, archiveReady)
         end
     end
     for key,at in pairs(F.cooldown) do if now-at>120 then F.cooldown[key]=nil end end
-    local best, count, identities
-    count=0;identities={}
-    for _,e in ipairs(candidates) do
+    if #candidates==0 then return end
+    local ranked,identities={},{}
+    for index,e in ipairs(candidates) do
         local remembered=F.IsKnownKiller(e.record)
         -- Preserve the existing current-target/manual-watch policy. Only an
         -- alert promoted by past death uses the additional per-name limit;
@@ -267,20 +342,31 @@ function F.Consume(events, alerts, archiveReady)
         local lastRecall=recallKey and F.cooldown[recallKey]
         if F.Allows(e.record) and (not S.People or S.People.AllowsAlert(e.record,e.kind)) and (not lastRecall or now-lastRecall>=F.knownKillerGap) then
             e.remembered=remembered;e.recallKey=recallKey
-            local identity=remembered and ("name:"..e.record.name) or e.record.id or e.record.name or e.record
-            if not identities[identity] then count=count+1;identities[identity]=true end
-            if not best or e.priority>best.priority or (e.priority==best.priority and e.kind=="return" and best.kind=="new") then best=e end
+            local r=e.record
+            local watched=F.IsWatched(r)
+            e.priority=e.priority or ((watched or remembered) and 4 or (r.familiar and 2 or 1))
+            e.risk=(S.Public(r.targetsMe)==true and 4 or 0)+(remembered and 2 or 0)+(watched and 1 or 0)
+            e.name=S.ValidName(r.name) and r.name or nil
+            e.id=S.Text(r.id) or ""
+            e.index=index
+            local lo,hi=alertRange(r)
+            e.lo,e.hi=lo or math.huge,hi or math.huge
+            local identity=identityOf(r)
+            local slot=identities[identity]
+            if not slot then
+                slot=#ranked+1;identities[identity]=slot;ranked[slot]=e
+            elseif before(e,ranked[slot]) then ranked[slot]=e end
         end
     end
-    if best then
+    table.sort(ranked,before)
+    for index,best in ipairs(ranked) do
         local r=best.record
         local heading=best.kind=="target" and L("ЦЕЛЯТСЯ В ТЕБЯ") or (best.kind=="return" and L("ПРОТИВНИК ВЕРНУЛСЯ") or (F.IsWatched(r) and L("ОПАСНЫЙ ИГРОК РЯДОМ") or L("ОБНАРУЖЕН ПРОТИВНИК")))
         if best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
         elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading=L("ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ") end
-        local detail,context=F.AlertContext(r,best.kind,archiveReady)
-        context.cohortCount=count
-        local name=(r.name or L("Имя скрыто"))..(count>1 and (L(" / ещё ")..(count-1)) or "")
-        local delivered=S.Alert(false,heading,name,best.priority,detail,context)
+        local context=groupContext(ranked,index,archiveReady)
+        local name=(context.name or L("Имя скрыто"))..(context.otherCount>0 and (L(" / ещё ")..context.otherCount) or "")
+        local delivered,reason=S.Alert(false,heading,name,best.priority,best.detail,context)
         -- A stronger visible warning can reject this one. Only an accepted
         -- selected warning consumes its delivery gaps; factual history above
         -- remains unchanged. Nothing is queued: another attempt requires a
@@ -288,7 +374,11 @@ function F.Consume(events, alerts, archiveReady)
         if delivered~=false then
             if best.cooldownKey then F.cooldown[best.cooldownKey]=now end
             if best.recallKey then F.cooldown[best.recallKey]=now end
+            return
         end
+        -- Only this identity is blocked by a duplicate. Global mute or
+        -- priority rejection applies to the remaining lower-ranked group.
+        if reason~="duplicate" then return end
     end
 end
 function F.JournalText(watchedOnly)

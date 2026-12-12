@@ -185,8 +185,13 @@ function T.Cast(unit,castGUID,spellID)
     context.detail=detail
     -- A freshly confirmed stealth cast can warn in background mode without
     -- keeping a vanished roster row active or changing its manual tags.
-    if S.Alert then S.Alert(false,L("ЗАМЕЧЕНА СКРЫТНОСТЬ"),r.name,4,detail,context,"stealth") end
-    T.warned[r.guid]=now;bump("alertRequests")
+    if not S.Alert then bump("suppressed");return true,"recorded" end
+    bump("alertRequests")
+    local delivered=S.Alert(false,L("ЗАМЕЧЕНА СКРЫТНОСТЬ"),r.name,4,detail,context,"stealth")
+    -- Keep deduplication for the confirmed cast above, but allow a different
+    -- cast to warn immediately if the previous banner could not be shown.
+    if delivered==false then bump("suppressed");return true,"recorded" end
+    T.warned[r.guid]=now
     return true,"alerted"
 end
 

@@ -235,7 +235,7 @@ local savedStartupRecap=C_DeathRecap
 local startupRecapReads=0
 C_DeathRecap={GetRecapEvents=function() startupRecapReads=startupRecapReads+1;return {} end}
 local S={}
-for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Statistics.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","Panels.lua","Book.lua","StatisticsUI.lua","Minimap.lua","Core.lua"}) do
+for _, name in ipairs({"Compat.lua","Health.lua","Range.lua","Detection.lua","Model.lua","Features.lua","Context.lua","Memory.lua","Statistics.lua","Relations.lua","SocialCapture.lua","Blacklist.lua","CombatClick.lua","UI.lua","AlertCard.lua","Panels.lua","Book.lua","StatisticsUI.lua","Minimap.lua","Core.lua"}) do
     assert(loadfile(base .. "/" .. name))("Gankmark",S)
 end
 local eventFrame=S.TestHooks.eventFrame
@@ -492,14 +492,17 @@ entities.nameplate1=enemy("A","Ближний","Разбойник"); entities.n
 entities.nameplate2=enemy("B","Дальний","Маг"); entities.nameplate2.distance=36
 S.Detection.Discover(); S.Refresh()
 check(S.UI.rows[1].record.name=="Ближний Разбойник","initial nearest-first order")
-S.UI.root.mouseOver=true; S.UI.rows[1].hit.scripts.OnEnter()
+S.UI.root.mouseOver=true; S.UI.rows[1].hit.mouseOver=true;S.UI.rows[1].hit.scripts.OnEnter()
 entities.nameplate2.distance=3; S.Refresh()
 check(S.UI.rows[1].record.name=="Ближний Разбойник" and click(1)=="/targetexact Ближний Разбойник","hover keeps label and click mapped to original player despite sort")
+check(click(2)=="/targetexact Дальний Маг","other visible rows never duplicate the pinned identity after a resort")
 entities.nameplate1=nil;event("NAME_PLATE_UNIT_REMOVED","nameplate1")
 check(not S.UI.rows[1].record.active and click(1)==nil,"hovered departed row is inactive, not rebound")
+S.UI.rows[1].hit.mouseOver=false;S.UI.rows[1].shield.mouseOver=true
 now=now+60.01; S.Refresh()
 check(S.UI.rows[1].record==nil and click(1)==nil,"expired frozen slot remains blank and nonclickable")
-S.UI.root.mouseOver=false; S.Refresh()
+check(click(2)=="/targetexact Дальний Маг","expired slot stays shielded without hiding the remaining player")
+S.UI.rows[1].shield.mouseOver=false;S.UI.root.mouseOver=false; S.Refresh()
 check(S.UI.rows[1].record.name=="Дальний Маг" and click(1)=="/targetexact Дальний Маг","leaving window resumes nearest-first mapping")
 S.UI.rows[1].hit.scripts.PostClick(S.UI.rows[1].hit,"RightButton",false)
 check(S.db.watchlist["Дальний Маг"],"right click toggles persistent danger mark")
@@ -642,8 +645,10 @@ check(S.UI.root.points.TOPLEFT==anchor,"auto-fit preserves title bar position")
 S.UI.root.mouseOver=true;S.UI:HoldRows()
 entities.nameplate4=enemy("Fourth","Fourth","Enemy");S.Detection.Discover();S.Refresh()
 check(S.UI.visibleSlots==3,"auto-height does not move footer under hovering cursor")
-S.UI.root.mouseOver=false;S.Refresh()
-check(S.UI.visibleSlots==4,"auto-fit catches up when cursor leaves")
+S.UI.headerArea.mouseOver=true;S.Refresh()
+check(S.UI.visibleSlots==4 and not S.UI.frozen and click(4)=="/targetexact Fourth Enemy","heading hover permits safe growth without freezing any row")
+S.UI.headerArea.mouseOver=false;S.UI.root.mouseOver=false;S.Refresh()
+check(S.UI.visibleSlots==4,"auto-fit remains current when cursor leaves")
 combat=true;event("PLAYER_REGEN_DISABLED")
 check(S.UI.root.h==S.UI.TOP+3*S.UI.COMPACT_ROW+S.UI.BOTTOM and S.UI.rows[3].hit:IsVisible() and not S.UI.rows[4].hit:IsVisible(),"secure state reserves all combat slots without insecure protected mutation")
 entities.nameplate5=enemy("Fifth","Fifth","Enemy");event("NAME_PLATE_UNIT_ADDED","nameplate5")
@@ -1407,12 +1412,44 @@ do
         and S.db.relations.people[killer].deathCount==1 and click(1)=="/targetexact Проверенный Противник",
         "synchronous reader refusal rejects returned data and future reads while actual targeting remains usable")
 
+    -- An exact death record remains visible even when the player is also
+    -- selected and manually marked. Neither decoration belongs in the click payload.
+    S.db.watchlist[killer]=true;entities.target=entities.nameplate1;S.Refresh()
+    local row=S.UI.rows[1]
+    check(row.name.text=="> ! "..killer and row.state.text=="УБИВАЛ ТЕБЯ" and row.compactState.text=="УБИВАЛ"
+        and click(1)=="/targetexact "..killer,"selection, watch and verified history stay distinct in both row densities")
+    local priorShift=IsShiftKeyDown;IsShiftKeyDown=function() return true end
+    S.UI:DrawTooltip(row)
+    check(tipText():find("Раньше убивал тебя: 1.",1,true) and tipText():find("Последняя смерть:",1,true)
+        and tipText():find("Новая атака не подтверждена.",1,true),"Shift shows verified death evidence without claiming a new attack")
+    IsShiftKeyDown=priorShift;GameTooltip:Hide()
+    entities.nameplate1.targetsMe=true;S.Refresh()
+    check(row.state.text=="НА ТЕБЯ" and row.compactState.text=="НА ТЕБЯ" and row.record.selected,
+        "fresh targeting takes precedence over past history and retains selection")
+    entities.nameplate1.targetsMe=false
+    local me=entities.player.guid;entities.player.guid="Player-Different-Character";S.Refresh()
+    check(row.state.text=="ОПАСНЫЙ" and row.compactState.text=="МЕТКА" and click(1)=="/targetexact "..killer,
+        "another character's death grants no personal warning and selection preserves a manual mark")
+    entities.player.guid=me;S.db.rows=1;S.UI:Layout()
+    entities.target=nil;entities.nameplate1.exactDistance=80
+    entities.nameplate2=enemy("Player-Near","Nearby","Player");entities.nameplate2.exactDistance=3
+    entities.nameplate3=enemy("Player-Marked","Marked","Player");entities.nameplate3.exactDistance=25
+    S.db.watchlist["Marked Player"]=true;S.Detection.Discover();S.Refresh()
+    check(S.UI.threatChoice.name==killer and S.UI.hiddenThreatCount==2 and click(1)=="/targetexact Nearby Player",
+        "hidden verified killer outranks a nearer manual mark without reordering visible rows")
+    S.UI.threat.scripts.OnEnter()
+    check(tipText():find("Раньше убивал тебя",1,true) and tipText():find("не подтверждение новой атаки",1,true),
+        "hidden risk tooltip identifies personal history without claiming an attack")
+    S.UI.threat.scripts.OnLeave()
+    entities.nameplate1=nil;S.Refresh()
+    check(S.UI.threatChoice.name=="Marked Player" and S.UI.hiddenThreatCount==1,"lost observations no longer rank as current threats")
+
     -- Leave the surrounding suite's globals, saved data and model untouched.
     C_DeathRecap=savedRecap;S.db=savedDB;S.blockedActions=savedBlocked
     entities=savedEntities;combat=savedCombat;instanceType=savedInstance;now=savedNow
     for i,module in ipairs(modules) do restore(module,moduleStates[i]) end
     restore(S.TestHooks.state,savedState);restore(S.Detection,savedDetection);restore(S.Detection.plates,savedPlates)
-    updateDrivers();S.Refresh()
+    updateDrivers();S.UI:Layout();S.Refresh()
     soundCount=savedSound;S.alertUntil=savedAlert;S.lastSound=savedLastSound
 end
 
@@ -1579,6 +1616,8 @@ do
     now=lost+5;entities.nameplate3=enemy("Player-PvE-Live","Живой","Третий");entities.nameplate3.distance=8
     event("NAME_PLATE_UNIT_ADDED","nameplate3")
     check(held.record.name==heldName and not held.record.active,"out-of-combat hovering still freezes the saved identity before the presentation mode changes")
+    check(click(1)==nil and click(2)=="/targetexact Живой Третий" and U.rows[3].record.name~=heldName and U.visibleSlots==3,
+        "a fresh arrival remains visible beside the hovered snapshot, which is not duplicated or rebound")
     combat=true;event("PLAYER_REGEN_DISABLED")
     check(U.liveCount==1 and U.staleCount==2 and not U.collapsed and U.rows[1].record and U.rows[1].record.name=="Живой Третий" and not U.rows[2].record and click(1)=="/targetexact Живой Третий","combat replaces the previous stale presentation with the current live player after the normal combat-entry freeze reset")
     U.root.mouseOver=false;held.shield.mouseOver=false
@@ -1901,6 +1940,16 @@ do
     event("NAME_PLATE_UNIT_ADDED","nameplate3")
     check(not U.collapsed and math.abs(U.root:GetLeft()-edgeLeft)<0.01 and math.abs(U.root:GetBottom()-edgeBottom)<0.01 and U.root:GetBottom()*scale>=0 and click(1)=="/targetexact Край Экрана","new combat observation expands above the scaled strip position without extending below the screen")
     combat=false;event("PLAYER_REGEN_ENABLED")
+    S.db.autoHeight=true;U:Layout();S.Refresh()
+    local originalTop=U.root:GetTop()
+    hoverRow(U.rows[1],U.rows[1].hit)
+    entities.nameplate4=enemy("Player-Edge-New","Другой","Игрок");entities.nameplate4.targetsMe=true
+    event("NAME_PLATE_UNIT_ADDED","nameplate4")
+    check(U.visibleSlots==1 and U.root:GetTop()==originalTop and click(1)=="/targetexact Край Экрана"
+        and U.threatChoice.name=="Другой Игрок","near the bottom, auto-fit keeps the hovered target still and signals the offscreen arrival")
+    U.rows[1].hit.mouseOver=false;U.root.mouseOver=false;S.Refresh()
+    check(U.visibleSlots==2 and U.root:GetTop()>originalTop and not U.threatChoice,"leaving the edge roster releases deferred upward growth")
+    S.db.autoHeight=false
     UIParent.GetCenter=previousCenter;S.db.x=beforeX;S.db.y=beforeY;S.db.scale=beforeScale;U:Layout();S.Refresh()
     combat=true;event("PLAYER_REGEN_DISABLED")
 

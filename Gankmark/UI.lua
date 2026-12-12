@@ -75,7 +75,7 @@ function UI:Page(delta)
 end
 local function threatPriority(r)
     if not r or not r.active or r.demo or not S.ValidName(r.name) then return 0 end
-    return r.targetsMe and 3 or (S.Features.IsWatched(r) and 2 or (S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) and 1 or 0))
+    return r.targetsMe and 3 or (S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) and 2 or (S.Features.IsWatched(r) and 1 or 0))
 end
 function UI:ThreatTooltip(button)
     if not button or not self.threatChoice then return end
@@ -87,10 +87,11 @@ function UI:ThreatTooltip(button)
     for _,r in ipairs(self.fullRecords or {}) do
         if r.id==choice.id and r.name==choice.name then current=r;break end
     end
-    if threatPriority(current)>0 then
+    local priority=threatPriority(current)
+    if priority>0 then
         GameTooltip:AddLine(L("Показать в списке: ")..choice.name,1,0.9,0.7,true)
-        GameTooltip:AddLine(current.targetsMe and L("Выбрал тебя целью") or (S.Features.IsWatched(current) and L("В чёрном списке") or L("Раньше убивал тебя")),1,0.65,0.35,true)
-        if not current.targetsMe and not S.Features.IsWatched(current) then GameTooltip:AddLine(L("Это напоминание из истории, не подтверждение новой атаки."),0.8,0.77,0.68,true) end
+        GameTooltip:AddLine(priority==3 and L("Выбрал тебя целью") or (priority==2 and L("Раньше убивал тебя") or L("В чёрном списке")),1,0.65,0.35,true)
+        if priority==2 then GameTooltip:AddLine(L("Это напоминание из истории, не подтверждение новой атаки."),0.8,0.77,0.68,true) end
         GameTooltip:AddLine(L("Переход на страницу игрока. Цель не меняется."),0.8,0.77,0.68,true)
         if not S.db.background and S.db.filter~="" then GameTooltip:AddLine(L("Поиск будет очищен, если он скрывает этого игрока."),0.8,0.77,0.68,true) end
     else
@@ -158,11 +159,35 @@ function UI:UpdateThreatControl(records,demo,filtered)
     if filtered or visible then self.rangeHeader:Hide() else self.rangeHeader:Show() end
     if visible and GameTooltip:GetOwner()==visible then self:ThreatTooltip(visible) end
 end
+-- Only the slot under the pointer is pinned. The shield and the secure button
+-- share its bounds, even if an observation changes state or tooltips are off.
 function UI:HoldRows()
-    if self.frozen or self.preview then return end
-    local ids,any={},false
-    for i=1,self:PageSize() do local r=self.rows[i].record; ids[i]=r and r.id or false; if r then any=true end end
-    if any then self.frozen=ids end
+    for i=1,self:PageSize() do
+        local row=self.rows[i]
+        if row.holder:IsVisible() and (row.hit:IsMouseOver() or row.shield:IsMouseOver()) then
+            if not self.frozen or self.frozen.slot~=i then
+                local r=row.record
+                self.frozen={slot=i,id=r and r.id,name=r and r.name}
+            end
+            return
+        end
+    end
+    self.frozen=nil
+end
+local function pinnedPage(records,offset,capacity,pin)
+    -- If the identity expired, reserve an inert hole until the pointer leaves.
+    -- A row that sorted onto a different page can still be read in its old slot.
+    local page,nextSlot={},1
+    local last=math.min(offset+capacity,#records)
+    for i,r in ipairs(records) do
+        if r.id==pin.id and r.name==pin.name then
+            page[pin.slot]=r
+        elseif i>offset and i<=last then
+            if nextSlot==pin.slot then nextSlot=nextSlot+1 end
+            if nextSlot<=capacity then page[nextSlot]=r;nextSlot=nextSlot+1 end
+        end
+    end
+    return page,math.max(pin.slot,nextSlot-1)
 end
 function UI:HideTooltip(owner)
     local hover=self.hoverTooltip
@@ -214,6 +239,8 @@ function UI:DrawTooltip(row)
         end
         GameTooltip:AddLine(row.ready and L("ЛКМ: выбрать целью") or L("Выбор цели пока недоступен"),0.9,0.8,0.5)
     end
+    local killer=expanded and S.Features.KnownKillerContext and S.Features.KnownKillerContext(r)
+    if killer then GameTooltip:AddLine(killer.text,1,0.70,0.42,true) end
     local watched=S.Features.IsWatched(r)
     if watched then
         -- Classification summaries are optional and must remain public text;
@@ -228,7 +255,7 @@ function UI:DrawTooltip(row)
         local manual,history={},{}
         for _,tag in ipairs(relations.tags) do
             if tag.source=="manual" then manual[#manual+1]=tag.label
-            elseif tag.key~="seen" and tag.key~="familiar" then history[#history+1]=tag.label end
+            elseif tag.key~="seen" and tag.key~="familiar" and not (killer and tag.key=="killed") then history[#history+1]=tag.label end
         end
         if #manual>0 then GameTooltip:AddLine(L("Твои метки: ")..table.concat(manual," / "),0.82,0.78,0.65,true) end
         if expanded and #history>0 then GameTooltip:AddLine(L("В истории: ")..table.concat(history," / "),0.82,0.78,0.65,true) end
@@ -485,6 +512,9 @@ function UI:Build()
     root:SetFrameStrata("MEDIUM"); root:SetClampedToScreen(true); root:SetMovable(true)
     root:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1}); root:SetBackdropBorderColor(0.44,0.34,0.19,1)
     self.header=root:CreateTexture(nil,"BACKGROUND");self.header:SetPoint("TOPLEFT",root,"TOPLEFT",1,-1);self.header:SetPoint("TOPRIGHT",root,"TOPRIGHT",-1,-1);self.header:SetHeight(35);self.header:SetColorTexture(0.105,0.077,0.048,1)
+    self.headerArea=CreateFrame("Frame",nil,root)
+    self.headerArea:SetPoint("TOPLEFT",root,"TOPLEFT",0,0);self.headerArea:SetPoint("TOPRIGHT",root,"TOPRIGHT",0,0);self.headerArea:SetHeight(self.TOP)
+    self.headerArea:EnableMouse(false)
     local accent=root:CreateTexture(nil,"ARTWORK"); accent:SetPoint("TOPLEFT",root,"TOPLEFT",1,-1); accent:SetPoint("TOPRIGHT",root,"TOPRIGHT",-1,-1); accent:SetHeight(1); accent:SetColorTexture(0.64,0.49,0.26,1)
     self.accent=accent
     self.headerRule=root:CreateTexture(nil,"ARTWORK");self.headerRule:SetPoint("TOPLEFT",root,"TOPLEFT",10,-36);self.headerRule:SetPoint("TOPRIGHT",root,"TOPRIGHT",-10,-36);self.headerRule:SetHeight(1);self.headerRule:SetColorTexture(0.43,0.33,0.18,0.6)
@@ -553,7 +583,7 @@ function UI:Build()
         row.hit=CreateFrame("Button",addonName.."Target"..index,holder,"SecureActionButtonTemplate")
         row.hit:SetAllPoints(holder); row.hit:SetFrameLevel(holder:GetFrameLevel()+5); row.hit:RegisterForClicks("AnyUp","AnyDown")
         row.hit:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
-        row.hit:SetScript("OnEnter",function() UI:HoldRows(); UI:Tooltip(row,row.hit) end)
+        row.hit:SetScript("OnEnter",function() UI:Tooltip(row,row.hit) end)
         row.hit:SetScript("OnLeave",function() UI:HideTooltip(row.hit) end)
         row.hit:HookScript("PostClick",function(_,button,down)
             if button=="RightButton" and not down then UI:RightClick(row); return end
@@ -564,7 +594,7 @@ function UI:Build()
         end)
         row.shield=CreateFrame("Button",nil,holder); row.shield:SetAllPoints(holder); row.shield:SetFrameLevel(row.hit:GetFrameLevel()+2); row.shield:RegisterForClicks("LeftButtonUp","RightButtonUp")
         row.shield:SetScript("OnClick",function(_,button) if button=="RightButton" then UI:RightClick(row) end end)
-        row.shield:SetScript("OnEnter",function() UI:HoldRows(); UI:Tooltip(row,row.shield) end); row.shield:SetScript("OnLeave",function() UI:HideTooltip(row.shield) end)
+        row.shield:SetScript("OnEnter",function() UI:Tooltip(row,row.shield) end); row.shield:SetScript("OnLeave",function() UI:HideTooltip(row.shield) end)
         row.shield:Show()
     end
     if type(RegisterStateDriver)=="function" and type(SecureHandlerSetFrameRef)=="function" then
@@ -616,10 +646,17 @@ function UI:Fit(count,force)
     if not self.root or S.Combat() then return end
     local slots=S.db.rows
     if S.db.autoHeight and self.driverReady then slots=math.max(1,math.min(S.db.rows,count or 0)) end
-    if not force and S.Read(self.root.IsMouseOver,self.root)==true then return end
     if self.visibleSlots==slots and not force then return end
+    local height=self.TOP+slots*self.rowHeight+self.BOTTOM
+    if not force and S.Read(self.root.IsMouseOver,self.root)==true then
+        -- Grow downwards beneath a stable header/row only. Keep footer buttons
+        -- fixed and never raise the entire roster under the mouse at screen bottom.
+        if self.dragging or not (self.frozen or self.headerArea:IsMouseOver()) then return end
+        local _,top=self:CollapseAnchor()
+        if (self.collapseOffset or 0)>0 or height>top then return end
+    end
     self.visibleSlots=slots
-    self.root:SetHeight(self.TOP+slots*self.rowHeight+self.BOTTOM)
+    self.root:SetHeight(height)
     for i,row in ipairs(self.rows) do
         if i<=slots then row.holder:Show(); row.hit:Show()
         else row.holder:Hide(); row.hit:Hide() end
@@ -662,6 +699,16 @@ function UI:DemoRecords()
         {id="demo3",demo=true,active=false,name=L("Пример Воин"),class="WARRIOR",className=L("Воин"),level=60,hp=5100,maxHP=5100,remaining=S.defaults.retention,source="target",encounters=2,firstZone=L("Тернистая долина")},
     }
 end
+local function rowStatus(r,watched,knownKiller)
+    if not r.active then return L("НЕТ ДАННЫХ ")..math.ceil(r.remaining or S.defaults.retention)..L("с"),L("СНИМОК") end
+    if r.targetsMe then return L("НА ТЕБЯ"),L("НА ТЕБЯ") end
+    if knownKiller then return L("УБИВАЛ ТЕБЯ"),L("УБИВАЛ") end
+    if watched then return L("ОПАСНЫЙ"),L("МЕТКА") end
+    if r.selected then return L("ЦЕЛЬ"),L("ЦЕЛЬ") end
+    if r.motion=="in" then return L("БЛИЖЕ"),L("БЛИЖЕ") end
+    if r.motion=="out" then return L("ДАЛЬШЕ"),"" end
+    return "",""
+end
 function UI:Render(records)
     if not self.root then return end
     self.layoutCompact=S.Combat() and self.driverReady and S.db.combatCompact or ((not S.Combat() or not self.driverReady) and S.db.compact)
@@ -681,10 +728,12 @@ function UI:Render(records)
     local pages=math.max(1,math.ceil(#records/capacity)); self.page=math.min(pages,self.page)
     if total>0 and not demo and not self.skipFreeze and S.Read(self.root.IsMouseOver,self.root)==true then self:HoldRows() else self.frozen=nil end
     self.skipFreeze=false
-    self.lastCount=math.max(0,#records-(self.page-1)*capacity)
-    self:Fit(self.lastCount)
+    local offset=(self.page-1)*capacity
+    self.lastCount=math.max(0,#records-offset)
+    local page,slots
+    if self.frozen then page,slots=pinnedPage(records,offset,capacity,self.frozen) end
+    self:Fit(slots or self.lastCount)
     self:UpdateCollapse(total,demo)
-    local byId={}; for _,r in ipairs(records) do byId[r.id]=r end
     local filtered=not demo and not background and S.db.filter~=""
     if filtered then
         local cached=0;for _,r in ipairs(records) do if not r.active then cached=cached+1 end end
@@ -697,8 +746,8 @@ function UI:Render(records)
     self.soundLabel:SetText(S.db.sound and S.db.profile~="silent" and not S.Context:Muted() and L("Звук") or L("Тихо"))
     local blocked=0
     for index,row in ipairs(self.rows) do
-        local r=index<=capacity and records[(self.page-1)*capacity+index] or nil
-        if self.frozen then r=byId[self.frozen[index]] end
+        local r=index<=capacity and records[offset+index] or nil
+        if page then r=page[index] end
         row.shield:Show(); row.record,row.ready=r,false
         local can=S.Click:Assign(index,r and r.active and not demo and S.db.enabled and not S.Context.quiet and r.name or nil)
         row.info:SetAlpha(self.layoutCompact and 0 or 1);row.state:SetAlpha(self.layoutCompact and 0 or 1);row.compactState:SetAlpha(self.layoutCompact and 1 or 0)
@@ -706,13 +755,17 @@ function UI:Render(records)
         if r then
             local cr,cg,cb=S.ClassColor(r.class); local live=r.active
             local watched=S.Features.IsWatched(r)
-            local knownKiller=S.Features.IsKnownKiller and S.Features.IsKnownKiller(r)
+            local knownKiller=live and S.Features.IsKnownKiller and S.Features.IsKnownKiller(r)
+            local selected,targetsMe=live and r.selected,live and r.targetsMe
             local dossier=r.name and S.Memory and S.Memory.Get(r.name)
             local meetings=dossier and dossier.encounters or r.encounters
             local relations=not r.demo and S.Features.RelationContext(r.name) or {}
             self:ClassIcon(row,r.class,live)
             row.iconPlate:SetAlpha(live and 0.85 or 0.35);row.rule:SetAlpha(live and 1 or 0.45)
-            local prefix=(self.layoutCompact and r.selected and "> " or "")..(watched and "! " or "")..(relations.favorite and "* " or "")
+            -- Selection has its own marker so it never replaces the risk label.
+            if selected then row.iconPlate:SetColorTexture(1,0.77,0.33,1)
+            else row.iconPlate:SetColorTexture(0.22,0.17,0.10,1) end
+            local prefix=(selected and "> " or "")..(watched and "! " or "")..(relations.favorite and "* " or "")
             -- A light tint keeps blue/dark class names readable on both the
             -- ordinary leather and red targeting highlight. Bars keep class RGB.
             row.name:SetText(prefix..(r.name or L("Имя скрыто"))); row.name:SetTextColor(live and (cr*0.72+0.28) or 0.60,live and (cg*0.72+0.28) or 0.57,live and (cb*0.72+0.28) or 0.49)
@@ -721,11 +774,16 @@ function UI:Render(records)
             local level=r.level and r.level>0 and r.level or "??"
             local familiarity=meetings and meetings>1 and (L("встреч: ")..meetings) or (meetings==1 and L("первая встреча") or (r.demo and L("пример") or L("наблюдение")))
             row.info:SetText(level..L(" ур. / ")..(live and (relations.badge or familiarity) or L("HP из памяти")))
-            row.state:SetText(not live and (L("НЕТ ДАННЫХ ")..math.ceil(r.remaining or S.defaults.retention)..L("с")) or (r.targetsMe and L("НА ТЕБЯ") or (r.selected and L("ЦЕЛЬ") or (watched and L("ОПАСНЫЙ") or (knownKiller and L("УБИВАЛ ТЕБЯ") or (r.motion=="in" and L("БЛИЖЕ") or (r.motion=="out" and L("ДАЛЬШЕ") or "")))))))
-            row.state:SetTextColor(r.targetsMe and 1 or 0.83,r.targetsMe and 0.4 or 0.7,r.targetsMe and 0.29 or 0.43)
-            row.compactState:SetText(not live and L("СНИМОК") or (r.targetsMe and L("НА ТЕБЯ") or (r.selected and L("ЦЕЛЬ") or (watched and L("МЕТКА") or (knownKiller and L("УБИВАЛ") or (r.motion=="in" and L("БЛИЖЕ") or ""))))))
-            row.compactState:SetTextColor(r.targetsMe and 1 or 0.92,r.targetsMe and 0.56 or 0.82,r.targetsMe and 0.36 or 0.58)
-            row.bg:SetColorTexture(r.targetsMe and 0.20 or (r.selected and 0.16 or 0.070),r.targetsMe and 0.065 or (r.selected and 0.13 or 0.065),r.targetsMe and 0.035 or (r.selected and 0.075 or 0.052),0.95)
+            local state,short=rowStatus(r,watched,knownKiller)
+            row.state:SetText(state);row.compactState:SetText(short)
+            if targetsMe then
+                row.state:SetTextColor(1,0.48,0.33);row.compactState:SetTextColor(1,0.70,0.55)
+            elseif knownKiller then
+                row.state:SetTextColor(1,0.66,0.35);row.compactState:SetTextColor(1,0.8,0.54)
+            else
+                row.state:SetTextColor(0.83,0.7,0.43);row.compactState:SetTextColor(0.92,0.82,0.58)
+            end
+            row.bg:SetColorTexture(targetsMe and 0.20 or (selected and 0.16 or 0.070),targetsMe and 0.065 or (selected and 0.13 or 0.065),targetsMe and 0.035 or (selected and 0.075 or 0.052),0.95)
             row.rail:SetAlpha(1);row.rail:SetColorTexture(live and cr or 0.26,live and cg or 0.32,live and cb or 0.36,live and 0.9 or 0.4)
             row.bar:SetAlpha(live and 1 or 0.38); row.bar:SetStatusBarColor(cr*0.42,cg*0.42,cb*0.42,1); S.Health.Draw(row,r)
             if can and live and not demo and not S.Click.failed and not self.collapseRecoveryPending and not self.collapseParked then row.ready=true; row.shield:Hide() elseif live and not demo then blocked=blocked+1 end

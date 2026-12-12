@@ -54,6 +54,7 @@ local saves,toggles,refreshes=0,0,0
 S.Features={SetNote=function(name,text) saves=saves+1;local value=S.CleanNote(text);S.db.notes[name]=value~="" and value or nil end,
     ToggleWatch=function(r) toggles=toggles+1;S.db.watchlist[r.name]=not S.db.watchlist[r.name] or nil end}
 S.Refresh=function() refreshes=refreshes+1 end
+assert(loadfile(base.."/AlertCard.lua"))("Gankmark",S)
 assert(loadfile(base.."/Panels.lua"))("Gankmark",S)
 local P=S.Panels
 local function click(widget) widget.scripts.OnClick(widget) end

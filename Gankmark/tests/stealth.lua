@@ -149,6 +149,22 @@ check(#history==0 and #output==0,"capture can be independently disabled")
 reset();observe();S.db.enabled=false;cast()
 check(#history==0 and next(T.tokens)==nil,"disabled observation clears cached event identities")
 
+for _,refusal in ipairs({"priority","duplicate"}) do
+    reset()
+    local deliver=S.Alert
+    S.Alert=function() return false,refusal end
+    local ok,state=cast()
+    check(ok and state=="recorded" and #history==1 and #logged==1,"refused warning still records the cast")
+    check(next(T.warned)==nil and T.stats.suppressed==1,"refused warning leaves the eight-second interval unused")
+    S.Alert=deliver
+    now=102
+    check(not cast() and #history==1 and #output==0,"the original cast stays deduplicated after a refused warning")
+    ok,state=cast(1856,"Cast-2")
+    check(ok and state=="alerted" and #output==1 and #history==2,"a different cast can alert as soon as delivery is available")
+    now=104;cast(5215,"Cast-3")
+    check(#output==1 and #history==3,"accepted warning still throttles the next distinct cast")
+end
+
 reset();S.Locale:Initialize({language="enUS"});cast(1856)
 check(output[1].heading=="STEALTH CAST OBSERVED" and output[1].detail=="Cast: Vanish. No attack confirmed.","English localization applies at display time")
 check(output[1].name=="Точный Противник" and output[1].context.observationText:find("public spell cast",1,true),"localization preserves raw identity and translates evidence tooltip")

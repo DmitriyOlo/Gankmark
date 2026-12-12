@@ -1,24 +1,20 @@
 -- Generated from CHANGELOG.md by scripts/release_notes.py; do not edit.
 local _, S = ...
 S.ReleaseNotes = {
-    version = "0.20.0",
+    version = "0.21.0",
     beta = false,
     enUS = {
-        "A useful Home screen: choose all warnings, important warnings or a quiet journal, switch background mode, and reach the journal, map and statistics directly. Existing preferences stay under your control. Sound and banner previews give feedback beside their controls; the minimap tooltip shows the active warning profile and channels.",
-        "A clearer journal: totals follow the selected filters; event badges distinguish encounters, targeting, attacks, deaths and stealth observations. Reset filters, collapse expanded episodes and open player Actions with visible controls.",
-        "Less hover clutter: roster tooltips lead with current facts and personal warnings. Hold Shift for sources and history. The Journal button has a full label, and narrow headers avoid brand/version overlap.",
-        "Readable player preferences: selected notification pauses are highlighted. Friendly reminders explain when your global mode or that player's pause prevents delivery; the actions window can be moved.",
-        "Easier map and statistics navigation: contextual actions recover empty results, selected places have clear headings, markers can be deselected, and chart groups lead to names with a labelled return route. Long labels keep complete tooltips and exact dossier identity.",
-        "Fixed warning cooldowns: a warning rejected by the shared delivery policy no longer consumes its own event/name interval. Important later observations can warn normally; suppressed events are not replayed.",
-        "Honest observation failures: if a model refresh fails, old roster rows become unavailable for targeting and the panel shows a retry status until fresh data recovers. Stored records are preserved.",
+        "Recognize a past killer. The alert shows how often this player killed your current character in the open world, plus the time and place of the last recorded death. Class, level and range appear when available.",
+        "Missed the name? Ctrl+click the minimap icon or type /gankmark recent to review the last 30 entries this session. Filter for important alerts and open a saved dossier without changing targets.",
+        "See who arrived together. One alert leads with the highest priority. Hover over Dossier for up to five more names. A suppressed repeat no longer hides a new warning in the same scan.",
+        "Keep the fight in view. Choose left, center or right under Alerts > Banner, or drag an unlocked preview. A small bar shows how long the card will stay up.",
+        "Keep your place. Selecting a target preserves its risk label. A hovered row stays put while other rows update. Return from a dossier to your map selection or statistics group.",
     },
     ruRU = {
-        "Полезный главный экран: все предупреждения, только важные или тихий журнал; переключение фона и прямой доступ к журналу, карте и статистике. Прежние настройки остаются под твоим контролем. Результат предпросмотра показан рядом со звуком и баннером; подсказка миникарты показывает профиль тревог и состояние каналов.",
-        "Понятнее журнал: счётчики учитывают выбранные фильтры; подписи различают встречи, выбор целью, атаки, смерти и наблюдения скрытности. Появились явные кнопки сброса фильтров, сворачивания эпизодов и действий с игроком.",
-        "Короткие подсказки списка: сначала текущие сведения и личные предупреждения. Источники и подробная история доступны по Shift. Кнопка «Журнал» подписана полностью; название и версия не наезжают друг на друга в узком окне.",
-        "Наглядные настройки игрока: выбранная пауза выделена. Напоминание о дружественном игроке объясняет, когда его приостановил общий режим или пауза этого имени; окно действий можно перемещать.",
-        "Удобнее карта и статистика: пустые результаты предлагают подходящее действие, выбранное место подписано, выделение метки снимается повторным нажатием. Из диаграмм понятнее переход к именам и обратно. Длинные подписи сохраняют полный текст в подсказке и точный переход в досье.",
-        "Исправлены паузы тревог: предупреждение, отклонённое общими правилами показа, больше не расходует свой интервал повтора. Следующее подходящее наблюдение может предупредить вовремя; подавленные события не воспроизводятся позже.",
-        "Явный сбой наблюдения: если обновление модели не удалось, старые строки недоступны для выбора цели, а панель сообщает о повторной попытке до восстановления свежих данных. Сохранённые записи остаются.",
+        "Узнай прежнего убийцу. На карточке видно, сколько раз этот игрок убивал твоего персонажа в открытом мире, когда и где это случилось в последний раз. Если игра передала класс, уровень и дистанцию, они тоже появятся на карточке.",
+        "Пропустил имя? Нажми Ctrl+ЛКМ по значку у миникарты или введи /gankmark recent. В списке последних 30 записей за сеанс можно оставить только важные тревоги и открыть досье без смены цели.",
+        "Заметь всю группу. Сначала появится самое важное предупреждение. Наведи курсор на «Досье», чтобы увидеть ещё до пяти имён. Фильтр повторов больше не заглушает новую тревогу в тот же момент.",
+        "Освободи центр экрана. В разделе «Тревоги» → «Баннер» выбери место у верхнего края или открепи и перетащи пример. Тонкая полоска показывает, сколько времени осталось до скрытия карточки.",
+        "Сохрани контекст. При выборе цели её метка опасности остаётся на виду. Строка под курсором закрепляется, остальные обновляются. Из досье можно вернуться к выбранной точке карты или группе в статистике.",
     },
 }

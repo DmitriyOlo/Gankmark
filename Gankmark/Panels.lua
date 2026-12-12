@@ -116,13 +116,26 @@ function P:ActivatePrimaryWindow(active)
 end
 function P:SelectAlertSection(key)
     self.activeAlertSection=key
+    if self.alertHeading then self.alertHeading:SetText(key=="history" and L("Недавние тревоги") or L("Только нужные предупреждения")) end
     for id,section in pairs(self.alertSections or {}) do
         if id==key then section:Show() else section:Hide() end
         self.alertSectionButtons[id]:SetActive(id==key)
     end
+    if key=="history" and S.AlertHistory then S.AlertHistory:Refresh(true) end
+end
+function P:ShowRecentAlerts()
+    self:BuildSettings()
+    self:SelectTab("alerts")
+    self:SelectAlertSection("history")
+    self.settings:Show()
+    self:Sync()
 end
 function P:SyncAlerts()
     if not self.alertScaleControl then return end
+    if self.activeTab=="alerts" and self.activeAlertSection=="history" and S.AlertHistory then
+        S.AlertHistory:Refresh(false)
+    end
+    for key,control in pairs(self.alertDocks or {}) do control:SetActive(S.db.alertDock==key) end
     self.alertScaleControl:Sync((S.Number(S.db.alertScale) or 1)*100)
     self.alertLock:SetCaption(S.db.alertLocked~=false and L("Баннер закреплён") or L("Баннер можно двигать"))
     self.alertLock:SetActive(S.db.alertLocked~=false)
@@ -315,6 +328,11 @@ function P:GetPreviewFeedback(kind)
     local entry=self.previewFeedback and self.previewFeedback[kind]
     if entry and S.Now()<entry.untilAt then return entry.text end
 end
+function P:PreviewAlertCard()
+    if not S.Alerts then return end
+    local ok=S.Alerts:PreviewBanner()
+    self:SetPreviewFeedback("banner",ok and L("Пример показан. Сними закрепление, чтобы переместить его.") or L("Пример недоступен во время паузы или действующего предупреждения."))
+end
 function P:PreviewCategorySound(category)
     local ok,reason
     if S.Alerts then ok,reason=S.Alerts:PreviewSound(category) end
@@ -421,21 +439,23 @@ function P:BuildSettings()
     button(section,L("Вернуть положение и размер"),0,-278,404,function() S.Command("reset") end)
     section=self.windowSections.minimap
     self.minimapToggle=button(section,"",0,0,404,function() S.Command("minimap") end)
-    label(section,L("ЛКМ: свернуть или вернуть список\nПКМ: настройки / Shift+ЛКМ: журнал\nПеретаскивание ЛКМ: место вокруг миникарты"),0,-44,11,404)
+    label(section,L("ЛКМ: свернуть или вернуть список\nПКМ: настройки / Shift+ЛКМ: журнал\nПеретаскивание ЛКМ: место вокруг миникарты"),0,-39,11,404)
+    label(section,L("Ctrl+ЛКМ: недавние тревоги"),0,-86,11,404)
     self.minimapGapControl=slider(section,L("Отступ от миникарты"),0,-112,404,0,40,"minimapgap"," px")
     button(section,L("Вернуть положение значка"),0,-166,404,function() S.Command("minimap reset") end)
     button(section,L("Свернуть к миникарте"),0,-210,404,function() S.Command("minimize") end)
     label(section,L("В фоне наблюдение продолжается, а в списке остаются только актуальные угрозы. Настройки звука и тревог сохраняются."),0,-254,11,404)
     self:SelectWindowSection("size")
     t=self.tabs.alerts
-    label(t,L("Только нужные предупреждения"),0,0,15)
+    self.alertHeading=label(t,L("Только нужные предупреждения"),0,0,15)
     self.alertSections={};self.alertSectionButtons={}
-    for i,definition in ipairs({{"rules",L("Правила")},{"sounds",L("Звуки")},{"banner",L("Баннер")}}) do
+    for i,definition in ipairs({{"rules",L("Правила")},{"sounds",L("Звуки")},{"banner",L("Баннер")},{"history",L("Недавние")}}) do
         local key=definition[1]
-        self.alertSectionButtons[key]=button(t,definition[2],(i-1)*138,-34,128,function() P:SelectAlertSection(key) end)
+        self.alertSectionButtons[key]=button(t,definition[2],(i-1)*103,-34,95,function() P:SelectAlertSection(key) end)
         local page=CreateFrame("Frame",nil,t);page:SetSize(404,346);page:SetPoint("TOPLEFT",t,"TOPLEFT",0,-80)
         self.alertSections[key]=page
     end
+    if S.AlertHistory then S.AlertHistory:Build(self.alertSections.history,label,button) end
     section=self.alertSections.rules
     self.profileAll=button(section,L("Все"),0,0,128,function() S.Command("profile all") end)
     self.profileDanger=button(section,L("Важные"),138,0,128,function() S.Command("profile danger") end)
@@ -480,20 +500,25 @@ function P:BuildSettings()
         if S.Alerts then S.Alerts:LayoutBanner(P.banner) end
         P:SyncAlerts()
     end)
-    self.alertPreview=button(section,L("Показать пример"),0,-46,196,function()
-        if S.Alerts then
-            local ok=S.Alerts:PreviewBanner()
-            P:SetPreviewFeedback("banner",ok and L("Пример показан. Сними закрепление, чтобы переместить его.") or L("Пример недоступен во время паузы или действующего предупреждения."))
-        end
-    end)
+    self.alertPreview=button(section,L("Показать пример"),0,-46,196,function() P:PreviewAlertCard() end)
     self.alertReset=button(section,L("Сбросить баннер"),208,-46,196,function()
         if S.Alerts then S.Alerts:ResetPlacement();P:SyncAlerts() end
     end)
     self.alertScaleControl=slider(section,L("Масштаб баннера"),0,-101,404,60,160,function(value)
         if S.Alerts then S.Alerts:SetScale(value/100) end
     end,"%")
-    label(section,L("Сними закрепление и перетащи пример за свободное место. Кнопка досье сохраняет своё действие."),0,-160,11,404)
-    label(section,L("Положение и масштаб баннера независимы от списка противников."),0,-230,11,404)
+    label(section,L("Положение у верхнего края"),0,-157,12,404)
+    self.alertDocks={}
+    for i,definition in ipairs({{"left",L("Слева")},{"center",L("По центру")},{"right",L("Справа")}}) do
+        local side=definition[1]
+        self.alertDocks[side]=button(section,definition[2],(i-1)*138,-181,128,function()
+            if not S.Alerts then return end
+            S.Alerts:Dock(side)
+            if not P.banner or not P.banner:IsShown() then P:PreviewAlertCard() end
+            P:SyncAlerts()
+        end)
+    end
+    label(section,L("Сними закрепление и перетащи пример за свободное место. Кнопка досье сохраняет своё действие."),0,-228,11,404)
     self.bannerFeedback=label(section,L("Пример скрывается через 30 секунд. Настоящее предупреждение заменит его."),0,-288,11,404)
     self:SelectAlertSection("rules")
     t=self.tabs.blacklist
@@ -907,6 +932,11 @@ function P:BannerTooltip()
         line(data.reason)
         line(data.knownKillerText)
         line(data.observationText)
+        if data.groupLines[1] then
+            GameTooltip:AddLine(L("В той же тревоге"),1,0.77,0.44,true)
+            for _,other in ipairs(data.groupLines) do line(other) end
+            line(L("Ctrl+ЛКМ по значку у миникарты откроет недавние тревоги."))
+        end
         line(data.relationText)
         if data.note then line(L("Твоя заметка: ")..data.note) end
         if data.recollectionText then line(L("Твоя запись: ")..data.recollectionText) end
@@ -940,11 +970,8 @@ function P:Banner(heading,name,priority,detail,context)
             if S.Alerts then S.Alerts:SaveBannerPosition(b);S.Alerts:LayoutBanner(b) end
         end)
         b:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1}); b:SetBackdropColor(0.09,0.07,0.045,0.96); b:SetBackdropBorderColor(0.68,0.48,0.22,1)
-        self.bannerTitle=label(b,"",12,-10,14,396); self.bannerName=label(b,"",12,-32,12,304); self.bannerName:SetWordWrap(false)
-        self.bannerName:SetTextColor(1,0.94,0.81)
-        self.bannerDetail=label(b,"",12,-55,11,396);self.bannerDetail:SetWordWrap(false);self.bannerDetail:SetTextColor(0.82,0.74,0.59)
-        self.bannerPrevious=label(b,"",12,-74,11,396);self.bannerPrevious:SetWordWrap(false);self.bannerPrevious:SetTextColor(0.66,0.64,0.55)
-        self.bannerOpen=button(b,L("Досье >"),324,-28,84,function() P:OpenBannerDossier() end)
+        S.AlertCard.Build(self,b,label)
+        self.bannerOpen=button(b,L("Досье >"),324,-27,84,function() P:OpenBannerDossier() end)
         self.bannerOpen:SetScript("OnEnter",function()
             P.bannerPinnedName=P:BannerActionName();P:RefreshBannerAction();P:BannerTooltip()
         end)
@@ -964,8 +991,10 @@ function P:Banner(heading,name,priority,detail,context)
     end
     local data
     context=S.Public(context)
-    if type(context)=="table" and S.ValidName(context.name) then
+    if type(context)~="table" then context=nil end
+    if context and S.ValidName(context.name) then
         data={name=context.name,cohortCount=S.Number(context.cohortCount) or 1}
+        data.groupNames,data.groupLines=S.AlertCard.Group(context)
         for _,key in ipairs({"reason","note","previousEncounterText","recollectionText","relationText","knownKillerText","observationText"}) do
             local value=S.Text(context[key]);if value then data[key]=S.CleanText(value,1800,true) end
         end
@@ -977,13 +1006,7 @@ function P:Banner(heading,name,priority,detail,context)
     end
     self.bannerContext=data
     self.bannerPriority=priority;self.bannerStarted=S.Now(); self.bannerUntil=self.bannerStarted+6
-    self.bannerTitle:SetText(heading); self.bannerTitle:SetTextColor(1,0.55,0.25); self.bannerName:SetText(name)
-    local text=S.CleanText(detail or "",420)
-    self.bannerDetail:SetText(text)
-    local previous=data and data.previousEncounterText
-    if previous==text then previous=nil end
-    self.bannerPrevious:SetText(previous or "")
-    self.banner:SetHeight(previous and 98 or (text~="" and 78 or 58))
+    S.AlertCard.Paint(self,heading,name,priority,detail,context)
     self:RefreshBannerAction()
     if S.Alerts then S.Alerts:LayoutBanner(self.banner)
     else
@@ -996,6 +1019,7 @@ function P:Banner(heading,name,priority,detail,context)
 end
 function P:Tick()
     if self.banner and self.banner:IsShown() then
+        S.AlertCard.Progress(self,S.Now())
         local reading=self.bannerPinnedName and self.bannerOpen:IsMouseOver() and S.Now()<(self.bannerStarted or 0)+12
         if S.Context:Muted() or (not self.bannerPreview and (not S.db.banners or S.db.profile=="silent")) or (not reading and not self.banner.alertDragging and S.Now()>=(self.bannerUntil or 0)) then self.banner:Hide() end
     end

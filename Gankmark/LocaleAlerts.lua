@@ -1,5 +1,14 @@
 local _,S=...
 S.RegisterLocale({
+    ["Убивал тебя 1 раз"]="Killed you once",["Убивал тебя %d раз"]="Killed you %d times",["Убивал тебя %d раза"]="Killed you %d times",
+    ["%d день назад"]="%d day ago",["%d дня назад"]="%d days ago",["%d дней назад"]="%d days ago",
+    ["Уровень %d"]="Level %d",["Ещё %d"]="%d more",
+    ["Также замечены: "]="Also seen: ",["В той же тревоге"]="In the same alert",
+    ["Ctrl+ЛКМ по значку у миникарты откроет недавние тревоги."]="Ctrl+click the minimap icon to review recent alerts.",
+    ["Недавние"]="Recent",["Недавние тревоги"]="Recent alerts",["Слева"]="Left",["По центру"]="Center",["Справа"]="Right",
+    ["Положение у верхнего края"]="Position along the top edge",
+    ["Ctrl+ЛКМ: недавние тревоги"]="Ctrl+click: recent alerts",
+    ["/gankmark recent - недавние тревоги за этот сеанс"]="/gankmark recent - recent alerts this session",
     ["Прослушивание: "]="Playing: ",
     ["Для этого события выбран режим «Без звука»."]="This event is set to No sound.",
     ["Общий звук выключен. Включи его кнопкой выше."]="Sound is off. Enable it using the button above.",

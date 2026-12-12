@@ -126,6 +126,17 @@ click("RightButton")
 check(commands[#commands]=="settings","right click opens settings")
 shift=true;click("LeftButton");shift=false
 check(commands[#commands]=="journal" and not S.db.background,"shift-left opens the journal without changing background mode")
+IsControlKeyDown=function() return true end
+click("LeftButton");IsControlKeyDown=nil
+check(commands[#commands]=="recent" and not S.db.background,"Ctrl-click reviews recent alerts without minimizing")
+S.db.profile="silent";M:Update()
+check(table.concat(GameTooltip.lines," "):find("Тревоги выключены",1,true),"profile changes refresh the open minimap tooltip")
+S.db.profile="all";S.db.sound=true;S.db.banners=true;M:Update()
+check(table.concat(GameTooltip.lines," "):find("Звук включён / баннеры включены",1,true),"both current channels are displayed")
+S.db.sound=false;M:Update()
+check(table.concat(GameTooltip.lines," "):find("Звук выключен / баннеры включены",1,true),"a changed audio channel refreshes without losing hover")
+S.db.banners=false;M:Update()
+check(table.concat(GameTooltip.lines," "):find("баннеры выключены",1,true),"a changed banner preference refreshes without losing hover")
 S.db.enabled=false;M:Update()
 check(b:IsShown() and M.mode=="off","disabled observation still leaves the launcher available")
 b.scripts.OnEnter(b);click("LeftButton")

@@ -120,12 +120,18 @@ function V:Build()
     elseif S.Panels then S.Panels.windows=S.Panels.windows or {};S.Panels.windows[#S.Panels.windows+1]=root end
     if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,addonName.."HistoryMap") end
     root:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(root) end end)
-    root:SetScript("OnHide",function() V.searchRevision=(V.searchRevision or 0)+1;V:HideTooltip();root:StopMovingOrSizing();if V.mapPicker then V.mapPicker:Hide() end;if V.search and V.search.ClearFocus then V.search:ClearFocus() end end)
+    root:SetScript("OnHide",function()
+        V.bookOrigin=nil;V.searchRevision=(V.searchRevision or 0)+1;V:HideTooltip();root:StopMovingOrSizing()
+        if V.mapPicker then V.mapPicker:Hide() end
+        if V.search and V.search.ClearFocus then V.search:ClearFocus() end
+    end)
     local grip=frame(root,0,0,680,62);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function() root:StartMoving() end);grip:SetScript("OnDragStop",function() root:StopMovingOrSizing() end)
     rect(root,8,8,984,1,C.gold,"ARTWORK");rect(root,16,66,968,598,C.paper,"BORDER")
     label(root,"GANKMARK",32,18,202,28,20,C.light);label(root,L("КАРТА ЛИЧНОЙ ИСТОРИИ"),260,25,392,20,13,C.gold)
-    self.journal=button(root,L("К журналу"),742,18,126,function() if S.Book then S.Book:Open(nil,false) end end,true)
+    self.journal=button(root,L("К журналу"),742,18,126,function()
+        if V.bookOrigin then S.Book:ResumeOrigin(V.bookOrigin) elseif S.Book then S.Book:Open(nil,false) end
+    end,true)
     self.close=button(root,"x",934,18,34,function() V:Close() end,true)
     self.periodButtons={};self.kindButtons={}
     label(root,L("ПЕРИОД"),32,87,60,16,10,C.muted)
@@ -168,7 +174,7 @@ function V:Build()
         b.bg=rect(b,0,0,314,53,C.light,"BACKGROUND");b.stripe=rect(b,0,0,3,53,C.teal,"ARTWORK")
         b.name=label(b,"",12,5,290,17,12,C.ink)
         b.detail=label(b,"",12,23,290,14,10,C.muted);b.place=label(b,"",12,38,290,13,10,C.muted);hover(b)
-        b:SetScript("OnClick",function() if b.record and S.Book then V:HideTooltip();S.Book:Open(b.record.name,false) end end)
+        b:SetScript("OnClick",function() if b.record and S.Book then V:OpenDossier(b.record) end end)
         self.listRows[i]=b
     end
     self.listEmpty=label(root,"",654,238,314,140,14,C.muted,true)
@@ -286,17 +292,23 @@ function V:CycleMap(delta)
     if index==0 and delta<0 then index=1 end
     self:SelectMap(maps[((index-1+delta)%#maps)+1].id)
 end
-function V:Refresh()
+function V:Refresh(path)
     if not self.frame or not S.MapHistory then return end
-    self.data=S.MapHistory.Build({period=self.period,kind=self.kind});self.cluster=nil;self.page=1
+    self.data=S.MapHistory.Build({period=self.period,kind=self.kind});self.cluster=nil;self.page=path and path.page or 1
     local exists=self.mapID==false
     for _,m in ipairs(self.data.maps) do if m.id==self.mapID then exists=true end end
     if not exists then self.mapID=self.data.maps[1] and self.data.maps[1].id or false end
     local groupExists=false
-    for _,g in ipairs(self.data.unlocatedGroups or {}) do if g.key==self.groupKey then groupExists=true end end
+    for i,g in ipairs(self.data.unlocatedGroups or {}) do
+        if g.key==self.groupKey then
+            groupExists=true
+            if path then self.groupPage=math.ceil(i/6) end
+            break
+        end
+    end
     if not groupExists then self.groupKey=nil end
     if self.mapPicker then self.mapPicker:Hide() end
-    self:Render()
+    self:Render(path)
 end
 function V:PaintPin(b,hovering)
     local selected=self.cluster==b.record
@@ -412,12 +424,17 @@ function V:RenderGroups()
     end
     self.groupPager:SetText(self.groupPage.." / "..pages);self.groupPrev:SetAlpha(self.groupPage>1 and 1 or 0.4);self.groupNext:SetAlpha(self.groupPage<pages and 1 or 0.4)
 end
-function V:RenderList()
+function V:RenderList(path)
     if not self.frame or not self.data then return end
     self:HideTooltip()
     local source=self.cluster and {records=self.cluster.records} or self.data
     local selected=S.MapHistory.Select(source,{mapID=self.mapID,groupKey=self.mapID==false and self.groupKey or nil,search=self.query})
     local entries=selected.records;self.selection=selected;self.visibleRecords=entries
+    if path then
+        for i,event in ipairs(entries) do
+            if event.id==path.eventID and event.name==path.name then self.page=math.ceil(i/self.ROWS);break end
+        end
+    end
     local pages=math.max(1,math.ceil(#entries/self.ROWS));self.page=math.max(1,math.min(self.page,pages))
     local archive=self.mapID==false;local left,width=archive and 300 or 654,archive and 668 or 314
     self.listTitle:ClearAllPoints();self.listTitle:SetPoint("TOPLEFT",self.frame,"TOPLEFT",left,-204);self.listTitle:SetWidth(width)
@@ -472,7 +489,7 @@ function V:RenderList()
         self.groupHelp:SetText(L("Без координат: ")..selected.count..L(" событий / имён: ")..selected.players.."\n"..L("Сохранённое место - твоя зона при записи. Точка на карте неизвестна."))
     end
 end
-function V:Render()
+function V:Render(path)
     if not self.frame or not self.data then return end
     self:HideTooltip()
     for key,b in pairs(self.periodButtons) do selectButton(b,key==self.period) end
@@ -488,12 +505,40 @@ function V:Render()
     local mapsAvailable=#self.data.maps>0;self.mapPrev:SetAlpha(mapsAvailable and 1 or 0.4);self.mapNext:SetAlpha(mapsAvailable and 1 or 0.4)
     local archive=self.mapID==false
     self:PaintArt();shown(self.canvas,not archive);shown(self.groups,archive);shown(self.groupsTitle,archive);shown(self.groupHelp,archive)
+    -- Rebuilt pins may be in a different order. Only restore an exact event
+    -- from the same map, never a neighbouring pin or a stale record table.
+    if path and path.pinned and self.mapID==path.mapID and self.clustered then
+        for _,pin in ipairs(self.clustered.pins) do
+            for _,event in ipairs(pin.records) do
+                if event.id==path.eventID and event.name==path.name then self.cluster=pin;break end
+            end
+            if self.cluster then break end
+        end
+        self:RefreshPinStates()
+    end
     shown(self.legend,not archive);shown(self.selectionSummary,not archive)
-    self:RenderGroups();self:RenderList()
+    self:RenderGroups();self:RenderList(path)
 end
-function V:Open()
+function V:OpenDossier(event)
+    self:HideTooltip()
+    S.Book:Open(event.name,false,{
+        key="map",book=self.bookOrigin,period=self.period,kind=self.kind,mapID=self.mapID,
+        groupKey=self.groupKey,groupPage=self.groupPage,page=self.page,query=self.query or "",
+        pinned=self.cluster~=nil,eventID=event.id,name=event.name,
+    })
+end
+function V:Open(path)
     if not S.MapHistory then return false end
-    self:Build();self:Scale();self:Refresh();self.frame:Show();return true
+    self:Build()
+    if path then
+        self.bookOrigin=path.book;self.period=path.period;self.kind=path.kind;self.mapID=path.mapID
+        self.groupKey=path.groupKey;self.groupPage=path.groupPage;self.query=path.query
+        self.search:SetText(self.query);shown(self.searchHint,self.query=="")
+    elseif not self.frame:IsShown() then
+        self.bookOrigin=S.Book and S.Book.CaptureOrigin and S.Book:CaptureOrigin()
+    end
+    self.journal.label:SetText(self.bookOrigin and self.bookOrigin.mode=="dossier" and L("К досье") or L("К журналу"))
+    self:Scale();self:Refresh(path);self.frame:Show();return true
 end
 function V:Close() if self.frame then self.frame:Hide() end end
 V.Hide=V.Close

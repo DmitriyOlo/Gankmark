@@ -43,7 +43,7 @@ GameTooltip={lines={},GetOwner=function(self) return self.owner end,SetOwner=fun
     Show=function() end,Hide=function(self) self.owner=nil end}
 PlaySound=function(id,channel) played[#played+1]={id=id,channel=channel};return true end
 local S={}
-for _,file in ipairs({"Compat.lua","Locale.lua","LocaleAlerts.lua","Context.lua","Alerts.lua","Panels.lua"}) do assert(loadfile(base.."/"..file))("Gankmark",S) end
+for _,file in ipairs({"Compat.lua","Locale.lua","LocaleAlerts.lua","LocaleBook.lua","LocalePeople.lua","LocaleRoster.lua","LocaleStats.lua","LocalePanels.lua","Context.lua","Alerts.lua","AlertCard.lua","Panels.lua","AlertHistory.lua"}) do assert(loadfile(base.."/"..file))("Gankmark",S) end
 local A,P=S.Alerts,S.Panels
 S.Memory={Get=function(name) return {name=name} end,Sanitize=function(value) return value or {} end};S.Book={Open=function(self,name) self.opened=name end}
 S.Command=function() end;S.Refresh=function() end
@@ -163,4 +163,52 @@ check(external:IsShown() and not another:IsShown() and overlay:IsShown(),"regist
 local n=0;for _ in pairs(P.primaryWindows) do n=n+1 end;check(n==2,"primary registry deduplicates frames")
 S.Locale:Initialize({language="enUS"})
 check(A:CategoryLabel("stealth")=="Stealth observed" and A:SoundLabel("new")=="Warning","new category controls translate at display time")
+reset()
+S.Locale:Initialize({language="ruRU"})
+local history=S.AlertHistory
+local prior=history.serial
+P.alertSectionButtons.banner.scripts.OnClick()
+P.alertDocks.left.scripts.OnClick()
+check(P.bannerPreview and P.banner.points.TOP.x==-382 and P.banner.points.TOP.y==-64,"left dock previews with an eight-unit margin")
+check(history.serial==prior and not P.bannerContext,"docking preview neither logs a player nor consumes an alert")
+check(S.Settings(S.db).alertDock=="left" and not S.Settings({alertDock="invalid"}).alertDock,"docks persist with a strict allowlist")
+P.alertDocks.right.scripts.OnClick()
+A:SetScale(1.25)
+check(math.abs(P.banner.points.TOP.x*1.25+420*1.25/2-592)<0.001,"right edge stays docked across scales")
+UIParent:SetSize(800,600);A:LayoutBanner(P.banner)
+check(math.abs(P.banner.points.TOP.x*1.25+420*1.25/2-392)<0.001,"right edge follows resolution changes")
+UIParent:SetSize(1200,900);A:Dock("center")
+check(P.banner.points.TOP.x==0 and S.db.alertDock=="center","center is a distinct dock")
+check(A:SaveBannerPosition(P.banner) and not S.db.alertDock,"free positioning clears dock preference")
+A:ResetPlacement()
+S.Memory.WallNow=function() return 1800000000 end
+local ctx={name="Mr Child",kind="new",classFile="ROGUE",level=57,rangeText="10-30 ярд",cohortCount=2,
+    knownKiller={lastAt=1800000000-8*86400,count=1,zone="Тернистая долина"},
+    previousEncounterText="Unrelated sighting",others={{name="Scout",kind="new",context={name="Scout",watched=true}}}}
+C_Texture={GetAtlasInfo=function() return {} end}
+function methods:SetAtlas(atlas) self.atlas=atlas end
+check(A:Deliver(false,"СНОВА ЗАМЕЧЕН","Mr Child / ещё 1",4,"Text",ctx),"group accepted")
+check(P.bannerName.text=="Mr Child" and P.bannerCount.text=="Ещё 1" and P:BannerActionName()=="Mr Child","group size never alters dossier identity")
+check(P.bannerDetail.text=="Убивал тебя 1 раз  /  8 дней назад  /  Тернистая долина","card leads with the verified death, not a more recent sighting")
+check(P.bannerIcon.shown and P.bannerIcon.atlas=="classicon-rogue" and not P.bannerFallback.shown and P.bannerMeta.text:find("57",1,true),"native class icon and level are bound together")
+ctx.others[1].name="Changed";ctx.others[1].context.name="Changed"
+P:BannerTooltip()
+check(P.bannerPrevious.text:find("Scout",1,true) and table.concat(GameTooltip.lines," "):find("Scout / Чёрный список",1,true),"group names and facts are immutable")
+check(history.serial==prior+2 and history.entries[2].name=="Scout","one grouped card records each named player once")
+now=103;P:Tick()
+check(P.bannerProgress.w==207.5,"lifetime bar is half full three seconds into the warning")
+C_Texture.GetAtlasInfo=function() error("unknown atlas") end
+S.Locale:Initialize({language="enUS"})
+ctx.knownKiller.count=2;ctx.knownKiller.lastAt=1800000000-21*86400
+ctx.cohortCount=1;ctx.others=nil
+P:Banner("TARGETING YOU","Mr Child",5,"",ctx)
+check(P.bannerFallback.shown and not P.bannerIcon.shown and P.bannerCount.text=="","missing atlas and solo entry clear previous visual state")
+check(P.bannerDetail.text=="Killed you 2 times  /  21 days ago  /  Тернистая долина","English plural preserves the recorded place")
+S.Locale:Initialize({language="ruRU"})
+P:Banner("heading","Mr Child",5,nil,ctx)
+check(P.bannerDetail.text:find("2 раза  /  21 день назад",1,true),"Russian count inflection covers both numbers")
+P:Banner("heading","Solo",5,nil,{name="Solo"})
+check(P.banner.h==70 and P.bannerMeta.text=="" and P.bannerPrevious.text=="" and P.bannerDetail.text=="","unknown fields clear all old context")
+now=110;P:Tick()
+check(not P.banner:IsShown() and not P.bannerContext,"expired cards release the old group")
 print("Alert delivery/layout: "..checks.." checks passed (simulated Lua 5.1)")

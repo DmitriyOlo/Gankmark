@@ -107,7 +107,13 @@ function B:Build()
     root:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=2});root:SetBackdropColor(unpack(C.leather));root:SetBackdropBorderColor(unpack(C.gold))
     if type(UISpecialFrames)=="table" then table.insert(UISpecialFrames,addonName.."Fieldbook") end
     root:SetScript("OnShow",function() if S.Panels and S.Panels.ActivatePrimaryWindow then S.Panels:ActivatePrimaryWindow(root) end end)
-    root:SetScript("OnHide",function() B:HideTooltip();B.hoveredPerson=nil;B.hoveredEvent=nil;if B.search then B.search:ClearFocus() end;if B.memoryEditor then B:CloseRecollection() end;if B.tagsDrawer then B.tagsDrawer:Hide() end end)
+    root:SetScript("OnHide",function()
+        B:HideTooltip();B.hoveredPerson=nil;B.hoveredEvent=nil;B.panelReturn=nil
+        if root.StopMovingOrSizing then root:StopMovingOrSizing() end
+        if B.search then B.search:ClearFocus() end
+        if B.memoryEditor then B:CloseRecollection() end
+        B:CloseTags()
+    end)
     local grip=CreateFrame("Frame",nil,root);self.grip=grip
     grip:SetSize(260,56);grip:SetPoint("TOPLEFT",root,"TOPLEFT",0,0);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function() root:StartMoving() end)
@@ -133,11 +139,12 @@ function B:Build()
     self.brand=label(root,"GANKMARK",61,14,160,20,17,C.light)
     self.subtitle=label(root,L("ПОЛЕВОЙ ЖУРНАЛ"),61,37,270,15,11,C.gold)
     self.back=button(root,L("< К встречам"),278,20,116,function() B:Back() end,true)
-    self.reveal=button(root,L("Показать в списке"),278,20,116,function() B:RevealSelected() end,true)
+    self.reveal=button(root,L("Найти в списке"),278,20,116,function() B:RevealSelected() end,true)
+    S.Font(self.back.label,11);S.Font(self.reveal.label,11)
     self.tabDossier=button(root,L("Досье"),400,20,82,function() B:GoDossier(B.selected) end,true)
-    self.tabJournal=button(root,L("Встречи"),488,20,90,function() if B.returnView then B:Back() else B.mode="journal";B:ResetEvents();B:Render() end end,true)
-    self.tabStatistics=button(root,L("Статистика"),584,20,110,function() S.Command("stats") end,true)
-    self.tabMap=button(root,L("Карта"),700,20,72,function() S.Command("map") end,true)
+    self.tabJournal=button(root,L("Встречи"),488,20,90,function() B:GoJournal() end,true)
+    self.tabStatistics=button(root,L("Статистика"),584,20,110,function() B:GoPanel("stats") end,true)
+    self.tabMap=button(root,L("Карта"),700,20,72,function() B:GoPanel("map") end,true)
     self.close=button(root,"x",790,17,42,function() B:Hide() end,true)
     self.peopleArea=CreateFrame("Frame",nil,root);self.peopleArea:SetSize(246,508);self.peopleArea:SetPoint("TOPLEFT",root,"TOPLEFT",18,-64)
     self.peopleArea:EnableMouseWheel(true);self.peopleArea:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,true) end)
@@ -517,16 +524,52 @@ function B:RestoreView(view)
     view=view or {mode="journal",page=1,eventPage=1,query="",watchedOnly=false,liveOnly=false,sortMode="recent",period="all",eventKind="all"}
     for _,key in ipairs(viewKeys) do self[key]=view[key] end
     self.liveOnly=self.liveOnly==true;self.sortMode=self.sortMode or "recent";self.section=self.section or "episodes";self.expanded=view.expanded or {};self.renderedEventPage=self.eventPage
-    self.search:SetText(self.query or "");self.returnView=nil
+    self.search:SetText(self.query or "");self.returnView=nil;self.seekSelection=nil
     if self.query=="" then self.searchHint:Show() else self.searchHint:Hide() end
+end
+-- Keep a single route back to the original book, even when crossing from
+-- one explorer to another through a dossier. No roster or widget snapshots.
+function B:CaptureOrigin()
+    if not self.root or not self.root:IsShown() then return end
+    if self.panelReturn then return self.panelReturn.book end
+    local view=self:SnapshotView()
+    view.returnView=self.returnView;view.demo=self.demo;view.realView=self.realView
+    return view
+end
+function B:ResumeOrigin(view)
+    if not view then self:Open(nil,false);return end
+    self:Build();self:CloseTags();self:CloseRecollection();self:HideTooltip()
+    self.panelReturn=nil;self.demo=view.demo==true;self.realView=view.realView
+    self:RestoreView(view);self.returnView=view.returnView
+    self:Scale();self:Render();self.root:Show()
+end
+function B:GoJournal()
+    if self.returnView then self:Back();return end
+    local origin=self.panelReturn and self.panelReturn.book
+    if origin and origin.mode=="journal" then self:ResumeOrigin(origin);return end
+    if origin and origin.returnView then
+        local journal=origin.returnView
+        journal.demo=origin.demo;journal.realView=origin.realView
+        self:ResumeOrigin(journal);return
+    end
+    self.panelReturn=nil;self.mode="journal";self:ResetEvents();self:Render()
+end
+function B:GoPanel(key)
+    local path=self.panelReturn
+    if not path or path.key~=key then S.Command(key);return end
+    self:CloseTags();self:CloseRecollection();self:HideTooltip()
+    if key=="map" then S.MapUI:Open(path)
+    elseif key=="recent" then S.AlertHistory:ReturnToList(path)
+    else S.StatisticsUI:Open(nil,path) end
 end
 function B:GoDossier(name)
     if self.mode=="journal" then self.returnView=self:SnapshotView() end
     self.selected=name;self.mode="dossier";self.section="episodes";self:ResetEvents();self:Render()
 end
 function B:Back()
-    if not self.returnView then return end
-    self:RestoreView(self.returnView);self:Render()
+    if self.returnView then
+        self:CloseTags();self:CloseRecollection();self:RestoreView(self.returnView);self:Render()
+    elseif self.panelReturn then self:GoPanel(self.panelReturn.key) end
 end
 function B:Wheel(delta,left)
     self:HideTooltip()
@@ -821,6 +864,8 @@ function B:EditRecollection(record)
     self:UpdateRecollectionStatus();self.memoryEditor:Show()
 end
 function B:CloseRecollection(discard)
+    -- Parent visibility can change before the child gets its OnHide callback.
+    if not discard and self.memoryEditor:IsShown() then self:CaptureRecollectionDraft() end
     if discard and self.memoryKey then self.drafts[self.memoryKey]=nil;self.memoryKey=nil end
     self.memoryEditor:Hide();self.memoryDeletePending=false
 end
@@ -996,8 +1041,22 @@ function B:Render()
     self.searchClear:SetAlpha(self.query~="" and 1 or 0.4)
     self.tagFilterControl.label:SetText(self:CompactText(self.watchedOnly and L("Чёрный список") or (L("Метка: ")..(self.relationFilter and L(relationLabels[self.relationFilter]) or L("любая"))),1,120))
     self.clearFilters:SetAlpha((restricted or self.period~="all" or self.eventKind~="all") and 1 or 0.35)
-    if self.outsideFilter and self.mode=="dossier" then self.reveal:Show();self.back:Hide()
-    else self.reveal:Hide();if self.returnView and self.mode=="dossier" then self.back:Show() else self.back:Hide() end end
+    local path=self.panelReturn
+    local back=self.mode=="dossier" and (self.returnView or path)
+    local reveal=self.outsideFilter and self.mode=="dossier"
+    if back then
+        self.back.label:SetText(self.returnView and L("< К встречам") or path.key=="map" and L("< К карте")
+            or path.key=="recent" and L("< К тревогам") or L("< К статистике"))
+        self.back:Show()
+    else self.back:Hide() end
+    -- A filtered-out dossier still needs both the return route and Reveal.
+    self.identity:SetWidth(reveal and back and 384 or 508)
+    if reveal then
+        self.reveal:ClearAllPoints()
+        if back then self.reveal:SetPoint("TOPLEFT",self.detail,"TOPLEFT",392,-1)
+        else self.reveal:SetPoint("TOPLEFT",self.root,"TOPLEFT",278,-20) end
+        self.reveal:Show()
+    else self.reveal:Hide() end
     self.filterAll.selected=not self.watchedOnly and not self.liveOnly and not self.relationFilter;self.filterFavorite.selected=self.relationFilter=="favorite";self.filterLive.selected=self.liveOnly
     for _,b in ipairs({self.filterAll,self.filterFavorite,self.filterLive}) do b.bg:SetColorTexture(0.52,0.28,0.14,b.selected and 0.25 or 0.06) end
     self.tabDossier.selected=self.mode=="dossier";self.tabJournal.selected=self.mode=="journal"
@@ -1060,8 +1119,9 @@ function B:Render()
     self.renderedRevision=S.Memory.revision;self.renderedNote=self.selected and note(self.selected);self.renderedWatch=self.selected and watched(self.selected)
     self.lastRender=S.Now();self:RefreshPresence();self:RefreshRelations();self:RefreshTooltip()
 end
-function B:Open(name,watchedOnly)
-    self:Build();self:CloseTags();self:CloseRecollection();self.demo=false;self.returnView=nil;self.relationFilter=nil;self.section="episodes";self.expanded={};self:ResetEvents()
+function B:Open(name,watchedOnly,panelReturn)
+    self:Build();self:CloseTags();self:CloseRecollection();self:HideTooltip()
+    self.demo=false;self.realView=nil;self.returnView=nil;self.panelReturn=nil;self.relationFilter=nil;self.section="episodes";self.expanded={};self:ResetEvents()
     if watchedOnly~=nil then
         self.watchedOnly=watchedOnly;self.liveOnly=false;self.page=1
         if watchedOnly then
@@ -1069,6 +1129,7 @@ function B:Open(name,watchedOnly)
         end
     end
     if name and S.ValidName(name) then
+        self.panelReturn=panelReturn
         self.selected=name;self.mode="dossier";self.eventPage=1;self.page=1;self.seekSelection=true
         self.query="";self.watchedOnly=false;self.liveOnly=false;self.search:SetText("");self.searchHint:Show()
     elseif not name then self.mode=watchedOnly and "dossier" or "journal";self.eventPage=1 end
@@ -1101,6 +1162,7 @@ function B:Tick()
     if self.renderedRelationsRevision~=(S.Relations and S.Relations.revision) or self.renderedBlacklistRevision~=(S.Blacklist and S.Blacklist.revision) or (self.liveOnly and self.renderedPeopleLiveRevision~=S.Memory.liveRevision) or self.renderedRevision~=S.Memory.revision or self.renderedNote~=(self.selected and note(self.selected)) or self.renderedWatch~=(self.selected and watched(self.selected)) or S.Now()-(self.lastRender or 0)>=30 then self:Render() end
 end
 function B:Demo()
+    self.panelReturn=nil
     self:Build();self:CloseTags();self:CloseRecollection();if not self.demo then self.realView=self:SnapshotView() end;self.returnView=nil;self.relationFilter=nil;self.section="episodes";self.expanded={};self:ResetEvents();self.liveOnly=false;self.sortMode="recent";self.period="all";self.eventKind="all";self.demo=true;self.mode="dossier";self.page=1;self.eventPage=1;self.query="";self.search:SetText("");self.searchHint:Show();self.watchedOnly=false
     self.demoPeople={
         {name=L("Ворон Тихий"),class="ROGUE",className=L("Разбойник"),level=60,guild=L("Сумеречный дозор"),lastSeen=3,encounters=4,watched=true,story=L("Ваши пути впервые пересеклись в Предгорьях Хилсбрада. С тех пор записаны четыре встречи. Последняя - у дороги в Альтерак.")},
