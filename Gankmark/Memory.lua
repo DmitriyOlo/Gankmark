@@ -270,39 +270,49 @@ local function profile(name,raw,maximumZones)
     end
     return p
 end
--- Eviction candidates have already been checked for personal protection.
+-- Newest first, with deterministic tie breaking even without server dates.
 local function recencyLess(a,b)
     if (a.lastSeen or 0)~=(b.lastSeen or 0) then return (a.lastSeen or 0)>(b.lastSeen or 0) end
     if (a.lastSeq or 0)~=(b.lastSeq or 0) then return (a.lastSeq or 0)>(b.lastSeq or 0) end
     return a.name<b.name
 end
+local function evict(db,name)
+    db.people[name]=nil
+    -- Sanitization and deletion previews work on copies. Only a removal from
+    -- the current archive can end this session's encounter for that identity.
+    if db==M.db then M.runtime[name]=nil end
+end
 local function trim(db,now,preferences)
     local cap=limits(preferences);local ttl=cap.days*86400
-    local ordinary,protected={},{};local total=0
+    local protected={};local total=0
+    local function keep(name)
+        if protected[name]==nil then protected[name]=protectedName(name,preferences) end
+        return protected[name]
+    end
     local removed={peopleRemoved=0,eventsRemoved=0,zonesRemoved=0}
     for name,p in pairs(db.people) do
-        local keep=protectedName(name,preferences);protected[name]=keep
-        if ttl>0 and now and p.lastSeen and now>=p.lastSeen and now-p.lastSeen>ttl and not keep then
-            db.people[name]=nil;removed.peopleRemoved=removed.peopleRemoved+1
+        if ttl>0 and now and p.lastSeen and now>=p.lastSeen and now-p.lastSeen>ttl and not keep(name) then
+            evict(db,name);removed.peopleRemoved=removed.peopleRemoved+1
         else
             total=total+1
-            if not keep then ordinary[#ordinary+1]=p end
             while cap.zones>0 and #p.zones>cap.zones do table.remove(p.zones);removed.zonesRemoved=removed.zonesRemoved+1 end
         end
     end
     -- Personal-associated profiles are never evicted by a lowered observation
     -- cap. Overflow is reported; ordinary newcomers wait for available space.
-    if cap.people>0 and total>cap.people and #ordinary>0 then
+    if cap.people>0 and total>cap.people then
+        local ordinary={}
+        for name,p in pairs(db.people) do if not keep(name) then ordinary[#ordinary+1]=p end end
         table.sort(ordinary,recencyLess)
         local discard=math.min(#ordinary,total-cap.people)
         for i=#ordinary-discard+1,#ordinary do
-            db.people[ordinary[i].name]=nil;removed.peopleRemoved=removed.peopleRemoved+1
+            evict(db,ordinary[i].name);removed.peopleRemoved=removed.peopleRemoved+1
         end
     end
     local kept={}
     for _,e in ipairs(db.events) do
         if db.people[e.name] and not reached(#kept,cap.events)
-            and (ttl==0 or not now or not e.at or now<e.at or now-e.at<=ttl or protected[e.name]) then kept[#kept+1]=e
+            and (ttl==0 or not now or not e.at or now<e.at or now-e.at<=ttl or keep(e.name)) then kept[#kept+1]=e
         else removed.eventsRemoved=removed.eventsRemoved+1 end
     end
     if removed.eventsRemoved>0 then db.events=kept end
@@ -375,14 +385,26 @@ local function getOrCreate(name)
     if not p then p=profile(name,{});db.people[name]=p end
     return p
 end
-local function addEvent(kind,p,at,zone,action,sub,position)
+local function addEvent(kind,p,at,zone,action,sub,position,batch)
     local db=ensure();db.serial=db.serial+1
     local e=mapPosition({seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,subZone=subZone(zone,sub),stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action},position)
     p.lastSeq=e.seq
+    if batch then batch[#batch+1]=e;return e end
     table.insert(db.events,1,e)
     local maximum=limits().events
     while maximum>0 and #db.events>maximum do table.remove(db.events) end
     return e
+end
+-- The model may discover a whole raid in one refresh. Move the retained
+-- suffix once, preserving the exact order and cap of repeated front inserts.
+local function prependBatch(events,batch,maximum)
+    local n=#batch
+    if n==0 then return end
+    local size=#events
+    local retained=maximum>0 and math.min(size+n,maximum) or size+n
+    for i=retained,n+1,-1 do events[i]=events[i-n] end
+    for i=1,math.min(retained,n) do events[i]=batch[n-i+1] end
+    for i=retained+1,size do events[i]=nil end
 end
 
 -- Presence is a disposable public snapshot. Never attach it to M.db or copy
@@ -415,7 +437,16 @@ local function updatePresence(records,mono)
         local previous=M.live[name]
         if not previous or previous.state~=p.state or previous.source~=p.source or previous.targetsMe~=p.targetsMe then changed=true;break end
     end
-    if not changed then for name in pairs(M.live) do if not live[name] then changed=true;break end end end
+    -- Once missing, a session needs no work until that name returns. Walk
+    -- the previous visible/stale rows, never all names seen since login.
+    for name,p in pairs(M.live) do
+        local current=live[name]
+        if not current then changed=true end
+        if p.state=="live" and (not current or current.state~="live") then
+            local rt=M.runtime[name]
+            if rt then rt.missing=true end
+        end
+    end
     M.live=live
     if changed then M.liveRevision=M.liveRevision+1 end
 end
@@ -456,32 +487,47 @@ function M.Update(records)
     updatePresence(records,mono)
     local zone,sub=S.LocationSnapshot()
     local position,captured
-    local seen,activeNames={},{}
+    local seen,batch={},{}
     local size -- Count only when a new identity actually needs admission.
-    local noOrdinarySlot,noProtectedSlot=false,false
-    for _,r in ipairs(records) do
-        r=object(r);local name=r and S.Text(field(r,"name"))
-        if name and S.ValidName(name) and field(r,"active")==true and field(r,"demo")~=true then activeNames[name]=true end
-    end
-    for name,rt in pairs(M.runtime) do
-        if not activeNames[name] then rt.missing=true end
+    -- Inactive profiles cannot change recency during this refresh. Order
+    -- them once on demand, then check protection only as each one comes up
+    -- for eviction. Do not retain this pool across changes to notes or tags.
+    local inactive,allProtected
+    local function oldest(important)
+        if allProtected then return nil end
+        if not inactive then
+            inactive={}
+            for name,p in pairs(db.people) do
+                local presence=M.live[name]
+                if not presence or presence.state~="live" then inactive[#inactive+1]=p end
+            end
+            table.sort(inactive,recencyLess)
+        end
+        local victim=inactive[#inactive]
+        while victim and protectedName(victim.name) do
+            inactive[#inactive]=nil;victim=inactive[#inactive]
+        end
+        -- A personally marked newcomer may also displace an ordinary live
+        -- record. Recheck this much smaller set because a profile earlier
+        -- in the same scan may just have received a new sequence number.
+        if important then
+            for name,presence in pairs(M.live) do
+                local p=db.people[name]
+                if p and presence.state=="live" and (not victim or recencyLess(victim,p))
+                    and not protectedName(name) then victim=p end
+            end
+            if not victim then allProtected=true end
+        end
+        if victim and inactive[#inactive]==victim then inactive[#inactive]=nil end
+        return victim
     end
     local function admit(name)
         if db.people[name] then return db.people[name] end
         if cap.people>0 and not size then size=0;for _ in pairs(db.people) do size=size+1 end end
         if cap.people>0 and size>=cap.people then
-            local victim;local important=protectedName(name)
-            if (important and noProtectedSlot) or (not important and noOrdinarySlot) then return nil end
-            for old,p in pairs(db.people) do
-                if not protectedName(old) and (not activeNames[old] or important) then
-                    if not victim or recencyLess(victim,p) then victim=p end
-                end
-            end
-            if not victim then
-                if important then noProtectedSlot=true else noOrdinarySlot=true end
-                return nil
-            end
-            db.people[victim.name]=nil;M.runtime[victim.name]=nil;size=size-1;changed=true;needsPrune=true
+            local victim=oldest(protectedName(name))
+            if not victim then return nil end
+            evict(db,victim.name);size=size-1;changed=true;needsPrune=true
         end
         if size then size=size+1 end
         return getOrCreate(name)
@@ -515,27 +561,23 @@ function M.Update(records)
                 if priorCount==0 then p.firstSeen=now;p.firstZone=zone;p.firstSubZone=sub end
                 r.previousEncounterAt=oldSeen;r.previousEncounterZone=oldZone;r.previousEncounterSubZone=oldSubZone
                 if not captured then position=S.MapHistory and S.MapHistory.Capture();captured=true end
-                addEvent("encounter",p,now,zone,nil,sub,position);changed=true
+                addEvent("encounter",p,now,zone,nil,sub,position,batch);changed=true
             end
             if now then p.lastSeen=math.max(p.lastSeen or now,now) end
             if rememberZone(p,zone,sub) then changed=true end
             if field(r,"targetsMe")==true and not p.encounterTargeted then
                 p.encounterTargeted=true;p.targets=math.min(p.encounters,p.targets+1)
-                addEvent("target",p,now,zone,nil,sub);changed=true
+                addEvent("target",p,now,zone,nil,sub,nil,batch);changed=true
             end
             r.familiar=p.encounterKnown;r.encounters=p.encounters
             M.runtime[name]={lastMono=mono}
             end
         end
     end
-    -- Bound transient identity tracking too; expiry never touches notes or marks.
-    for name,rt in pairs(M.runtime) do
-        if not db.people[name] then M.runtime[name]=nil end
-    end
+    prependBatch(db.events,batch,cap.events)
     if needsPrune or mono>=M.nextPrune then
         if trim(db,now) then changed=true end
         M.nextPrune=mono+60
-        for name in pairs(M.runtime) do if not db.people[name] then M.runtime[name]=nil end end
     end
     if changed then M.revision=M.revision+1 end
 end
@@ -713,7 +755,6 @@ function M.ApplyStorageLimits(values,confirmed)
     for _,key in pairs(S.STORAGE_KEYS) do S.db[key]=preferences[key] end
     if M.db then
         trim(M.db,wallNow(),S.db)
-        for name in pairs(M.runtime) do if not M.db.people[name] then M.runtime[name]=nil end end
         M.revision=M.revision+1
     else M.Initialize() end
     M.nextPrune=S.Now()+60
@@ -787,7 +828,7 @@ function M.Attack(name,evidence)
             -- Retain all important/current dossiers. The independently saved
             -- blacklist metadata remains useful when the history is full.
             if not victim then return false end
-            db.people[victim.name]=nil;M.runtime[victim.name]=nil
+            evict(db,victim.name)
         end
         p=getOrCreate(name)
     end

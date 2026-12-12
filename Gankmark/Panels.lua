@@ -116,12 +116,77 @@ function P:ActivatePrimaryWindow(active)
 end
 function P:SelectAlertSection(key)
     self.activeAlertSection=key
-    if self.alertHeading then self.alertHeading:SetText(key=="history" and L("Недавние тревоги") or L("Только нужные предупреждения")) end
+    if self.alertHeading then self.alertHeading:SetText(key=="guard" and L("Дозор и дистанция") or key=="history" and L("Недавние тревоги") or L("Только нужные предупреждения")) end
     for id,section in pairs(self.alertSections or {}) do
         if id==key then section:Show() else section:Hide() end
         self.alertSectionButtons[id]:SetActive(id==key)
     end
     if key=="history" and S.AlertHistory then S.AlertHistory:Refresh(true) end
+    if key=="guard" then self:SyncGuard() end
+end
+function P:ShowGuard()
+    self:BuildSettings()
+    self:SelectTab("alerts")
+    self:SelectAlertSection("guard")
+    self.settings:Show()
+    self:Sync()
+end
+
+function P:BuildGuard(section)
+    local modeButtons,radiusButtons={},{}
+    self.guardModes,self.guardRadii=modeButtons,radiusButtons
+    for i,entry in ipairs({{"off","Отключить"},{"smart","Целятся в тебя"},{"risks","Все угрозы"}}) do
+        local mode=entry[1]
+        modeButtons[mode]=button(section,L(entry[2]),(i-1)*138,0,128,function()
+            S.db.liveWatch=mode
+            P:SyncGuard();S.RequestRefresh()
+        end)
+    end
+    label(section,L("ПРИМЕР  /  ВЫМЫШЛЕННЫЕ ИМЕНА"),0,-43,11,404)
+    local panel=CreateFrame("Frame",nil,section)
+    panel:SetSize(404,84);panel:SetPoint("TOPLEFT",section,"TOPLEFT",0,-64)
+    local ground=panel:CreateTexture(nil,"BACKGROUND")
+    ground:SetAllPoints(panel);ground:SetColorTexture(0.13,0.10,0.07,1)
+    self.guardOff=label(panel,L("Останутся только обычные баннеры"),0,-34,12,404)
+    self.guardOff:SetJustifyH("CENTER");self.guardOff:SetTextColor(0.90,0.80,0.63)
+    self.guardPreviewBox=panel
+    self.guardHint=label(section,"",0,-159,11,404)
+    label(section,L("Сигнал при сближении"),0,-209,14,404)
+    for i,radius in ipairs({0,10,20,30,40}) do
+        local yards=radius
+        local caption=yards==0 and L("Выкл.") or string.format(L("%d ярд."),yards)
+        radiusButtons[yards]=button(section,caption,(i-1)*82,-235,76,function()
+            if S.db.watchRadius~=yards then
+                S.db.watchRadius=yards
+                if S.Perimeter then S.Perimeter:Reset() end
+                P:SyncGuard();S.RequestRefresh()
+            end
+        end)
+    end
+    label(section,L("Для опасных меток и прежних убийц. Сигнал сработает, когда дистанция сократится до выбранного порога."),0,-277,11,404)
+end
+function P:SyncGuard()
+    if not self.guardModes then return end
+    local mode=S.db.liveWatch
+    local muted=not S.db.enabled or S.db.profile=="silent" or (S.Context and S.Context.Muted and S.Context:Muted()) or false
+    if self.lastMode==mode and self.lastRadius==S.db.watchRadius and self.guardMuted==muted and self.guardBanners==S.db.banners then return end
+    for option,b in pairs(self.guardModes) do b:SetActive(option==mode) end
+    for yards,b in pairs(self.guardRadii) do b:SetActive(yards==S.db.watchRadius) end
+    if S.LiveWatch then
+        if not self.guardExample then
+            local f=S.LiveWatch:CreateExample(self.guardPreviewBox)
+            f:SetScale(396/420);f:SetPoint("CENTER",self.guardPreviewBox,"CENTER",0,0)
+            self.guardExample=f
+        end
+        S.LiveWatch:PaintExample(self.guardExample,mode)
+    end
+    if mode=="off" then self.guardOff:Show() else self.guardOff:Hide() end
+    self.guardHint:SetText(muted and L("Тревоги заглушены. Настройки дозора сохранятся.")
+        or mode=="off" and L("Полоска отключена. Предупреждение о дистанции настраивается отдельно.")
+        or not S.db.banners and L("Для полоски включи баннеры. Настройки дозора сохранятся.")
+        or mode=="risks" and L("Добавить игроков с опасной меткой и прежних убийц, если включены предупреждения о них.")
+        or L("Показывать до трёх имён, пока противники держат тебя в цели."))
+    self.lastMode,self.lastRadius,self.guardMuted,self.guardBanners=mode,S.db.watchRadius,muted,S.db.banners
 end
 function P:ShowRecentAlerts()
     self:BuildSettings()
@@ -132,6 +197,7 @@ function P:ShowRecentAlerts()
 end
 function P:SyncAlerts()
     if not self.alertScaleControl then return end
+    if self.activeTab=="alerts" and self.activeAlertSection=="guard" then self:SyncGuard() end
     if self.activeTab=="alerts" and self.activeAlertSection=="history" and S.AlertHistory then
         S.AlertHistory:Refresh(false)
     end
@@ -161,8 +227,8 @@ local function window(title,width,height,overlay)
     local widthAvailable=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
     local heightAvailable=S.Number(S.Read(UIParent.GetHeight,UIParent)) or 900
     f:SetScale(math.min(1,(widthAvailable-24)/width,(heightAvailable-24)/height))
-    label(f,title,18,-18,14)
-    button(f,"x",width-44,-10,30,function() f:Hide() end)
+    f.panelTitle=label(f,title,18,-18,14)
+    f.panelClose=button(f,"x",width-44,-10,30,function() f:Hide() end)
     return f
 end
 function P:SelectTab(key)
@@ -347,7 +413,30 @@ end
 function P:BuildSettings()
     if self.settings then return end
     local w=window("GANKMARK  /  "..S.VERSION,604,552);self.settings=w
-    self.settingsStatus=label(w,"",18,-47,10,566)
+    -- Keep the book's dark cover across the header. The opaque paper and
+    -- binding use explicit layers above the backdrop and below the labels.
+    local function inlay(x,y,width,height,r,g,b)
+        local texture=w:CreateTexture(nil,"BORDER")
+        texture:SetPoint("TOPLEFT",w,"TOPLEFT",x,-y);texture:SetSize(width,height)
+        texture:SetColorTexture(r,g,b,1)
+        return texture
+    end
+    w:SetBackdropColor(0.94,0.89,0.77,1)
+    w:SetBackdropBorderColor(0.60,0.42,0.19,1)
+    inlay(2,2,600,67,0.16,0.12,0.08)
+    inlay(2,69,163,443,0.84,0.76,0.60)
+    inlay(165,69,2,443,0.72,0.61,0.43)
+    inlay(2,512,600,1,0.70,0.57,0.37)
+    w.panelTitle:SetTextColor(1,0.91,0.74);S.Font(w.panelTitle,16)
+    w.panelClose:ClearAllPoints();w.panelClose:SetPoint("TOPLEFT",w,"TOPLEFT",556,-18)
+    w.panelClose:SetActive(true)
+    self.settingsStatus=label(w,"",18,-42,11,368)
+    self.settingsStatus:SetTextColor(0.93,0.80,0.56)
+    self.pauseQuick=button(w,"",397,-18,148,function()
+        local paused=S.Context.snoozeUntil and S.Context.snoozeUntil>S.Now()
+        S.Command(paused and "snooze 0" or "snooze 5")
+    end)
+    self.pauseQuick:SetActive(true)
     self.tabs,self.tabButtons={},{}
     local definitions={{"home",L("Главное")},{"observe",L("Наблюдение")},{"window",L("Окно и бой")},{"alerts",L("Тревоги")},{"blacklist",L("Люди и метки")},{"data",L("Журнал и данные")},{"language",L("Язык и новости")}}
     for i,def in ipairs(definitions) do
@@ -367,7 +456,9 @@ function P:BuildSettings()
     label(w,L("Настройки сохраняются сразу. Размеры в бою изменятся после его окончания."),18,-526,10,566)
     local t=self.tabs.home
     label(t,L("Предупреждения под твой стиль игры"),0,0,15,404)
-    label(t,L("Выбери профиль. Размер окна и хранение не меняются."),0,-29,11,404)
+    self.homeGuard=button(t,L("Дозор  >"),0,-31,128,function() P:ShowGuard() end)
+    self.homeRivals=button(t,L("Личные счёты  >"),138,-31,128,function() S.Command("rivals") end)
+    self.homeRecent=button(t,L("Недавние  >"),276,-31,128,function() P:ShowRecentAlerts() end)
     self.homeProfiles={}
     for i,definition in ipairs({
         {"all","Все предупреждения","Новые встречи, возвраты и важные события."},
@@ -375,9 +466,14 @@ function P:BuildSettings()
         {"silent","Тихий журнал","Без звука и баннеров. Запись работает по твоим настройкам."},
     }) do
         local profile=definition[1]
-        local b=button(t,L(definition[2]),0,-62-(i-1)*70,404,function() S.Command("profile "..profile);P:SyncHome() end)
+        local b=button(t,L(definition[2]),0,-72-(i-1)*68,404,function() S.Command("profile "..profile);P:SyncHome() end)
         b:SetHeight(60);b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",b,"TOPLEFT",12,-9);b.label:SetWidth(380);b.label:SetJustifyH("LEFT");S.Font(b.label,13)
         b.description=label(b,L(definition[3]),12,-32,11,380);b.description:SetHeight(26)
+        local stripe=b:CreateTexture(nil,"ARTWORK")
+        stripe:SetPoint("TOPLEFT",b,"TOPLEFT",0,0);stripe:SetSize(4,58)
+        if profile=="all" then stripe:SetColorTexture(0.17,0.43,0.42,1)
+        elseif profile=="danger" then stripe:SetColorTexture(0.65,0.24,0.12,1)
+        else stripe:SetColorTexture(0.44,0.38,0.29,1) end
         self.homeProfiles[profile]=b
     end
     self.homeBackground=button(t,"",0,-286,404,function() S.Command("background");P:SyncHome() end)
@@ -449,13 +545,14 @@ function P:BuildSettings()
     t=self.tabs.alerts
     self.alertHeading=label(t,L("Только нужные предупреждения"),0,0,15)
     self.alertSections={};self.alertSectionButtons={}
-    for i,definition in ipairs({{"rules",L("Правила")},{"sounds",L("Звуки")},{"banner",L("Баннер")},{"history",L("Недавние")}}) do
+    for i,definition in ipairs({{"rules",L("Правила")},{"guard",L("Дозор")},{"sounds",L("Звуки")},{"banner",L("Баннер")},{"history",L("Недавние")}}) do
         local key=definition[1]
-        self.alertSectionButtons[key]=button(t,definition[2],(i-1)*103,-34,95,function() P:SelectAlertSection(key) end)
+        self.alertSectionButtons[key]=button(t,definition[2],(i-1)*82,-34,76,function() P:SelectAlertSection(key) end)
         local page=CreateFrame("Frame",nil,t);page:SetSize(404,346);page:SetPoint("TOPLEFT",t,"TOPLEFT",0,-80)
         self.alertSections[key]=page
     end
     if S.AlertHistory then S.AlertHistory:Build(self.alertSections.history,label,button) end
+    self:BuildGuard(self.alertSections.guard)
     section=self.alertSections.rules
     self.profileAll=button(section,L("Все"),0,0,128,function() S.Command("profile all") end)
     self.profileDanger=button(section,L("Важные"),138,0,128,function() S.Command("profile danger") end)
@@ -632,6 +729,10 @@ function P:Sync()
     self:SyncStorage()
     self:SyncAlerts()
     local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
+    local paused=S.Context.snoozeUntil and S.Context.snoozeUntil>S.Now()
+    self.pauseQuick:SetCaption(paused and L("Продолжить тревоги") or L("Пауза на 5 минут"))
+    if paused or (S.db.enabled and S.db.profile~="silent" and not S.Context.quiet) then self.pauseQuick:Show()
+    else self.pauseQuick:Hide() end
     self.settingsStatus:SetText(S.Context:Status()..(S.Context.visibilityPending and L(" / видимость изменится после боя") or ""))
     self.observation:SetCaption(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))
     self.observation:SetActive(S.db.enabled)
@@ -994,6 +1095,12 @@ function P:Banner(heading,name,priority,detail,context)
     if type(context)~="table" then context=nil end
     if context and S.ValidName(context.name) then
         data={name=context.name,cohortCount=S.Number(context.cohortCount) or 1}
+        local kind=S.Text(context.kind)
+        data.leadGUID=S.Text(context.leadGUID)
+        data.tracking=kind=="new" or kind=="return" or kind=="target" or kind=="near"
+        data.targeted=kind=="target" or S.Public(context.targetsMe)==true
+        data.radius=kind=="near" and S.db.watchRadius or nil
+        data.classFile,data.level,data.lastRange=S.Text(context.classFile),S.Number(context.level),S.Text(context.rangeText)
         data.groupNames,data.groupLines=S.AlertCard.Group(context)
         for _,key in ipairs({"reason","note","previousEncounterText","recollectionText","relationText","knownKillerText","observationText"}) do
             local value=S.Text(context[key]);if value then data[key]=S.CleanText(value,1800,true) end

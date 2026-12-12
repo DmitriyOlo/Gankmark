@@ -71,6 +71,15 @@ function S.Refresh()
         return S.Model.Refresh(state,S.db.enabled and units() or {},S.Now())
     end)
     if S.Minimap and S.Minimap.Observe then stage("minimap-observe",S.Minimap.Observe,S.Minimap,ready and list or {}) end
+    local live=ready and list or nil
+    if S.AlertCard and S.AlertCard.UpdateLive then
+        stage("banner-live",S.AlertCard.UpdateLive,S.Panels,live)
+    end
+    local crossings
+    if S.Perimeter then
+        local scanned,result=stage("perimeter",S.Perimeter.Scan,S.Perimeter,live)
+        if scanned then crossings=result else S.Perimeter:Reset() end
+    end
     local rendered=false
     if ready then
         if S.SocialCapture then
@@ -81,7 +90,7 @@ function S.Refresh()
         if S.Stealth then stage("stealth-observe",S.Stealth.Observe,list) end
         -- Fresh targeting/visibility facts remain useful even if the archive
         -- stage failed. Skip only enrichment that depends on that write.
-        stage("features",S.Features.Consume,transitions,alerts,recorded)
+        stage("features",S.Features.Consume,transitions,alerts,recorded,crossings)
         rendered=stage("roster",S.UI.Render,S.UI,list)
     end
     if ready and rendered then
@@ -94,6 +103,9 @@ function S.Refresh()
     if S.People then stage("people",S.People.Tick) end
     if S.Minimap then stage("minimap",S.Minimap.Update,S.Minimap) end
     stage("panels",S.Panels.Tick,S.Panels)
+    if S.LiveWatch and not stage("live-watch",S.LiveWatch.Update,S.LiveWatch,live) then
+        stage("live-watch-hide",S.LiveWatch.Hide,S.LiveWatch)
+    end
     stage("book",S.Book.Tick,S.Book)
     if S.StatisticsUI then stage("statistics",S.StatisticsUI.Tick,S.StatisticsUI) end
     if S.MapUI and S.MapUI.Tick then stage("map",S.MapUI.Tick,S.MapUI) end
@@ -253,6 +265,8 @@ function S.Command(message)
         return
     end
     if command == "" or command == "settings" then S.Panels:ToggleSettings(); return
+    elseif command=="rivals" then if S.Rivals then S.Rivals:Open() end;return
+    elseif command=="guard" then S.Panels:ShowGuard();return
     elseif command=="map" then if S.MapUI then S.MapUI:Open() end;return
     elseif command=="player" then if S.People then S.People.Open(value~="" and value or nil) end;return
     elseif command == "minimize" then
@@ -441,6 +455,7 @@ function S.Command(message)
     elseif command == "debug" then debugReport(); return
     else
         S.Print(L("/gankmark - настройки; range max; retention 60; journal; watchlist; watch Имя; find текст; profile all|danger|silent"))
+        S.Print(L("guard — дозор и дистанция; rivals — личные счёты"))
         S.Print(L("/gankmark recent - недавние тревоги за этот сеанс"))
         S.Print("on|off; sound on|off; lock; compact; autoheight; opacity 40-100; diagnose; rows 3-8; width 340-520; reset; test; debug; plates restore")
         S.Print(L("bg on|off; snooze 0-120; combatrows 3-8; combatcompact; scale 60-160; note Имя; preset balanced|minimal|large; banners; tooltips; remember"))
@@ -471,6 +486,13 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         if arg1 == addonName and IsLoggedIn and IsLoggedIn() then initialize() end
     elseif event == "PLAYER_LOGIN" then initialize()
     elseif not active then return end
+    if event=="UNIT_TARGET" then
+        -- Target swaps can precede the next periodic scan. Coalesce player
+        -- changes with other dirty events, ignoring NPCs and hidden tokens.
+        local unit=S.Text(arg1)
+        if S.db.enabled and unit and not dirty and S.Read(UnitIsPlayer,unit)==true then dirty=true end
+        return
+    end
     if active and S.SocialCapture then stage("death-events",S.SocialCapture.OnEvent,event,arg1,arg2) end
     if active and S.Stealth then stage("stealth-events",S.Stealth.OnEvent,event,arg1,arg2,arg3) end
     if event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
@@ -502,7 +524,11 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         S.UI:HideTooltip()
         S.UI.frozen=nil;S.UI.skipFreeze=true;S.UI.page=1
         S.Refresh()
-    elseif event == "PLAYER_ENTERING_WORLD" then
+    elseif event == "PLAYER_LEAVING_WORLD" or event=="PLAYER_ENTERING_WORLD" then
+        if S.Perimeter then S.Perimeter:Reset() end
+        if S.LiveWatch then stage("live-watch-hide",S.LiveWatch.Hide,S.LiveWatch) end
+        if S.Panels.banner then S.Panels.banner:Hide() end
+        if event=="PLAYER_LEAVING_WORLD" then return end
         for unit in pairs(plates) do plates[unit] = nil end
         S.Model.Clear(state)
         S.Detection.recovered={}; S.Detection.recoverAt=0
@@ -514,6 +540,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         S.UI:Layout()
         if S.Book.root then S.Book:Scale() end
+        if S.Rivals and S.Rivals.frame and S.Rivals.data then stage("rivals-scale",S.Rivals.Size,S.Rivals) end
         S.Panels:ScaleWindows()
         if S.MapUI and S.MapUI.Scale then stage("map-scale",S.MapUI.Scale,S.MapUI) end
         if S.People and S.People.Scale then stage("people-scale",S.People.Scale) end
@@ -523,7 +550,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
     else dirty=true end
 end)
 
-for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED" }) do
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_TARGET_CHANGED", "UNIT_TARGET", "PLAYER_FOCUS_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED" }) do
     pcall(events.RegisterEvent, events, event)
 end
 

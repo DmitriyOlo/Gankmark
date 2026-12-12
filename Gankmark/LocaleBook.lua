@@ -2,6 +2,8 @@
 -- Russian source keys are evaluated at display time, after saved settings load.
 local _, S = ...
 S.RegisterLocale({
+    ["ДАННЫЕ ВЫМЫШЛЕНЫ"]="FICTIONAL DATA",
+    ["Счёты"]="Rivals",["< Счёты"]="< Rivals",
     ["Сброс"] = "Reset",
     ["Выбор цели"] = "Targeted",
     ["Атака"] = "Attack",

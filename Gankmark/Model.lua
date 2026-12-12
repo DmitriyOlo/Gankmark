@@ -3,11 +3,12 @@ local L = S.L or function(text) return text end
 local Model = { RETENTION = 60 }
 S.Model = Model
 
-function Model.ReadUnit(unit)
+function Model.ReadUnit(unit,expectedGUID)
     if not S.Text(unit) or S.Read(UnitExists, unit) ~= true then return nil end
     -- Tokens can be reassigned while their fields are being sampled. Anchor
     -- identity before eligibility/metadata reads and verify it again below.
     local guid, name = S.Text(S.Read(UnitGUID, unit)), S.FullName(unit)
+    if expectedGUID and expectedGUID~=guid then return nil end
     if not name and not guid then return nil end
     if S.Read(UnitIsPlayer, unit) ~= true or S.Read(UnitIsUnit, unit, "player") == true then return nil end
     if S.Read(UnitIsVisible, unit) ~= true then return nil end
@@ -29,6 +30,7 @@ function Model.ReadUnit(unit)
     r.tokens = {unit}
     S.Health.Sample(r, unit)
     r.rangeLo, r.rangeHi, r.rangeExact, r.rangeEvidence = S.Range.Get(unit)
+    if r.rangeEvidence and r.rangeEvidence.status=="conflict" then r.rangeConflict=true end
     -- A vanished/dead/reused plate must not manufacture another player's
     -- health, targeting relation or history under the old full name. Public
     -- names remain usable when the GUID is consistently unavailable.
@@ -60,7 +62,15 @@ end
 -- A player may be readable through several tokens. Intersect compatible
 -- estimates; contradictory estimates must not depend on token iteration order.
 function Model.MergeRange(a,b)
-    if a.rangeConflict or b.rangeLo==nil then return end
+    -- A single token can itself have conflicting item/spell responses.
+    -- The next alias must not silently erase that uncertainty.
+    if a.rangeConflict then return end
+    if b.rangeConflict then
+        a.rangeLo,a.rangeHi,a.rangeExact=nil,nil,nil
+        a.rangeConflict,a.rangeEvidence=true,b.rangeEvidence
+        return
+    end
+    if b.rangeLo==nil then return end
     local function adopt()
         a.rangeLo,a.rangeHi,a.rangeExact,a.rangeEvidence=b.rangeLo,b.rangeHi,b.rangeExact,b.rangeEvidence
     end
@@ -89,55 +99,100 @@ function Model.MergeRange(a,b)
     a.rangeLo,a.rangeHi,a.rangeExact,a.rangeEvidence=lo,hi,false,evidence
 end
 
--- Compare observed intervals, never pretend an interval is an exact position.
+-- Item/spell bounds are (low, high] except that the first band includes
+-- zero. An exact stay at the previous inclusive edge is not movement.
+local function direction(r,lo,hi,exact)
+    if r.rangeExact and exact then
+        if r.rangeLo < lo-2 then return "in" end
+        if r.rangeLo > lo+2 then return "out" end
+    elseif r.rangeHi<lo or (r.rangeHi==lo and not exact and lo>0) then
+        return "in"
+    elseif r.rangeLo>hi or (r.rangeLo==hi and not r.rangeExact and hi>0) then
+        return "out"
+    end
+end
+
 function Model.Movement(r, previous, now)
-    if not previous or not previous.active or r.rangeLo == nil then return end
-    local anchor = previous.motionAnchor or {lo=previous.rangeLo, hi=previous.rangeHi, exact=previous.rangeExact, at=now}
-    if anchor.lo == nil then return end
-    r.motionAnchor = anchor
-    if previous.motionUntil and previous.motionUntil > now then r.motion, r.motionUntil = previous.motion, previous.motionUntil end
-    if now - anchor.at < 0.8 then return end
-    local movement
-    if r.rangeExact and anchor.exact then
-        if r.rangeLo < anchor.lo - 2 then movement = "in"
-        elseif r.rangeLo > anchor.lo + 2 then movement = "out" end
-    elseif r.rangeHi <= anchor.lo and r.rangeHi < anchor.hi then movement = "in"
-    elseif r.rangeLo >= anchor.hi and r.rangeLo > anchor.lo then movement = "out" end
-    if movement then r.motion, r.motionUntil = movement, now + 3 end
-    r.motionAnchor = {lo=r.rangeLo, hi=r.rangeHi, exact=r.rangeExact, at=now}
+    if not previous or not previous.active or r.rangeLo==nil then return end
+    if previous.guid and r.guid and previous.guid~=r.guid then return end
+    local anchor=previous.motionAnchor or {lo=previous.rangeLo,hi=previous.rangeHi,
+        exact=previous.rangeExact,at=previous.lastSeen or now}
+    if anchor.lo==nil or now<anchor.at or now-anchor.at>2 then return end
+    r.motionAnchor=anchor
+    if previous.motionUntil and previous.motionUntil>now then
+        -- Do not leave a stale approach cue visible through a reversal.
+        local change=previous.rangeLo and direction(r,previous.rangeLo,previous.rangeHi,previous.rangeExact)
+        if change and change~=previous.motion then
+            r.motionAnchor={lo=r.rangeLo,hi=r.rangeHi,exact=r.rangeExact,at=now}
+            return
+        end
+        r.motion,r.motionUntil=previous.motion,previous.motionUntil
+    end
+    if now-anchor.at<0.8 then return end
+    local movement=direction(r,anchor.lo,anchor.hi,anchor.exact)
+    if movement then r.motion,r.motionUntil=movement,now+3 end
+    r.motionAnchor={lo=r.rangeLo,hi=r.rangeHi,exact=r.rangeExact,at=now}
+end
+
+local function bind(index,key,value)
+    if index[key]==nil then index[key]=value
+    elseif index[key]~=value then index[key]=false end
+end
+
+-- Resolve only pairs actually observed together during this scan. A target
+-- can expose just a name, a plate just a GUID, and a group token both. Fold
+-- all three once regardless of order. Conflicting bindings are unavailable
+-- until the client reports an unambiguous identity again.
+local function collect(units)
+    local samples,byName,byGuid={},{},{}
+    for _,token in ipairs(units) do
+        local r=Model.ReadUnit(token,units.recoveryGUID and units.recoveryGUID[token])
+        if r then
+            samples[#samples+1]=r
+            if r.name and r.guid then
+                bind(byName,r.id,r.guid)
+                bind(byGuid,r.guid,r.id)
+            end
+        end
+    end
+    return samples,byName,byGuid
+end
+
+local healthFields={"displayHP","hasHP","displayMax","hasMax","displayPercent","hasPercent","hp","maxHP"}
+local function merge(current,r)
+    current.guid=current.guid or r.guid
+    current.name=current.name or r.name
+    current.sources[r.source]=true
+    current.tokens[#current.tokens+1]=r.unit
+    if S.Detection.sourcePriority[r.source]<S.Detection.sourcePriority[current.source] then
+        current.source,current.unit=r.source,r.unit
+    end
+    current.selected=current.selected or r.selected
+    current.targetsMe=current.targetsMe or r.targetsMe
+    current.class=current.class or r.class
+    current.className=current.className or r.className
+    current.guild=current.guild or r.guild
+    if not current.level or current.level<1 then current.level=r.level or current.level end
+    Model.MergeRange(current,r)
+    if not current.hasHP and r.hasHP then
+        for _,key in ipairs(healthFields) do current[key]=r[key] end
+    end
 end
 
 function Model.Refresh(state, units, now)
     state.refreshedAt=now
-    local found, ordered, liveGuids, byGuid = {}, {}, {}, {}
-    for _, token in ipairs(units) do
-        local r = Model.ReadUnit(token)
-        if r then
-            if r.guid then liveGuids[r.guid] = true end
-            local current = found[r.id] or (r.guid and byGuid[r.guid])
-            if not current then
-                found[r.id] = r; ordered[#ordered + 1] = r
-                if r.guid then byGuid[r.guid] = r end
+    local found,ordered,liveGuids={},{},{}
+    local samples,byName,byGuid=collect(units)
+    for _,r in ipairs(samples) do
+        local guid=r.guid or byName[r.id]
+        local id=r.name and r.id or byGuid[guid] or r.id
+        if byName[id]~=false and byGuid[guid]~=false then
+            if guid then liveGuids[guid]=true end
+            if found[id] then merge(found[id],r)
             else
-                -- Name visibility can differ between tokens for one player.
-                -- A shared public GUID is identity evidence; keep one row and
-                -- prefer the actual public name over an anonymous GUID row.
-                if not current.name and r.name then
-                    found[current.id] = nil
-                    current.id, current.name = r.id, r.name
-                    found[current.id] = current
-                end
-                if not current.guid and r.guid then current.guid = r.guid end
-                if current.guid then byGuid[current.guid] = current end
-                current.sources[r.source]=true
-                current.tokens[#current.tokens+1]=token
-                if S.Detection.sourcePriority[r.source] < S.Detection.sourcePriority[current.source] then current.source=r.source end
-                current.selected = current.selected or r.selected
-                current.targetsMe = current.targetsMe or r.targetsMe
-                Model.MergeRange(current,r)
-                if not current.hasHP and r.hasHP then
-                    for _, key in ipairs({"displayHP","hasHP","displayMax","hasMax","displayPercent","hasPercent","hp","maxHP"}) do current[key] = r[key] end
-                end
+                r.id=id
+                found[id]=r
+                ordered[#ordered+1]=r
             end
         end
     end

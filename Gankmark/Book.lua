@@ -115,7 +115,7 @@ function B:Build()
         B:CloseTags()
     end)
     local grip=CreateFrame("Frame",nil,root);self.grip=grip
-    grip:SetSize(260,56);grip:SetPoint("TOPLEFT",root,"TOPLEFT",0,0);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
+    grip:SetSize(210,56);grip:SetPoint("TOPLEFT",root,"TOPLEFT",0,0);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
     grip:SetScript("OnDragStart",function() root:StartMoving() end)
     grip:SetScript("OnDragStop",function() root:StopMovingOrSizing() end)
     -- A restrained field folio: inset cover tooling, stacked page edges,
@@ -136,15 +136,16 @@ function B:Build()
     -- Compass mark is ornament, not a claim about a player's coordinates.
     rect(root,29,21,21,1,C.gold,"ARTWORK");rect(root,39,11,1,21,C.gold,"ARTWORK")
     rect(root,34,16,11,11,{0.60,0.44,0.21,0.18},"ARTWORK")
-    self.brand=label(root,"GANKMARK",61,14,160,20,17,C.light)
-    self.subtitle=label(root,L("ПОЛЕВОЙ ЖУРНАЛ"),61,37,270,15,11,C.gold)
-    self.back=button(root,L("< К встречам"),278,20,116,function() B:Back() end,true)
-    self.reveal=button(root,L("Найти в списке"),278,20,116,function() B:RevealSelected() end,true)
+    self.brand=label(root,"GANKMARK",61,14,151,20,17,C.light)
+    self.subtitle=label(root,L("ПОЛЕВОЙ ЖУРНАЛ"),61,37,151,15,11,C.gold)
+    self.back=button(root,L("< К встречам"),216,20,116,function() B:Back() end,true)
+    self.reveal=button(root,L("Найти в списке"),216,20,116,function() B:RevealSelected() end,true)
     S.Font(self.back.label,11);S.Font(self.reveal.label,11)
-    self.tabDossier=button(root,L("Досье"),400,20,82,function() B:GoDossier(B.selected) end,true)
-    self.tabJournal=button(root,L("Встречи"),488,20,90,function() B:GoJournal() end,true)
-    self.tabStatistics=button(root,L("Статистика"),584,20,110,function() B:GoPanel("stats") end,true)
-    self.tabMap=button(root,L("Карта"),700,20,72,function() B:GoPanel("map") end,true)
+    self.tabDossier=button(root,L("Досье"),338,20,74,function() B:GoDossier(B.selected) end,true)
+    self.tabJournal=button(root,L("Встречи"),418,20,82,function() B:GoJournal() end,true)
+    self.tabStatistics=button(root,L("Статистика"),506,20,104,function() B:GoPanel("stats") end,true)
+    self.tabMap=button(root,L("Карта"),616,20,72,function() B:GoPanel("map") end,true)
+    self.tabRivals=button(root,L("Счёты"),694,20,82,function() B:GoPanel("rivals") end,true)
     self.close=button(root,"x",790,17,42,function() B:Hide() end,true)
     self.peopleArea=CreateFrame("Frame",nil,root);self.peopleArea:SetSize(246,508);self.peopleArea:SetPoint("TOPLEFT",root,"TOPLEFT",18,-64)
     self.peopleArea:EnableMouseWheel(true);self.peopleArea:SetScript("OnMouseWheel",function(_,delta) B:Wheel(delta,true) end)
@@ -559,6 +560,7 @@ function B:GoPanel(key)
     if not path or path.key~=key then S.Command(key);return end
     self:CloseTags();self:CloseRecollection();self:HideTooltip()
     if key=="map" then S.MapUI:Open(path)
+    elseif key=="rivals" then S.Rivals:Open(path)
     elseif key=="recent" then S.AlertHistory:ReturnToList(path)
     else S.StatisticsUI:Open(nil,path) end
 end
@@ -1046,7 +1048,7 @@ function B:Render()
     local reveal=self.outsideFilter and self.mode=="dossier"
     if back then
         self.back.label:SetText(self.returnView and L("< К встречам") or path.key=="map" and L("< К карте")
-            or path.key=="recent" and L("< К тревогам") or L("< К статистике"))
+            or path.key=="rivals" and L("< Счёты") or path.key=="recent" and L("< К тревогам") or L("< К статистике"))
         self.back:Show()
     else self.back:Hide() end
     -- A filtered-out dossier still needs both the return route and Reveal.
@@ -1054,7 +1056,7 @@ function B:Render()
     if reveal then
         self.reveal:ClearAllPoints()
         if back then self.reveal:SetPoint("TOPLEFT",self.detail,"TOPLEFT",392,-1)
-        else self.reveal:SetPoint("TOPLEFT",self.root,"TOPLEFT",278,-20) end
+        else self.reveal:SetPoint("TOPLEFT",self.root,"TOPLEFT",216,-20) end
         self.reveal:Show()
     else self.reveal:Hide() end
     self.filterAll.selected=not self.watchedOnly and not self.liveOnly and not self.relationFilter;self.filterFavorite.selected=self.relationFilter=="favorite";self.filterLive.selected=self.liveOnly
@@ -1074,7 +1076,7 @@ function B:Render()
     self.emptyPeople:SetText(#people==0 and (self.query~="" and L("По этому поиску и фильтрам никого нет. Измени слова или нажми Сброс.") or self.relationFilter=="favorite" and L("В избранном пока никого нет. Открой любое досье и нажми В избранное. Контакт текущей цели можно открыть кнопкой Цель >.") or self.relationFilter and (L("С меткой «")..L(relationLabels[self.relationFilter])..L("» подходящих имён нет. Попробуй другую метку или сбрось фильтры.")) or (self.liveOnly and L("Среди досье пока нет игроков со свежими данными. Архивные записи доступны во вкладке Все.") or self.watchedOnly and L("Чёрный список пока пуст. Личные метки вроде Соперник не добавляют игрока в него.") or L("Твой круг знакомых начнётся здесь. Выбери игрока и нажми Цель >, чтобы сохранить контакт; встречи добавятся при наблюдении."))) or "")
     if self.demo then self.demoExit:Show();self.peoplePrev:Hide();self.peopleNext:Hide();self.peoplePage:Hide();self.currentPerson:Hide()
     else self.demoExit:Hide();self.peoplePrev:Show();self.peopleNext:Show();self.peoplePage:Show();self.currentPerson:Show() end
-    self.subtitle:SetText(self.demo and L("ПРИМЕР / ДАННЫЕ ВЫМЫШЛЕНЫ") or L("ПОЛЕВОЙ ЖУРНАЛ"))
+    self.subtitle:SetText(self.demo and L("ДАННЫЕ ВЫМЫШЛЕНЫ") or L("ПОЛЕВОЙ ЖУРНАЛ"))
     local journal=self.mode=="journal"
     if journal then
         self.identity:SetText(L("Хроника встреч"))

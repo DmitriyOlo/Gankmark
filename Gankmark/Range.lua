@@ -42,6 +42,26 @@ function Range.Rebuild()
     end
 end
 
+-- Keep one answer per distance. A positive wins over a negative at
+-- that same distance, so later probes there cannot narrow the interval.
+-- Keep proof IDs until the best bounds are known to avoid formatting a
+-- localized label for every item and spell on every visible unit.
+local function probe(unit,entries,query,kind,ids,kinds,inside)
+    if type(query)~="function" then return end
+    for _,entry in ipairs(entries) do
+        local distance,id=entry[1],entry[2]
+        if not inside[distance] then
+            local answer=S.Read(query,id,unit)
+            if Range.disabled then return end
+            if answer==true or answer==1 then
+                ids[distance],kinds[distance],inside[distance]=id,kind,true
+            elseif not ids[distance] and (answer==false or answer==0) then
+                ids[distance],kinds[distance]=id,kind
+            end
+        end
+    end
+end
+
 function Range.Get(unit)
     if Range.disabled then return nil,nil,nil,{status="disabled"} end
     local squared, checked = S.Read(UnitDistanceSquared, unit)
@@ -56,44 +76,20 @@ function Range.Get(unit)
     -- A non-attackable opposite-faction player is still detectable, but is not
     -- a valid subject for our harmful spell/item probes.
     if S.Read(UnitCanAttack,"player",unit)~=true then return nil,nil,nil,{status="unattackable"} end
-    local groups={}
-    local function collect(distance,answer,kind,id)
-        local inside=answer==true or answer==1
-        local outside=answer==false or answer==0
-        if not inside and not outside then return end
-        local group=groups[distance] or {}; groups[distance]=group
-        local proof=kind.." #"..id.." @"..unit
-        if inside then group.inside=group.inside or proof
-        else group.outside=group.outside or proof end
+    local ids,kinds,inside={},{},{}
+    probe(unit,items,C_Item and C_Item.IsItemInRange,"предмет",ids,kinds,inside)
+    if Range.disabled then return nil,nil,nil,{status="disabled"} end
+    probe(unit,Range.spells,C_Spell and C_Spell.IsSpellInRange,"заклинание",ids,kinds,inside)
+    if Range.disabled then return nil,nil,nil,{status="disabled"} end
+    if not next(ids) then return nil,nil,nil,{status="unknown"} end
+    local lo,hi=0,math.huge
+    for distance in pairs(ids) do
+        if inside[distance] then hi=math.min(hi,distance)
+        else lo=math.max(lo,distance) end
     end
-    if C_Item and C_Item.IsItemInRange then
-        for _, item in ipairs(items) do
-            collect(item[1],S.Read(C_Item.IsItemInRange,item[2],unit),L("предмет"),item[2])
-            if Range.disabled then return nil,nil,nil,{status="disabled"} end
-        end
-    end
-    if C_Spell and C_Spell.IsSpellInRange then
-        for _, spell in ipairs(Range.spells) do
-            if not (groups[spell[1]] and groups[spell[1]].inside) then
-                collect(spell[1],S.Read(C_Spell.IsSpellInRange,spell[2],unit),L("заклинание"),spell[2])
-                if Range.disabled then return nil,nil,nil,{status="disabled"} end
-            end
-        end
-    end
-    local lo,hi,answered=0,math.huge,false
     local evidence={status="bounds"}
-    for distance,group in pairs(groups) do
-        -- A positive check proves an upper bound. At the same range, other
-        -- probes can be unavailable for this target; retain the positive proof.
-        if group.inside then
-            if distance<hi then hi=distance; evidence.upper=group.inside end
-            answered=true
-        elseif group.outside then
-            if distance>lo then lo=distance; evidence.lower=group.outside end
-            answered=true
-        end
-    end
-    if not answered then return nil,nil,nil,{status="unknown"} end
+    if ids[lo] then evidence.lower=L(kinds[lo]).." #"..ids[lo].." @"..unit end
+    if ids[hi] then evidence.upper=L(kinds[hi]).." #"..ids[hi].." @"..unit end
     if lo>=hi then
         evidence.status="conflict"
         return nil,nil,nil,evidence

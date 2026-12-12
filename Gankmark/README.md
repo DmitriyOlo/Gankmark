@@ -1,4 +1,4 @@
-# Gankmark 0.21.0 — Player guide
+# Gankmark 0.22.0 — Player guide
 
 **WoW Forever 1.60.1 / Interface 16001** · Release · English / Русский · [На русском](README_RU.md)
 
@@ -13,6 +13,20 @@ Open `/gankmark` or right-click the minimap icon. Choose a profile on **Home**.
 - **Quiet journal** for uninterrupted play. Alerts stay silent while observation follows your recording settings.
 
 Click the **−** button to minimize. The background roster shows only current risks. Enabled observation and journaling continue. Left-click the minimap icon to restore the roster, or use `/gankmark background off`. If you lose the icon, run `/gankmark minimap reset`.
+
+## See who still has you targeted
+
+Open **Alerts → Guard** or type `/gankmark guard` to preview the strip. It lets clicks pass through and follows the banner’s position and scale. It shows up to three names, with class, estimated distance and changes in distance when available.
+
+- **Targeting you** is the default. A name stays visible after the banner fades for as long as the game reports that player has you targeted.
+- **All risks** adds watched opponents and past killers when their warnings are enabled. Players targeting you come first.
+- **Disable** hides the strip. You can still set a range warning below the preview.
+
+**The minimap icon** counts distinct players currently targeting you, players you marked and recognized past killers when enabled. Amber means a marked player or past killer is in view. Red means at least one player has you targeted. Hover for the number targeting you and up to three names. Grey roster snapshots never count.
+
+**Range warning** works independently of the strip. Pick 10, 20, 30 or 40 yards, or turn it off. At the default **20 yards**, a watched player or recognized past killer must first be outside that distance, then within it on two consecutive readings. A first sighting at 15 yards or an estimate spanning 10–30 yards cannot establish a crossing. Either player’s movement can close the gap. If the opponent already has you targeted, there’s no extra range warning. When a range alert leads the banner, there’s a 30-second gap before the same name can trigger another.
+
+If the strip is missing, check that observation and banners are on. Quiet journal, a snooze and quiet battleground mode suppress the strip and the minimap count.
 
 ## Read a warning
 
@@ -50,6 +64,8 @@ Selecting a past killer keeps their risk indicator visible in the roster. Health
 | Command | Result |
 | --- | --- |
 | `/gankmark` | Settings |
+| `/gankmark guard` | Preview the live strip and choose a range warning |
+| `/gankmark rivals` | Confirmed open-world deaths for this character |
 | `/gankmark recent` | Recent warnings from this session |
 | `/gankmark snooze 5` / `/gankmark snooze 0` | Pause alerts for five minutes / resume |
 | `/gankmark book` / `/gankmark favorites` | Field journal / favorites |
@@ -72,6 +88,8 @@ The legacy `/fsentry` command still works as an alias.
 ## Journal, map and statistics
 
 Search your journal by name, class, note, zone or subzone. Add favorite players, relationship tags and dated memories to a dossier. The journal keeps recorded place names in the original language.
+
+**Rivals** lists the players who killed this character in the open world. The totals show how many different players killed you, how many did so more than once and how often you died. Sort by **Last death** or **Most deaths**. Choose a name to see when and where each recorded death happened and which ability dealt the final blow, if known. Times are local. Open a dossier and return to the same selection. If your detailed records are capped, the total can exceed the number of saved entries. Turning off reminders keeps the history intact. Reviewing the list never marks anyone automatically.
 
 **Map** shows your position at the time of each encounter or confirmed death when coordinates were available. Browse events without coordinates by their recorded zone and subzone. Crossing a subzone boundary during continuous observation does not add another encounter.
 

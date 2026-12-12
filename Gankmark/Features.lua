@@ -42,16 +42,19 @@ local function knownDeath(r)
     local name,id=S.Text(field(r,"name")),S.Text(field(r,"id"))
     if not S.ValidName(name) or not id or id:find("[%c|]")
         or (id:sub(1,5)=="name:" and id~="name:"..name) then return nil end
+    local relations=object(S.db.relations)
+    local people=object(field(relations,"people"))
+    local person=object(field(people,name))
+    local victims=object(field(person,"victims"))
+    -- Most observed players have no death record. Avoid invoking client
+    -- APIs for them on every roster, minimap, range and live-watch update.
+    if not victims then return end
     -- The stored victim is an exact character GUID, not the current player's
     -- display name, another character on the account, or a personal tag.
     local me=S.Text(S.Read(UnitGUID,"player"))
     if not me or #me>128 or not me:match("^Player%-%w[%w%-]*$") then return nil end
     local inside,kind=S.Read(IsInInstance)
     if inside~=false or kind~="none" then return nil end
-    local relations=object(S.db.relations)
-    local people=object(field(relations,"people"))
-    local person=object(field(people,name))
-    local victims=object(field(person,"victims"))
     local victim=object(field(victims,me))
     local count,lastAt,source=S.Number(field(victim,"count")),S.Number(field(victim,"lastAt")),S.Text(field(victim,"source"))
     local wall=S.Memory and S.Memory.WallNow and S.Memory.WallNow()
@@ -191,6 +194,12 @@ local function alertRange(r)
     local hi=S.Public(r.rangeHi)
     if (hi==math.huge or S.Number(hi)) and hi>lo then return lo,hi,false end
 end
+function F.AlertRangeText(r)
+    local lo,hi,exact=alertRange(r)
+    if lo and S.Range and S.Range.Text then
+        return S.Text(S.Read(S.Range.Text,{rangeLo=lo,rangeHi=hi,rangeExact=exact}))
+    end
+end
 function F.AlertContext(r,kind,includeArchive)
     local name=S.Text(r.name)
     if not S.ValidName(name) then name=nil end
@@ -202,10 +211,7 @@ function F.AlertContext(r,kind,includeArchive)
     local class,level=S.Text(r.class),S.Number(r.level)
     if class and #class<=16 and class:match("^[A-Z]+$") then context.classFile=class end
     if level and level>0 and level<=999 and level==math.floor(level) then context.level=level end
-    local lo,hi,exact=alertRange(r)
-    if lo and S.Range and S.Range.Text then
-        context.rangeText=S.Text(S.Read(S.Range.Text,{rangeLo=lo,rangeHi=hi,rangeExact=exact}))
-    end
+    context.rangeText=F.AlertRangeText(r)
     local relations=includeArchive~=false and not r.demo and F.RelationContext(name) or {tags={}}
     context.relations=relations.tags;context.relationText=relations.text
     context.knownKiller=F.KnownKillerContext(r)
@@ -267,7 +273,10 @@ local function before(a,b)
     if a.risk~=b.risk then return a.risk>b.risk end
     if a.hi~=b.hi then return a.hi<b.hi end
     if a.lo~=b.lo then return a.lo<b.lo end
-    if a.kind~=b.kind then return a.kind=="return" end
+    if a.kind~=b.kind then
+        if a.kind=="return" or b.kind=="return" then return a.kind=="return" end
+        return a.kind<b.kind
+    end
     if a.name and b.name and a.name~=b.name then return a.name<b.name end
     if a.name~=b.name then return a.name~=nil end
     if a.id~=b.id then return a.id<b.id end
@@ -308,7 +317,7 @@ local function groupContext(ranked,index,archiveReady)
     end
     return context
 end
-function F.Consume(events, alerts, archiveReady)
+function F.Consume(events, alerts, archiveReady, crossings)
     local candidates, now = {}, S.Now()
     local returning={}
     for _,e in ipairs(events) do if e.kind=="return" then returning[identityOf(e.record)]=true end end
@@ -329,6 +338,17 @@ function F.Consume(events, alerts, archiveReady)
             candidates[#candidates+1]={kind=e.kind,record=r,cooldownKey=key,priority=e.kind=="target" and 5 or (important and 4 or 3)}
         end
     end
+    -- Crossing is a fresh distance fact, separate from a sighting. It
+    -- competes in the same ranked batch and never adds a journal encounter.
+    if crossings then
+        for _,r in ipairs(crossings) do
+            local key="near:"..r.name
+            local last=F.cooldown[key]
+            if not last or now-last>=30 then
+                candidates[#candidates+1]={kind="near",record=r,cooldownKey=key,priority=4}
+            end
+        end
+    end
     for key,at in pairs(F.cooldown) do if now-at>120 then F.cooldown[key]=nil end end
     if #candidates==0 then return end
     local ranked,identities={},{}
@@ -337,7 +357,7 @@ function F.Consume(events, alerts, archiveReady)
         -- Preserve the existing current-target/manual-watch policy. Only an
         -- alert promoted by past death uses the additional per-name limit;
         -- a recreated unit token/GUID must not evade the 60-second gap.
-        local memoryOnly=remembered and e.kind~="target" and not e.record.targetsMe and not F.IsWatched(e.record)
+        local memoryOnly=remembered and e.kind~="near" and e.kind~="target" and not e.record.targetsMe and not F.IsWatched(e.record)
         local recallKey=memoryOnly and ("known:"..e.record.name) or nil
         local lastRecall=recallKey and F.cooldown[recallKey]
         if F.Allows(e.record) and (not S.People or S.People.AllowsAlert(e.record,e.kind)) and (not lastRecall or now-lastRecall>=F.knownKillerGap) then
@@ -362,9 +382,12 @@ function F.Consume(events, alerts, archiveReady)
     for index,best in ipairs(ranked) do
         local r=best.record
         local heading=best.kind=="target" and L("ЦЕЛЯТСЯ В ТЕБЯ") or (best.kind=="return" and L("ПРОТИВНИК ВЕРНУЛСЯ") or (F.IsWatched(r) and L("ОПАСНЫЙ ИГРОК РЯДОМ") or L("ОБНАРУЖЕН ПРОТИВНИК")))
-        if best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
+        if S.Public(r.targetsMe)==true then heading=L("ЦЕЛЯТСЯ В ТЕБЯ")
+        elseif best.kind=="near" then heading=string.format(L("В РАДИУСЕ %d ЯРДОВ"),S.db.watchRadius)
+        elseif best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
         elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading=L("ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ") end
         local context=groupContext(ranked,index,archiveReady)
+        context.leadGUID=S.Text(r.guid) -- only the active card needs the scan identity
         local name=(context.name or L("Имя скрыто"))..(context.otherCount>0 and (L(" / ещё ")..context.otherCount) or "")
         local delivered,reason=S.Alert(false,heading,name,best.priority,best.detail,context)
         -- A stronger visible warning can reject this one. Only an accepted

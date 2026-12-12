@@ -26,6 +26,7 @@ end
 function A:Category(context,explicit,priority)
     if keys[explicit] then return explicit end
     context=type(context)=="table" and context or {}
+    if context.kind=="near" then return "near" end
     if context.kind=="friendly" then return "friendly" end
     if context.kind=="stealth" then return "stealth" end
     if context.kind=="target" or context.targetsMe then return "target" end
@@ -35,6 +36,9 @@ function A:Category(context,explicit,priority)
 end
 function A:CategoryLabel(category) return L(categoryLabels[category] or categoryLabels.new) end
 function A:SoundChoice(category)
+    -- A distinct delivery key permits a new distance fact during a
+    -- sighting cooldown. The configured watch-list sound still applies.
+    if category=="near" then category="watch" end
     local value=S.db and S.db[keys[category] or keys.new]
     return (value=="off" or sounds[value]) and value or defaults[category] or "notice"
 end
@@ -111,12 +115,11 @@ function A:Deliver(force,heading,name,priority,detail,context,category)
     return true,"delivered"
 end
 
-function A:LayoutBanner(frame)
-    if not frame or not S.db or frame.alertDragging then return end
+function A:BannerBounds(h)
     local width=S.Number(S.Read(UIParent.GetWidth,UIParent)) or 1200
     local height=S.Number(S.Read(UIParent.GetHeight,UIParent)) or 900
     local desired=math.max(0.6,math.min(1.6,S.Number(S.db.alertScale) or 1))
-    local h=S.Number(S.Read(frame.GetHeight,frame)) or 98
+    h=S.Number(h) or 98
     local scale=math.max(0.1,math.min(desired,(width-16)/420,(height-16)/h))
     local x=S.Number(S.db.alertX) or 0;local y=S.Number(S.db.alertY) or -140
     local margin=math.max(0,(width-420*scale)/2-8)
@@ -127,6 +130,11 @@ function A:LayoutBanner(frame)
     end
     x=math.max(-margin,math.min(margin,x))
     y=math.max(math.min(-8,-height+h*scale+8),math.min(-8,y))
+    return width,height,scale,x,y
+end
+function A:LayoutBanner(frame)
+    if not frame or not S.db or frame.alertDragging then return end
+    local _,_,scale,x,y=self:BannerBounds(S.Read(frame.GetHeight,frame))
     frame:SetScale(scale);frame:ClearAllPoints();frame:SetPoint("TOP",UIParent,"TOP",x/scale,y/scale)
     frame:EnableMouse(S.db.alertLocked==false)
     frame.alertAppliedScale=scale

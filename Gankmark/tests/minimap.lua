@@ -14,7 +14,9 @@ local shape="ROUND"
 GetMinimapShape=function() return shape end
 local made=0
 local function texture()
-    local t={}
+    local t={shown=true}
+    function t:Show() self.shown=true end
+    function t:Hide() self.shown=false end
     function t:SetSize(w,h) self.width,self.height=w,h end
     function t:SetPoint(...) self.point={...} end
     function t:SetTexture(path)self.texture=path end
@@ -35,6 +37,15 @@ CreateFrame=function(kind,name,parent)
     function b:SetParent(value)self.parent=value end
     function b:SetScript(key,callback)self.scripts[key]=callback end
     function b:CreateTexture() return texture() end
+    function b:CreateFontString()
+        local f=texture()
+        function f:SetFont(path,size) self.size=size end
+        function f:SetText(text) self.text=text;self.writes=(self.writes or 0)+1 end
+        function f:SetJustifyH(v) self.align=v end
+        function f:SetWordWrap(v) self.wrap=v end
+        function f:SetTextColor(...) self.color={...} end
+        return f
+    end
     function b:ClearAllPoints()self.point=nil end
     function b:SetPoint(...)self.point={...};self.positions=self.positions+1 end
     function b:IsShown()return self.shown end
@@ -205,4 +216,61 @@ now=now+5;M:Update();click("LeftButton");click("LeftButton")
 check(snoozeShown and S.Context.snoozeUntil==now+60 and table.concat(GameTooltip.lines," "):find("Тревоги на паузе 1:00",1,true),"owned tooltip updates its snooze countdown while clicks preserve the pause")
 now=now+60;M:Update()
 check(not table.concat(GameTooltip.lines," "):find("Тревоги на паузе",1,true) and not M.restriction,"expired snooze disappears from an already open tooltip without re-entering the icon")
+-- A live minimap numeral must never be driven by a roster filter, a
+-- snapshot, another character's death, a removed token or an alert timer.
+assert(loadfile(base.."/Features.lua"))("Gankmark",S)
+S.db.sound=true;S.db.banners=false;S.db.background=true
+S.db.watchlist={Amber=true};S.db.warnKnownKillers=true
+UnitGUID=function(unit) return unit=="player" and "Player-1-Me" or nil end
+IsInInstance=function() return false,"none" end
+GetServerTime=function() return 1800000000 end
+local death={source="death_recap",count=2,lastAt=1799999999}
+S.db.relations={people={Past={victims={["Player-1-Me"]=death}},Other={victims={["Player-1-Alt"]=death}}}}
+local group={
+    {name="Past",active=true,id="name:Past"},
+    {name="Other",active=true,id="name:Other"},
+    {name="Amber",active=true},
+    {name="Enemy",active=true,targetsMe=true},
+    {name="Enemy",active=true,targetsMe=false},
+    {name="Enemy",active=false},
+    {name="Stale",active=false,targetsMe=true},
+    {name="Removed",active=true,removed=true,targetsMe=true},
+    {name="Demo",active=true,demo=true,targetsMe=true},
+    {name=secret,active=true,targetsMe=true},
+    {name="Unknown",active=secret,targetsMe=true},
+}
+local function hint(text)
+    return table.concat(GameTooltip.lines," "):find(text,1,true)
+end
+M:Observe(group);M:Update()
+local summary=M:Summary()
+check(summary.active==4 and summary.stale==1 and summary.important==3 and summary.targeting==1,"one current count per public name, strongest active evidence wins")
+check(M.indicator=="target" and M.seal[1].shown and M.count.shown and M.count.text=="3" and not M.dot.shown and M.ticks[1].shown and M.ticks[2].shown,"target state replaces the compass with an exact number and two ticks")
+check(hint("Важные имена: 3  /  Целятся в тебя: 1") and hint("Enemy / Сейчас выбрал тебя целью") and not hint("Other"),"tooltip distinguishes current locks from history")
+local writes=M.count.writes
+for i=1,20 do M:Update() end
+check(M.count.writes==writes and not b.scripts.OnUpdate and made==1,"no new indicator widgets, per-frame animation or repeated text writes")
+group[4].targetsMe=false;M:Update()
+check(M.indicator=="watch" and M.count.text=="2" and not M.ticks[1].shown and hint("Целятся в тебя: 0"),"losing a target lock leaves only the two actual watch reasons")
+S.db.warnKnownKillers=false;M:Update()
+check(M.count.text=="1" and hint("Amber") and not hint("Past"),"known-killer preference applies immediately")
+group[3].active=false;M:Update()
+check(not M.count.shown and M.dot.shown and M.indicator=="background","neutral idle mode after losing the final important player")
+group[4].targetsMe=true;M:Update()
+for _,key in ipairs({"silent","snooze","quiet","disabled","channels"}) do
+    S.db.profile=key=="silent" and "silent" or "all"
+    S.Context.snoozeUntil=key=="snooze" and now+20 or nil
+    S.Context.quiet=key=="quiet";S.db.enabled=key~="disabled";S.db.sound=key~="channels"
+    M:Update()
+    check(M.indicator=="quiet" and not M.seal[1].shown and not M.count.shown and M.dot.shown and not M.ticks[2].shown and not hint("Enemy") and not hint("Важные имена"),key.." masks all automatic and hovered risk hints")
+    S.db.profile="all";S.Context.quiet=false;S.Context.snoozeUntil=nil;S.db.enabled=true;S.db.sound=true;M:Update()
+    check(M.count.shown and M.count.text=="1" and hint("Enemy"),"unmuting returns to the current data after "..key)
+end
+GameTooltip.owner={};M:Observe({});M:Update()
+check(not M.count.shown and M.indicatorCount==0 and M.reticle[1].shown and M.reticle[2].shown,"a failed or empty observation immediately clears the indicator")
+local crowd={}
+for i=1,101 do crowd[i]={name="Opponent"..i,active=true,targetsMe=true} end
+M:Observe(crowd);M:Update()
+check(M.count.text=="101" and M.count.size==10 and M.count.width<b.width and M.count.wrap==false,"three-digit crowd remains a single number inside the original hit area")
+check(#M:Summary(true).names==0 and #M:Summary().names==3,"background counting skips the tooltip shortlist")
 print("PASS minimap: "..checks.." assertions (simulated Lua 5.1)")

@@ -39,12 +39,12 @@ local function snapshot(data,kind,clock,secondary)
     local class=S.Text(data.classFile)
     if class and (#class>16 or not class:match("^[A-Z]+$")) then class=nil end
     local reason=kind=="stealth" and "Замечена скрытность" or kind=="friendly" and "Знакомый союзник"
-        or targeted and "Выбрал тебя целью" or deaths and "Раньше убивал тебя"
+        or targeted and "Выбрал тебя целью" or kind=="near" and "Сократилась дистанция" or deaths and "Раньше убивал тебя"
         or watched and "Был в твоём чёрном списке" or kind=="return" and "Повторная встреча" or "Встреча"
     return {name=name,clock=clock,reason=reason,class=class,secondary=secondary,
         level=level and level>0 and level<=999 and level==math.floor(level) and level or nil,
         range=S.Text(S.CleanText(data.rangeText,64)),deaths=deaths,watched=watched,targeted=targeted,
-        important=targeted or watched or deaths~=nil or kind=="stealth"}
+        important=targeted or watched or deaths~=nil or kind=="stealth" or kind=="near"}
 end
 
 function H:Record(context,category)

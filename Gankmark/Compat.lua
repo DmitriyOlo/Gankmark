@@ -1,5 +1,5 @@
 local _, S = ...
-S.VERSION = "0.21.0"
+S.VERSION = "0.22.0"
 S.MAX_ROWS = 8
 S.MAX_NAME_BYTES = 64
 S.NOTE_LIMIT = 400
@@ -133,6 +133,7 @@ end
 
 S.defaults = { enabled = true, sound = true, locked = false, width = 380, rows = 6, x = -370, y = 170, range = 60, rangeMode = "max", managePlates = true, schema = 11, autoHeight = true, anchorMode = "topleft", opacity = 0.94, compact = false, profile = "all", filter = "", retention = 60,
     quietBG=true, combatRows=3, combatCompact=true, scale=1, tooltips=true, banners=true, rememberJournal=true, rememberDeaths=true, soundChannel="Master", soundGap=3, autoBlacklist=true, background=false, warnKnownKillers=true,
+    liveWatch="smart", watchRadius=20,
     minimap=true, minimapAngle=225, minimapRadius=10, language="auto", newsReadVersion="", observeStealth=true, warnStealth=true,
     archivePeople=3000, archiveEvents=12000, archiveDays=0, archiveZones=0, archiveRecollections=0, archiveContacts=0, archiveDeaths=0 }
 
@@ -194,6 +195,8 @@ function S.Settings(input)
     result.scale=math.max(0.6,math.min(1.6,S.Number(result.scale) or 1))
     result.minimapAngle=(S.Number(result.minimapAngle) or S.defaults.minimapAngle)%360
     result.minimapRadius=math.max(0,math.min(40,S.Number(result.minimapRadius) or S.defaults.minimapRadius))
+    if result.liveWatch~="off" and result.liveWatch~="risks" then result.liveWatch="smart" end
+    if not ({[0]=true,[10]=true,[20]=true,[30]=true,[40]=true})[S.Number(result.watchRadius)] then result.watchRadius=20 end
     result.soundGap=math.max(1.5,math.min(15,S.Number(result.soundGap) or 3))
     if result.soundChannel~="SFX" and result.soundChannel~="Master" then result.soundChannel="Master" end
     result.watchlist = {}

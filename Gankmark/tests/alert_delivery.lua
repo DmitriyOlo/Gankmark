@@ -43,7 +43,7 @@ GameTooltip={lines={},GetOwner=function(self) return self.owner end,SetOwner=fun
     Show=function() end,Hide=function(self) self.owner=nil end}
 PlaySound=function(id,channel) played[#played+1]={id=id,channel=channel};return true end
 local S={}
-for _,file in ipairs({"Compat.lua","Locale.lua","LocaleAlerts.lua","LocaleBook.lua","LocalePeople.lua","LocaleRoster.lua","LocaleStats.lua","LocalePanels.lua","Context.lua","Alerts.lua","AlertCard.lua","Panels.lua","AlertHistory.lua"}) do assert(loadfile(base.."/"..file))("Gankmark",S) end
+for _,file in ipairs({"Compat.lua","Locale.lua","LocaleAlerts.lua","LocaleBook.lua","LocalePeople.lua","LocaleRoster.lua","LocaleStats.lua","LocalePanels.lua","Context.lua","Range.lua","Features.lua","Alerts.lua","AlertCard.lua","Panels.lua","AlertHistory.lua"}) do assert(loadfile(base.."/"..file))("Gankmark",S) end
 local A,P=S.Alerts,S.Panels
 S.Memory={Get=function(name) return {name=name} end,Sanitize=function(value) return value or {} end};S.Book={Open=function(self,name) self.opened=name end}
 S.Command=function() end;S.Refresh=function() end
@@ -211,4 +211,27 @@ P:Banner("heading","Solo",5,nil,{name="Solo"})
 check(P.banner.h==70 and P.bannerMeta.text=="" and P.bannerPrevious.text=="" and P.bannerDetail.text=="","unknown fields clear all old context")
 now=110;P:Tick()
 check(not P.banner:IsShown() and not P.bannerContext,"expired cards release the old group")
+local who={name="Falcon",kind="target",targetsMe=true}
+P:Banner("ЦЕЛЯТСЯ В ТЕБЯ","Falcon",5,nil,who)
+local row={name="Falcon",active=true,targetsMe=true,rangeExact=true,rangeLo=23,rangeHi=23}
+S.AlertCard.UpdateLive(P,{row})
+check(P.bannerMeta.text=="23 ярд" and P.bannerName.points.TOPLEFT.y==-23,"late distance makes room under the name")
+row.rangeConflict=true;S.AlertCard.UpdateLive(P,{row})
+check(P.bannerMeta.text=="" and P.bannerPriority==5,"conflicting range never cancels a real targeting observation")
+row.rangeConflict=false;row.targetsMe=false;S.AlertCard.UpdateLive(P,{row})
+check(P.bannerMeta.text=="" and P.bannerPriority==1 and P.bannerTitle.text=="РАНЕЕ ВЫБИРАЛ ТЕБЯ","target ended, stale priority and range cleared")
+check(P:Banner("Other","Other",2,nil,{name="Other",kind="new",rangeText="15"})~=false,"historical target never blocks a fresh warning")
+S.AlertCard.UpdateLive(P,{row})
+check(P.bannerTitle.text=="НЕТ СВЕЖИХ ДАННЫХ" and P.bannerMeta.text=="" and P.bannerName.points.TOPLEFT.y==-29,"unrelated name cannot inherit the banner")
+P:Banner("Within range","Falcon",4,nil,{name="Falcon",kind="near",rangeText="15"})
+S.AlertCard.UpdateLive(P,{row})
+check(P.bannerTitle.text=="БЫЛ РЯДОМ" and P.bannerPriority==1,"leaving range drops active heading and priority")
+who.leadGUID="Player-1-ONE"
+P:Banner("ЦЕЛЯТСЯ В ТЕБЯ","Falcon",5,nil,who)
+row.guid="Player-1-TWO";row.targetsMe=true
+S.AlertCard.UpdateLive(P,{row})
+check(P.bannerTitle.text=="НЕТ СВЕЖИХ ДАННЫХ" and P.bannerPriority==1,"a conflicting GUID cannot refresh the old banner")
+P:Banner("Stealth","Falcon",4,nil,{name="Falcon",kind="stealth"})
+S.AlertCard.UpdateLive(P,nil)
+check(P.bannerTitle.text=="Stealth","server cast event is a snapshot")
 print("Alert delivery/layout: "..checks.." checks passed (simulated Lua 5.1)")

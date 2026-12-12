@@ -755,6 +755,15 @@ do
     B:Toggle();check(not B.panelReturn and not B.back:IsShown(),"explicit close clears transient explorer routes")
     B:Open(nil,false);B:ClearFilters();B.selected=nil
 end
+do
+    local returnPath={key="rivals",selected="Scout 1",sort="count",page=2}
+    local captured
+    S.Rivals={Open=function(_,path) captured=path end}
+    B:Open("Scout 1",nil,returnPath)
+    check(B.back.label.text=="< Счёты" and B.back:IsShown(),"rival dossier shows its distinct return route")
+    click(B.back);check(captured==returnPath,"returns to the same rival selection and order")
+    captured=nil;click(B.tabRivals);check(captured==returnPath,"rivals tab preserves the active return path too")
+end
 people={};events={};episodeFeed={};B.selected=nil;B:Open(nil,false)
 check(B.emptyPeople.text~="" and B.timelineHelp.text~="" and not B.eventRows[1]:IsShown(),"empty archive has helpful states")
 check(B.emptyAction:IsShown() and B.emptyRecovery=="target","a fresh journal offers the explicit current-target contact action")

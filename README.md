@@ -2,15 +2,17 @@
 
 **Remember the name. Watch your back.**
 
-Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.21.0** includes English and Russian.
+Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.22.0** includes English and Russian.
 
 [Get Gankmark on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
-## Was that the rogue from Stranglethorn?
+## Is that rogue still targeting me?
 
-If a death recap confirmed that rogue killed your current character in the open world, Gankmark can warn you the next time the game reveals their name. You’ll see how many times it happened, when you last died to them and where you were. You decide whether to mark that player, add a note or carry on.
+You’re fighting a mob when the rogue who caught you in Stranglethorn last week shows up. **Gankmark** recognizes the name from your current character’s confirmed open-world deaths. The banner shows how many times they killed you and the time and place of the last death.
 
-**Missed the banner during a pull?** Ctrl + left-click the minimap icon or run `/gankmark recent`. The last 30 entries stay available until you reload the UI or log out. Choose **Important** to narrow the list, then open a saved dossier. When several opponents appear together, the banner prioritizes the most urgent warning. Hover over the dossier button for up to five more names.
+**Guard** keeps the names of opponents targeting you in view after the banner fades. Click straight through the strip to keep fighting. Each name disappears when the game stops reporting that player has you targeted. The minimap icon counts current risks in amber and turns red when someone targets you.
+
+Open **Alerts → Guard** or type `/gankmark guard` to preview the strip. You can include watched players and past killers, or hide the strip entirely. A separate warning can tell you when the gap to a marked opponent or recognized killer closes to **20 yards**. Choose 10, 20, 30 or 40 yards, or turn the alert off.
 
 ## Set it up for your play style
 
@@ -22,10 +24,12 @@ If a death recap confirmed that rogue killed your current character in the open 
 | A journal without interruptions | Select **Quiet journal** on **Home**. To pause alerts for just five minutes, use `/gankmark snooze 5`. |
 | A reminder about a particular player | Shift + right-click their row to add a note. Ctrl + right-click opens notification options. |
 
-The roster shows class, level, health and estimated range when available. After contact is lost, the row turns grey for 60 seconds by default. These snapshots disappear from the ordinary combat view. Selecting a past killer keeps their risk indicator visible. A reported Stealth, Prowl or Vanish cast can trigger a brief alert. Detection depends on what the game exposes. Gankmark cannot locate a hidden player, and targeting alone does not establish an attack.
+If your target and a party member’s target identify the same opponent, they share one row. The roster shows class, level, health and estimated range when available. After contact is lost, the row turns grey for 60 seconds by default. These snapshots disappear from the ordinary combat view. Selecting a past killer keeps their risk indicator visible. A reported Stealth, Prowl or Vanish cast can trigger a brief alert. Detection depends on what the game exposes. Gankmark cannot locate a hidden player, and targeting alone does not establish an attack.
 
 ## Retrace an encounter
 
+- **Rivals** — `/gankmark rivals` opens your character’s confirmed open-world death history. Sort opponents by the latest death or total deaths, inspect the saved details and return from a dossier to your place in the list.
+- **Recent alerts** — Ctrl + left-click the minimap icon or run `/gankmark recent`. Filter the last 30 entries from this session by importance. If several opponents appear together, hover over the banner’s dossier button for up to five more names.
 - **Field journal** — Shift + left-click the minimap icon. Search by name, note, zone or subzone. Keep favorite players, relationship tags and dated memories together.
 - **Map** — `/gankmark map` shows where **you** were during encounters and confirmed deaths. Events without coordinates remain readable by location.
 - **Statistics** — `/gankmark stats` shows repeat encounters, class and level distributions, places and activity for the selected period. Open a dossier from the map or statistics and return to the same group.

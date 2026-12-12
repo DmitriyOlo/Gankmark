@@ -19,6 +19,7 @@ local function tone(context,priority)
 end
 local function groupReason(item)
     if item.targetsMe or item.kind=="target" then return L("Выбрал тебя целью") end
+    if item.kind=="near" then return L("Сократилась дистанция") end
     if item.knownKiller then return L("Убивал тебя") end
     if item.watched then return L("Чёрный список") end
     return item.kind=="return" and L("Повторная встреча") or L("Новый противник")
@@ -150,6 +151,49 @@ function Card.Paint(p,heading,name,priority,detail,context)
     local height=second~="" and 114 or first~="" and 96 or 70
     p.bannerStripe:SetHeight(height-2)
     p.banner:SetHeight(height)
+end
+-- Snapshot details and the selected dossier never change underneath the
+-- cursor. Live fields lose their urgency as soon as the client stops
+-- confirming the target/range, even before the six-second card times out.
+function Card.UpdateLive(p,list)
+    local data=p and p.bannerContext
+    if not data or not data.tracking or p.bannerPreview or not p.banner:IsShown() then return end
+    local r
+    for _,item in ipairs(list or {}) do
+        if item.active and not item.demo and not item.removed and S.Text(item.name)==data.name then
+            local guid=S.Text(item.guid)
+            if not data.leadGUID or not guid or data.leadGUID==guid then
+                data.leadGUID=data.leadGUID or guid
+                r=item;break
+            end
+        end
+    end
+    local range=r and S.Features.AlertRangeText(r)
+    local title
+    if not r then title=L("НЕТ СВЕЖИХ ДАННЫХ")
+    elseif data.targeted and not r.targetsMe then title=L("РАНЕЕ ВЫБИРАЛ ТЕБЯ")
+    elseif data.radius then
+        local ceiling=S.Number(r.rangeExact and r.rangeLo or r.rangeHi)
+        if not range or not ceiling or ceiling>data.radius then title=L("БЫЛ РЯДОМ") end
+    end
+    if title then
+        -- A historical card must not hold back a new warning. Never restore
+        -- its priority on a timer or pretend a later sighting was this event.
+        p.bannerPriority=1
+        p.bannerTitle:SetText(title);p.bannerTitle:SetTextColor(0.82,0.78,0.68)
+        p.bannerStripe:SetColorTexture(0.49,0.45,0.39,1)
+        p.bannerRing:SetColorTexture(0.49,0.45,0.39,1)
+        p.bannerProgress:SetColorTexture(0.68,0.62,0.52,1)
+        data.tracking=nil
+        range=nil
+    end
+    if range~=data.lastRange then
+        data.lastRange=range
+        local description=meta({classFile=data.classFile,level=data.level,rangeText=range})
+        p.bannerMeta:SetText(description)
+        p.bannerName:ClearAllPoints()
+        p.bannerName:SetPoint("TOPLEFT",p.banner,"TOPLEFT",70,description=="" and -29 or -23)
+    end
 end
 function Card.Progress(p,now)
     local first,last=p.bannerStarted,p.bannerUntil

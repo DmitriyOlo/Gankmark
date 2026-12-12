@@ -1,5 +1,10 @@
 local addonName,S=...
 local L=S.L or function(text) return text end
+if S.RegisterLocale then
+    S.RegisterLocale({
+        ["Важные имена: %d  /  Целятся в тебя: %d"]="Important: %d  /  Targeting you: %d",
+    })
+end
 local M={}
 S.Minimap=M
 local white="Interface\\Buttons\\WHITE8X8"
@@ -44,6 +49,12 @@ local function restrictionStatus()
     end
 end
 
+local function quiet()
+    return not S.db.enabled or S.db.profile=="silent"
+        or (S.db.sound==false and S.db.banners==false)
+        or (S.Context and S.Context.Muted and S.Context:Muted()) or false
+end
+
 function M:HideTooltip()
     if GameTooltip and S.Read(GameTooltip.GetOwner,GameTooltip)==self.button then GameTooltip:Hide() end
 end
@@ -51,37 +62,54 @@ function M:Observe(records)
     records=S.Public(records)
     self.observedRecords=type(records)=="table" and records or {}
 end
-function M:Summary()
-    local result={active=0,stale=0,important=0,names={}}
+-- Only the hovered tooltip needs names. Count distinct public players and
+-- retain the strongest live evidence if two sources report the same name.
+local reasons={"Твоя опасная метка","Подтверждённый убийца из истории","Сейчас выбрал тебя целью"}
+local function ahead(a,b)
+    if a.priority~=b.priority then return a.priority>b.priority end
+    return a.name<b.name
+end
+function M:Summary(countOnly)
+    local result={active=0,stale=0,important=0,targeting=0,names={}}
     if not S.db or not S.db.enabled then return result end
     local unique={}
     -- Current detection remains authoritative even when roster rendering is
     -- temporarily unavailable. An explicit empty observation clears certainty.
     for _,raw in ipairs(self.observedRecords or (S.UI and S.UI.fullRecords) or {}) do
         local r=S.Public(raw)
-        if type(r)=="table" and S.Public(r.demo)~=true then
+        if type(r)=="table" and S.Public(r.demo)~=true and S.Public(r.removed)~=true then
             local name=S.Text(r.name)
-            if S.ValidName(name) and (not unique[name] or S.Public(r.active)==true) then unique[name]=r end
+            if S.ValidName(name) then
+                local previous=unique[name] or -1
+                local active=S.Public(r.active)
+                if active==true and previous<3 then
+                    local priority=0
+                    if S.Public(r.targetsMe)==true then priority=3
+                    elseif S.Features and S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) then priority=2
+                    elseif S.Features and S.Features.IsWatched and S.Features.IsWatched(r) then priority=1 end
+                    unique[name]=math.max(previous,priority)
+                elseif active==false and previous<0 then unique[name]=-1 end
+            end
         end
     end
-    for name,r in pairs(unique) do
-        if S.Public(r.active)==true then
+    for name,priority in pairs(unique) do
+        if priority<0 then result.stale=result.stale+1
+        else
             result.active=result.active+1
-            local priority,reason=0,nil
-            if S.Public(r.targetsMe)==true then priority,reason=3,"Сейчас выбрал тебя целью"
-            elseif S.Features and S.Features.IsKnownKiller and S.Features.IsKnownKiller(r) then priority,reason=2,"Подтверждённый убийца из истории"
-            elseif S.Features and S.Features.IsWatched and S.Features.IsWatched(r) then priority,reason=1,"Твоя опасная метка" end
-            if reason then
+            if priority>0 then
                 result.important=result.important+1
-                result.names[#result.names+1]={name=name,priority=priority,reason=reason}
-                table.sort(result.names,function(a,b) if a.priority~=b.priority then return a.priority>b.priority end;return a.name<b.name end)
-                if #result.names>3 then table.remove(result.names) end
+                if priority==3 then result.targeting=result.targeting+1 end
+                if not countOnly then
+                    result.names[#result.names+1]={name=name,priority=priority,reason=reasons[priority]}
+                    table.sort(result.names,ahead)
+                    if #result.names>3 then table.remove(result.names) end
+                end
             end
-        else result.stale=result.stale+1 end
+        end
     end
     return result
 end
-function M:Tooltip()
+function M:Tooltip(summary)
     if not self.button or not GameTooltip or not S.db then return end
     local tip=GameTooltip
     tip:SetOwner(self.button,"ANCHOR_LEFT");tip:SetText("Gankmark",0.94,0.80,0.52)
@@ -99,11 +127,14 @@ function M:Tooltip()
         if S.db.profile~="silent" then
             tip:AddLine((S.db.sound and L("Звук включён") or L("Звук выключен")).." / "..(S.db.banners and L("баннеры включены") or L("баннеры выключены")),0.75,0.71,0.62,true)
         end
-        local summary=self:Summary()
+        summary=summary or self:Summary()
         tip:AddLine(L("Сейчас наблюдаем: ")..summary.active..L(" / старых снимков: ")..summary.stale,0.92,0.87,0.75,true)
-        tip:AddLine(L("Сейчас требуют внимания: ")..summary.important,summary.important>0 and 1 or 0.75,0.73,0.46,true)
-        for _,entry in ipairs(summary.names) do tip:AddLine(entry.name.." — "..L(entry.reason),1,0.78,0.52,true) end
-        if summary.important>#summary.names then tip:AddLine(L("Ещё важных имён: ")..(summary.important-#summary.names),0.85,0.78,0.62,true) end
+        if not quiet() and summary.important>0 then
+            tip:AddLine(string.format(L("Важные имена: %d  /  Целятся в тебя: %d"),summary.important,summary.targeting),
+                1,summary.targeting>0 and 0.54 or 0.76,0.44,true)
+            for _,entry in ipairs(summary.names) do tip:AddLine(entry.name.." / "..L(entry.reason),1,0.82,0.58,true) end
+            if summary.important>#summary.names then tip:AddLine(L("Ещё важных имён: ")..(summary.important-#summary.names),0.85,0.78,0.62,true) end
+        end
         if summary.stale>0 then tip:AddLine(L("Снимки — прошлые данные, а не присутствие рядом."),0.75,0.71,0.62,true) end
     end
     tip:AddLine(S.db.background and L("ЛКМ: вернуть обычный список") or L("ЛКМ: свернуть в фон"),1,0.87,0.60,true)
@@ -169,12 +200,27 @@ function M:Build()
     -- The mark uses simple texture strokes, not a font glyph or bundled library.
     local bg=b:CreateTexture(nil,"BACKGROUND");bg:SetSize(24,24);bg:SetPoint("CENTER",b,"CENTER",0,0)
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background");bg:SetVertexColor(0.18,0.14,0.09)
-    local function stroke(w,h,x,y,r,g,blue)
-        local t=b:CreateTexture(nil,"ARTWORK");t:SetTexture(white);t:SetSize(w,h);t:SetPoint("CENTER",b,"CENTER",x,y);t:SetVertexColor(r,g,blue);return t
+    local function stroke(w,h,x,y,r,g,blue,layer)
+        local t=b:CreateTexture(nil,layer or "ARTWORK");t:SetTexture(white);t:SetSize(w,h);t:SetPoint("CENTER",b,"CENTER",x,y);t:SetVertexColor(r,g,blue);return t
     end
-    stroke(16,2,0,0,0.84,0.65,0.31);stroke(2,16,0,0,0.84,0.65,0.31)
-    self.dot=stroke(6,6,0,0,0.73,0.20,0.12)
+    -- Tinting a black minimap texture can leave it black. An inset seal on
+    -- its own layer gives the number a high-contrast field on either skin.
+    self.seal={stroke(22,12,0,0,1,1,1,"BORDER"),stroke(18,18,0,0,1,1,1,"BORDER"),stroke(12,22,0,0,1,1,1,"BORDER")}
+    for _,band in ipairs(self.seal) do band:Hide() end
+    self.reticle={stroke(16,2,0,0,0.84,0.65,0.31),stroke(2,16,0,0,0.84,0.65,0.31)}
+    self.dot=stroke(6,6,0,0,0.88,0.73,0.45)
     local border=b:CreateTexture(nil,"OVERLAY");border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder");border:SetSize(54,54);border:SetPoint("TOPLEFT",b,"TOPLEFT",0,0)
+    self.border=border
+    -- Replace the central reticle with the count, never extend the click
+    -- area over the minimap or another icon. Two ticks distinguish a current
+    -- target lock from a historical/manual reason even without color.
+    self.ticks={stroke(6,2,0,9,1,0.82,0.65),stroke(6,2,0,-9,1,0.82,0.65)}
+    for _,tick in ipairs(self.ticks) do tick:Hide() end
+    local count=b:CreateFontString(nil,"OVERLAY")
+    count:SetSize(23,18);count:SetPoint("CENTER",b,"CENTER",0,0)
+    count:SetJustifyH("CENTER");count:SetWordWrap(false)
+    count:Hide()
+    self.count=count
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     b:SetPushedTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     b:SetScript("OnEnter",function() if not M.dragging then M:Tooltip() end end)
@@ -198,6 +244,47 @@ function M:Build()
     end)
     return b
 end
+-- Repaint only when the visible state changes. No animation timer and no
+-- pending threat: the first empty or muted scan restores the compass.
+function M:Paint(mode,muted,summary)
+    local n=not muted and summary.important or 0
+    local state=n>0 and (summary.targeting>0 and "target" or "watch")
+        or muted and "quiet" or mode
+    if state==self.indicator and n==self.indicatorCount then return end
+    if state~=self.indicator then
+        local target=state=="target"
+        if target then
+            self.count:SetTextColor(1,0.95,0.91)
+            self.border:SetVertexColor(1,0.33,0.22)
+        elseif state=="watch" then
+            self.count:SetTextColor(1,0.84,0.41)
+            self.border:SetVertexColor(1,0.82,0.32)
+        else
+            if muted then
+                self.border:SetVertexColor(0.68,0.68,0.68);self.dot:SetVertexColor(0.49,0.47,0.44)
+            else
+                self.border:SetVertexColor(1,1,1)
+                if state=="background" then self.dot:SetVertexColor(0.25,0.77,0.71)
+                else self.dot:SetVertexColor(0.98,0.82,0.48) end
+            end
+        end
+        for _,band in ipairs(self.seal) do
+            if n>0 then
+                if target then band:SetVertexColor(0.54,0.07,0.04) else band:SetVertexColor(0.31,0.15,0.03) end
+                band:Show()
+            else band:Hide() end
+        end
+        for _,tick in ipairs(self.ticks) do if target then tick:Show() else tick:Hide() end end
+        for _,line in ipairs(self.reticle) do if n>0 then line:Hide() else line:Show() end end
+        if n>0 then self.dot:Hide() else self.dot:Show();self.count:Hide() end
+    end
+    if n>0 then
+        local size=n<10 and 15 or n<100 and 13 or 10
+        if self.countSize~=size then S.Font(self.count,size);self.countSize=size end
+        self.count:SetText(tostring(n));self.count:Show()
+    end
+    self.indicator,self.indicatorCount=state,n
+end
 function M:Update()
     if not S.db then return end
     local b=self:Build()
@@ -210,18 +297,23 @@ function M:Update()
     if level and self.level~=level then b:SetFrameLevel(level+5);self.level=level end
     if not b:IsShown() then b:Show() end
     local mode=not S.db.enabled and "off" or S.db.background and "background" or "list"
+    local muted=quiet()
+    local hovering=not self.dragging and S.Read(GameTooltip and GameTooltip.GetOwner,GameTooltip)==b
+    local summary=(hovering or not muted) and self:Summary(not hovering or muted)
+    self:Paint(mode,muted,summary)
+    self.mode=mode
+    if not hovering then self.summarySignature=nil;return end
     local restriction=restrictionStatus()
-    local summary=self:Summary()
-    local parts={tostring(summary.active),tostring(summary.stale),tostring(summary.important),
-        tostring(S.db.profile),tostring(S.db.sound),tostring(S.db.banners)}
-    for _,entry in ipairs(summary.names) do parts[#parts+1]=entry.name..":"..entry.priority end
+    local parts={mode,tostring(summary.active),tostring(summary.stale),
+        tostring(S.db.profile),tostring(S.db.sound),tostring(S.db.banners),tostring(muted)}
+    if not muted then
+        parts[#parts+1]=tostring(summary.important)
+        parts[#parts+1]=tostring(summary.targeting)
+        for _,entry in ipairs(summary.names) do parts[#parts+1]=entry.name..":"..entry.priority end
+    end
     local signature=table.concat(parts,"|")
-    if mode~=self.mode or restriction~=self.restriction or signature~=self.summarySignature then
-        self.mode,self.restriction,self.summarySignature=mode,restriction,signature
-        if mode=="off" then self.dot:SetVertexColor(0.45,0.43,0.38)
-        elseif summary.important>0 and not restriction then self.dot:SetVertexColor(1,0.35,0.12)
-        elseif mode=="background" then self.dot:SetVertexColor(0.90,0.65,0.23)
-        else self.dot:SetVertexColor(0.73,0.20,0.12) end
-        if S.Read(GameTooltip and GameTooltip.GetOwner,GameTooltip)==b then self:Tooltip() end
+    if restriction~=self.restriction or signature~=self.summarySignature then
+        self.restriction,self.summarySignature=restriction,signature
+        self:Tooltip(summary)
     end
 end

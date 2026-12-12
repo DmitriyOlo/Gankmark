@@ -228,4 +228,15 @@ check(recovered and a=="a" and b==nil and c=="c","runtime boundaries preserve me
 check(runtime.failures.fixture.recovered and runtime.failures.fixture.recoveredAt~=nil,"successful retry is visible as recovered in diagnostics")
 check(runtime.Call("fixture",function() return true end),"a recovered stage immediately resumes ordinary calls")
 
+local focus=boot(nil,nil,nil,false,{observeTarget=true})
+focus.event("PLAYER_LOGIN")
+focus.frame.scripts.OnUpdate(focus.frame,0.21)
+local before=focus.counts.refresh
+focus.event("UNIT_TARGET","nameplate99")
+focus.frame.scripts.OnUpdate(focus.frame,0.06)
+check(focus.counts.refresh==before,"a non-player target change does not accelerate the scan")
+focus.event("UNIT_TARGET","target")
+focus.event("UNIT_TARGET","target")
+focus.frame.scripts.OnUpdate(focus.frame,0.06)
+check(focus.counts.refresh==before+1,"coalesced player target changes accelerate the scan")
 print("PASS startup: "..checks.." assertions; Core events and saved-data providers simulated, native client loading untested.")

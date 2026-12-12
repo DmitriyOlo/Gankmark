@@ -113,7 +113,8 @@ end
 Detection.sourceLabels = {plate="Пластина",target="Твоя цель",focus="Фокус",hover="Наведение",group="Цель группы",client="Клиент"}
 Detection.sourcePriority = {plate=1,hover=2,target=3,focus=4,group=5,client=6}
 function Detection.Units(records)
-    if S.Now() >= Detection.recoverAt then Detection.Recover(records); Detection.recoverAt = S.Now() + 0.5 end
+    local now=S.Now()
+    if now>=Detection.recoverAt then Detection.Recover(records);Detection.recoverAt=now+0.5 end
     local result = { "target", "focus", "mouseover", "softenemy", "targettarget", "pettarget" }
     local plateUnits = {}
     for unit in pairs(Detection.plates) do plateUnits[#plateUnits + 1] = unit end
@@ -124,10 +125,18 @@ function Detection.Units(records)
     for i = 1, math.min(count, 40) do
         result[#result + 1] = (raid and "raid" or "party") .. i .. "target"
     end
-    local included={}
-    for _, token in ipairs(result) do included[token]=true end
-    for token, guid in pairs(Detection.recovered) do
-        if not included[token] and S.Text(S.Read(UnitGUID, token))==guid then result[#result+1]=token end
+    if next(Detection.recovered) then
+        local included={}
+        for _,token in ipairs(result) do included[token]=true end
+        for token,guid in pairs(Detection.recovered) do
+            if not included[token] and S.Text(S.Read(UnitGUID,token))==guid then
+                -- Only a recovered-only token depends on this binding.
+                -- Ordinary group/plate tokens can change players freely.
+                result.recoveryGUID=result.recoveryGUID or {}
+                result.recoveryGUID[token]=guid
+                result[#result+1]=token
+            end
+        end
     end
     return result
 end

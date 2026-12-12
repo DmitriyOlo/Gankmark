@@ -170,6 +170,14 @@ P.controlsHelp:Hide();check(not GameTooltip.shown,"hiding controls dismisses its
 P.controlsHelp:Show();click(P.controlsHelp);check(GameTooltip.owner==P.controlsHelp,"controls help also opens on click")
 P.controlsHelp.scripts.OnLeave();check(not GameTooltip.shown,"leaving controls dismisses help")
 S.LayoutValue=function(key) return S.db[key] end
+S.RequestRefresh=function() end
+click(P.homeGuard)
+check(P.activeAlertSection=="guard" and P.guardModes.smart.selected and P.guardRadii[20].selected,"Guard shows enabled defaults")
+click(P.guardModes.risks);click(P.guardRadii[30])
+check(S.db.liveWatch=="risks" and S.db.watchRadius==30 and P.guardModes.risks.selected and not P.guardRadii[20].selected,"Guard updates options independently")
+click(P.guardModes.off);check(P.guardOff:IsShown() and S.db.watchRadius==30,"live display off does not disable range alerts")
+click(P.homeRivals);check(commands[#commands]=="rivals","home opens rivals")
+click(P.homeRecent);check(P.activeAlertSection=="history","recent shortcut selects session list")
 local function edit(key,value)
     local box=P.storageInputs[key];box:SetText(value);box.scripts.OnTextChanged(box,true)
 end

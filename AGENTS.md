@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.21.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.22.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,7 +14,7 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.21.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.22.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
@@ -34,6 +34,10 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - Historical 0.13.1 screenshots show the roster, alerts, settings and journal and exposed overlap defects. New screenshots supplied for the 0.16.1 release show the native Russian journal, dossiers and all four statistics views. Keep this evidence scoped to the states shown; it does not establish full combat, saved-data, death-evidence or English-client correctness. The author explicitly selected the Release channel for 0.16.1; preserve that channel unless later work deliberately changes it.
 
 ## Warnings and personal notification preferences
+
+- Guard and the minimap badge use fresh identities only. Guard remains mouse-transparent and releases stale names immediately. Preview rows are separate from live data.
+- Range warnings require a prior reading outside the configured boundary and two consecutive readings inside it for the same observed identity. Respect shared delivery limits, and never turn a crossing into a new encounter or an attack.
+- Rivals reads verified open-world death history for the current character. Keep per-opponent totals separate from retained individual entries.
 
 - Public `UNIT_SPELLCAST_SUCCEEDED` events may establish Stealth, Prowl or Vanish only for the allowlisted spell IDs with an exact verified player identity. Never infer stealth from a removed nameplate. The short removal-race cache requires the same currently public GUID; recently reassigned unit tokens must not attribute delayed casts to the new player.
 - Keep `observeStealth` and `warnStealth` independent. A recorded stealth cast is neither an attack nor continued presence, does not increment encounter counts and never creates a manual danger tag. A fresh cast can produce a brief background alert without making a lost roster snapshot active.
