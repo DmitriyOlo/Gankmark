@@ -19,6 +19,7 @@ local function tone(context,priority)
 end
 local function groupReason(item)
     if item.kind=="friendly" then return L("Знакомый союзник") end
+    if item.kind=="closing" then return L("Ты в цели, дистанция сократилась") end
     if item.targetsMe or item.kind=="target" then return L("Выбрал тебя целью") end
     if item.kind=="near" then return L("Сократилась дистанция") end
     if item.knownKiller then return L("Убивал тебя") end
@@ -104,6 +105,41 @@ local function accent(p,title,color)
     p.bannerTitle:SetText(title);p.bannerTitle:SetTextColor(r,g,b)
 end
 
+-- Group size is an immutable alert snapshot. This badge instead answers
+-- how many distinct names still have you targeted right now. Never use
+-- the number of people on the alert or change the pinned dossier action.
+local function focusBadge(p,count)
+    if p.focusCount==count then return end
+    p.focusCount=count
+    local multi=count and count>1
+    p.bannerTitle:ClearAllPoints()
+    p.bannerTitle:SetPoint("TOPLEFT",p.banner,"TOPLEFT",multi and 110 or 70,-7)
+    p.bannerTitle:SetWidth(multi and 185 or 245)
+    p.bannerCount:ClearAllPoints()
+    p.bannerCount:SetPoint("TOPLEFT",p.banner,"TOPLEFT",multi and 301 or 322,-7)
+    p.bannerCount:SetWidth(multi and 106 or 85)
+    if multi then
+        p.bannerFocus:SetText(tostring(count))
+        p.bannerFocus:Show();p.bannerFocusFill:Show()
+    else
+        p.bannerFocus:Hide();p.bannerFocusFill:Hide()
+    end
+end
+local function targetHeader(p,data,count)
+    local multi=count>1
+    local radius=data.closing and data.radius or nil
+    if count==data.targetCount and radius==data.displayedRadius then return end
+    data.targetCount,data.displayedRadius=count,radius
+    focusBadge(p,count)
+    -- Only the lead crossed the threshold. In a crowd keep the radius
+    -- off the plural headline and highlight this player's specific range.
+    p.bannerTitle:SetText(radius and not multi and string.format(L("ТЫ В ЦЕЛИ  /  ДО %d ЯРДОВ"),radius)
+        or L("ЦЕЛЯТСЯ В ТЕБЯ"))
+    p.bannerCount:SetText(multi and radius and L("СБЛИЖЕНИЕ") or "")
+    if radius then p.bannerMeta:SetTextColor(1,0.82,0.45)
+    else p.bannerMeta:SetTextColor(0.86,0.81,0.71) end
+end
+
 function Card.Build(p,b,label)
     local function rect(layer,x,y,w,h,r,g,blue)
         local t=b:CreateTexture(nil,layer)
@@ -123,6 +159,9 @@ function Card.Build(p,b,label)
     p.bannerIcon:SetPoint("TOPLEFT",b,"TOPLEFT",16,-15);p.bannerIcon:SetSize(40,40)
     p.bannerFallback=line(15,22,20,42,1,0.8,0.46);p.bannerFallback:SetJustifyH("CENTER")
     p.bannerTitle=line(70,7,11,245,0.94,0.72,0.41)
+    p.bannerFocusFill=rect("ARTWORK",70,3,33,19,0.73,0.18,0.12)
+    p.bannerFocus=line(70,2,16,33,1,0.98,0.89);p.bannerFocus:SetJustifyH("CENTER")
+    p.bannerFocusFill:Hide();p.bannerFocus:Hide()
     p.bannerName=line(70,23,16,245,1,0.96,0.86)
     p.bannerMeta=line(70,45,11,245,0.86,0.81,0.71)
     p.bannerMotion=line(254,45,11,61,1,0.77,0.41);p.bannerMotion:SetJustifyH("RIGHT")
@@ -135,6 +174,8 @@ function Card.Build(p,b,label)
     p.bannerProgress:SetSize(415,2)
 end
 function Card.Paint(p,heading,name,priority,detail,context)
+    focusBadge(p,nil)
+    p.bannerMeta:SetTextColor(0.86,0.81,0.71)
     local color=tone(context,priority)
     local r,g,b=unpack(color)
     local class=context and S.Text(context.classFile)
@@ -155,6 +196,11 @@ function Card.Paint(p,heading,name,priority,detail,context)
     p.bannerName:SetText(context and S.Text(context.name) or name)
     local extra=context and (S.Number(context.cohortCount) or 1)-1 or 0
     p.bannerCount:SetText(extra>0 and string.format(L("Ещё %d"),extra) or "")
+    local data=p.bannerContext
+    local count=context and S.Number(context.targetCount)
+    if data and data.tracking and data.targeted and count then
+        targetHeader(p,data,count)
+    end
     local motion=context and S.Text(context.motion)
     if p.bannerContext then p.bannerContext.lastMotion=motion end
     paintMeta(p,class,context and context.level,context and context.rangeText,motion)
@@ -211,6 +257,14 @@ function Card.UpdateLive(p,list)
             p.bannerFallback:SetText("!");p.bannerFallback:SetTextColor(unpack(tones.target))
             accent(p,L("ЦЕЛЯТСЯ В ТЕБЯ"),tones.target)
         end
+        if data.closing then
+            local ceiling=S.Number(S.Public(r.rangeExact)==true and r.rangeLo or r.rangeHi)
+            if not range or not ceiling or not data.radius or data.radius~=S.db.watchRadius or ceiling>data.radius then
+                -- Losing the distance does not cancel a public target.
+                data.closing,data.radius=nil,nil
+            end
+        end
+        targetHeader(p,data,S.Features.TargetCount(list,now))
     elseif data.targeted then title=L("РАНЕЕ ВЫБИРАЛ ТЕБЯ")
     elseif data.radius then
         local ceiling=S.Number(S.Public(r.rangeExact)==true and r.rangeLo or r.rangeHi)
@@ -220,12 +274,17 @@ function Card.UpdateLive(p,list)
         -- A historical card must not hold back a new warning. Never restore
         -- its priority on a timer or pretend a later sighting was this event.
         p.bannerPriority=1
+        if data.targetCount then
+            focusBadge(p,nil);data.targetCount=nil
+            p.bannerCount:SetText("")
+            p.bannerMeta:SetTextColor(0.86,0.81,0.71)
+        end
         p.bannerFallback:SetText("G");p.bannerFallback:SetTextColor(0.82,0.78,0.68)
         p.bannerTitle:SetText(title);p.bannerTitle:SetTextColor(0.82,0.78,0.68)
         p.bannerStripe:SetColorTexture(0.49,0.45,0.39,1)
         p.bannerRing:SetColorTexture(0.49,0.45,0.39,1)
         p.bannerProgress:SetColorTexture(0.68,0.62,0.52,1)
-        data.tracking=nil
+        data.tracking,data.closing,data.radius=nil,nil,nil
         range,motion=nil,nil
     end
     if range~=data.lastRange or motion~=data.lastMotion then

@@ -3,7 +3,7 @@
 ## Notes: See who targets you, recognize past gankers and keep a personal PvP journal. /gankmark
 ## Notes-ruRU: Кто взял тебя в цель, где вы встречались и кто тебя убивал. Личный журнал PvP. /gankmark
 ## Author: cybersecurity
-## Version: 0.24.0
+## Version: 0.25.0
 ## SavedVariables: GankmarkDB
 
 Compat.lua
@@ -41,6 +41,9 @@ LiveWatch.lua
 Panels.lua
 AlertHistory.lua
 Session.lua
+Replay.lua
+ReplayView.lua
+ReplayUI.lua
 Book.lua
 Rivals.lua
 StatisticsUI.lua

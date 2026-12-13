@@ -24,7 +24,7 @@ MAIN_RUNTIME = (
     "Health.lua", "Range.lua", "Detection.lua",
     "Model.lua", "Features.lua", "Perimeter.lua", "Context.lua", "Alerts.lua", "Map.lua", "Memory.lua", "Statistics.lua", "Relations.lua",
     "SocialCapture.lua", "Stealth.lua", "Blacklist.lua", "CombatClick.lua", "UI.lua",
-    "AlertCard.lua", "LiveWatch.lua", "Panels.lua", "AlertHistory.lua", "Session.lua", "Book.lua", "Rivals.lua", "StatisticsUI.lua", "MapArt.lua", "MapUI.lua", "People.lua", "Minimap.lua", "ReleaseNotes.lua", "WhatsNew.lua", "Core.lua",
+    "AlertCard.lua", "LiveWatch.lua", "Panels.lua", "AlertHistory.lua", "Session.lua", "Replay.lua", "ReplayView.lua", "ReplayUI.lua", "Book.lua", "Rivals.lua", "StatisticsUI.lua", "MapArt.lua", "MapUI.lua", "People.lua", "Minimap.lua", "ReleaseNotes.lua", "WhatsNew.lua", "Core.lua",
 )
 PUBLIC_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "README_RU.md", "CHANGELOG.md")
 FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)

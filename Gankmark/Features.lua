@@ -8,6 +8,8 @@ function F.Initialize()
     F.cooldown={};F.cooldownGUID={}
 end
 function F.ClearJournal()
+    if S.Replay then S.Replay:Clear() end
+    if S.ReplayUI then S.ReplayUI:Hide() end
     F.journal={};S.db.journal=F.journal
     if S.Memory then S.Memory.Clear() end
     if S.Panels then S.Panels.journalDirty=true end
@@ -177,6 +179,23 @@ function F.Allows(r,now)
     if S.db.background and not F.IsDanger(r) then return false end
     return S.db.profile=="all" or (S.db.profile=="danger" and F.IsDanger(r))
 end
+-- The alert batch and the current focus are different sets. A player
+-- already targeting you may be absent from this batch, while a new
+-- sighting in the batch may be looking at someone else entirely.
+function F.TargetCount(list,now)
+    local names,guids,count
+    for _,raw in ipairs(list or {}) do
+        local r=S.Public(raw)
+        if type(r)=="table" and S.Public(r.targetsMe)==true and F.IsFresh(r,now) and S.ValidName(r.name) then
+            local name,guid=S.Text(r.name),S.Text(r.guid)
+            if not names then names,guids,count={},{},0 end
+            if not names[name] and not (guid and guids[guid]) then count=count+1 end
+            names[name]=true
+            if guid then guids[guid]=true end
+        end
+    end
+    return count or 0
+end
 -- Keep the banner short; the immutable payload carries the complete personal
 -- writing for its tooltip/dossier link. Count characters, not UTF-8 bytes.
 local function compact(value,limit)
@@ -220,7 +239,7 @@ end
 function F.AlertContext(r,kind,includeArchive)
     local name=S.Text(r.name)
     if not S.ValidName(name) then name=nil end
-    local context={name=name,id=S.Text(r.id),kind=kind,watched=F.IsWatched(r),targetsMe=S.Public(r.targetsMe)==true,
+    local context={name=name,id=S.Text(r.id),kind=kind,leadGUID=S.Text(r.guid),watched=F.IsWatched(r),targetsMe=S.Public(r.targetsMe)==true,
         observedAt=S.Now(),provenance=L("Наблюдение клиента")}
     -- A queued banner names the observed player, never whichever row happens
     -- to occupy the same place when the user later opens its dossier.
@@ -336,7 +355,7 @@ local function groupContext(ranked,index,archiveReady)
     end
     return context
 end
-function F.Consume(events, alerts, archiveReady, crossings)
+function F.Consume(events, alerts, archiveReady, crossings,live)
     local candidates, now = {}, S.Now()
     local returning={}
     for _,e in ipairs(events) do if e.kind=="return" then returning[identityOf(e.record)]=true end end
@@ -365,11 +384,13 @@ function F.Consume(events, alerts, archiveReady, crossings)
     -- competes in the same ranked batch and never adds a journal encounter.
     if crossings then
         for _,r in ipairs(crossings) do
-            local key="near:"..r.name
+            local targeting=S.Public(r.targetsMe)==true
+            local kind=targeting and "closing" or "near"
+            local key=kind..":"..r.name
             local last=F.cooldown[key]
             local guid=S.Text(r.guid)
             if not last or now-last>=30 or (guid and F.cooldownGUID[key] and F.cooldownGUID[key]~=guid) then
-                candidates[#candidates+1]={kind="near",record=r,cooldownKey=key,priority=4}
+                candidates[#candidates+1]={kind=kind,record=r,cooldownKey=key,priority=targeting and 5 or 4}
             end
         end
     end
@@ -419,14 +440,20 @@ function F.Consume(events, alerts, archiveReady, crossings)
         end
         for i=#ranked,keep+1,-1 do ranked[i]=nil end
     end
+    local targetCount
     for index,best in ipairs(ranked) do
         local r=best.record
         local heading=best.kind=="target" and L("ЦЕЛЯТСЯ В ТЕБЯ") or (best.kind=="return" and L("ПРОТИВНИК ВЕРНУЛСЯ") or (F.IsWatched(r) and L("ОПАСНЫЙ ИГРОК РЯДОМ") or L("ОБНАРУЖЕН ПРОТИВНИК")))
-        if S.Public(r.targetsMe)==true then heading=L("ЦЕЛЯТСЯ В ТЕБЯ")
+        if best.kind=="closing" then heading=string.format(L("ТЫ В ЦЕЛИ  /  ДО %d ЯРДОВ"),S.db.watchRadius)
+        elseif S.Public(r.targetsMe)==true then heading=L("ЦЕЛЯТСЯ В ТЕБЯ")
         elseif best.kind=="near" then heading=string.format(L("В РАДИУСЕ %d ЯРДОВ"),S.db.watchRadius)
         elseif best.kind~="target" and best.remembered and not F.IsWatched(r) then heading=L("СНОВА ЗАМЕЧЕН")
         elseif best.kind=="new" and r.familiar and not F.IsWatched(r) then heading=L("ЗНАКОМЫЙ ПРОТИВНИК РЯДОМ") end
         local context=groupContext(ranked,index,archiveReady)
+        if context.targetsMe and live then
+            targetCount=targetCount or F.TargetCount(live,now)
+            context.targetCount=targetCount
+        end
         context.leadGUID=S.Text(r.guid) -- transient card and duplicate checks only
         local name=(context.name or L("Имя скрыто"))..(context.otherCount>0 and (L(" / ещё ")..context.otherCount) or "")
         local delivered,reason=S.Alert(false,heading,name,best.priority,best.detail,context)

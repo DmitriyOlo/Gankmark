@@ -1,6 +1,9 @@
 -- English display strings; Russian source keys remain the ruRU catalog.
 local _, S = ...
 S.RegisterLocale({
+    ["Повтор за 30 с"]="30s replay",
+    ["Кто был в поле зрения и когда тебя взяли в цель. Открой повтор и нажми «Пример», чтобы попробовать."]="See who was in sight and when they targeted you. Open the replay and choose Demo to try it.",
+    ["Пример повтора"]="Sample replay",
     ["Черновики"]="Drafts",
     ["Черновики (%d)"]="Drafts (%d)",
     ["Лимиты хранения"]="Storage limits",

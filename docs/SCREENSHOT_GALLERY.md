@@ -1,3 +1,7 @@
+## Gankmark 0.25.0
+
+The English and Russian guides open with an animated preview of `/gankmark replay demo`. Both versions show a fictional encounter rendered from the replay widgets with substitute fonts. The first sighting, target lock and second opponent are at −19, −12 and −7 seconds. A gap after the public stealth alert has no opponent position. Keep the example label visible when sharing.
+
 ## Gankmark 0.24.0
 
 The [English tour](GALLERY.md) and [Russian tour](GALLERY_RU.md) show the same fictional encounters. Each language includes the alert storyboard and nine additional previews based on Gankmark 0.24.0 Lua widgets. They use substitute fonts and fallback class symbols. The titles, captions and command strips around the panels are part of the guide. Keep preview labels visible on CurseForge and keep the original in-game captures separate.

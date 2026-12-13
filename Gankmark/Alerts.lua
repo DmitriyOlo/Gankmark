@@ -26,6 +26,7 @@ end
 function A:Category(context,explicit,priority)
     if keys[explicit] then return explicit end
     context=type(context)=="table" and context or {}
+    if context.kind=="closing" then return "closing" end
     if context.kind=="near" then return "near" end
     if context.kind=="friendly" then return "friendly" end
     if context.kind=="stealth" then return "stealth" end
@@ -39,6 +40,7 @@ function A:SoundChoice(category)
     -- A distinct delivery key permits a new distance fact during a
     -- sighting cooldown. The configured watch-list sound still applies.
     if category=="near" then category="watch" end
+    if category=="closing" then category="target" end
     local value=S.db and S.db[keys[category] or keys.new]
     return (value=="off" or sounds[value]) and value or defaults[category] or "notice"
 end
@@ -90,7 +92,7 @@ end
 -- through another category while that card is still visible. Keep the visual
 -- update and its history, but only replay audio for an escalation. A confirmed
 -- stealth cast and a friendly reminder are independent of a sighting.
-local episodeKeys={"new:","return:","watch:","near:","target:"}
+local episodeKeys={"new:","return:","watch:","near:","target:","closing:"}
 local function sounded(self,identity,guid,priority,now)
     for _,prefix in ipairs(episodeKeys) do
         local event=self.recent[prefix..identity]
@@ -139,14 +141,22 @@ function A:Deliver(force,heading,name,priority,detail,context,category)
     local event={at=now,priority=priority,guid=guid,sound=previous and previous.sound}
     self.recent[key]=event
     local elapsed=not S.lastSound or now<S.lastSound or now-S.lastSound>=gap
-    local escalation=priority>=4 and priority>(self.lastSoundPriority or 0)
+    -- Crossing the threshold while targeted is a new fact, not a repeat
+    -- targeting cue. Keep the global gap even for a rapid crossing. The
+    -- detector enforces a separate 30s per-name gap for this transition.
+    local closing=category=="closing"
+    local escalation=not closing and priority>=4 and priority>(self.lastSoundPriority or 0)
     local grouped=category~="stealth" and category~="friendly" and context and S.ValidName(context.name)
-    if (elapsed or escalation) and not (grouped and sounded(self,identity,guid,priority,now)) then
+    if (elapsed or escalation) and (closing or not grouped or not sounded(self,identity,guid,priority,now)) then
         local played=self:Play(category)
         if played then
             S.lastSound=now;self.lastSoundPriority=priority
             if grouped then event.sound={at=now,priority=priority,guid=guid} end
         end
+    end
+    if context and S.Replay then
+        if S.Runtime then S.Runtime.Call("replay-alert",S.Replay.OnAlert,S.Replay,context,category)
+        else S.Replay:OnAlert(context,category) end
     end
     if context and S.AlertHistory then
         -- Session history is optional. Its failure must not undo accepted

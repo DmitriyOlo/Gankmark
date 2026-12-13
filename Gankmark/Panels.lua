@@ -164,7 +164,7 @@ function P:BuildGuard(section)
             end
         end)
     end
-    label(section,L("Для опасных меток и прежних убийц. Сигнал сработает, когда дистанция сократится до выбранного порога."),0,-277,11,404)
+    label(section,L("Сигнал при пересечении порога. Для тех, кто держит тебя в цели, отмеченных противников и прежних убийц."),0,-277,11,404)
 end
 function P:SyncGuard()
     if not self.guardModes then return end
@@ -551,10 +551,11 @@ function P:ShowDemo()
         local alert=page(L("1 / 2     Тебя выбрали целью"))
         local dossier=page(L("2 / 2     Досье противника"))
         local name=L("Ворон Тихий")
-        local back=button(w,L("< К тревоге"),19,-302,170,function()
+        local back=button(w,L("< К тревоге"),19,-302,119,function()
             P:ShowDemo()
         end)
-        local home=button(w,L("К настройкам"),258,-302,181,function()
+        local replay=button(w,L("Пример повтора"),146,-302,154,function() S.Command("replay demo") end)
+        local home=button(w,L("К настройкам"),308,-302,131,function()
             P:BuildSettings();P:SelectTab("home");P.settings:Show();P:Sync()
         end)
         local b=CreateFrame("Frame",nil,alert,"BackdropTemplate")
@@ -562,7 +563,7 @@ function P:ShowDemo()
         b:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1})
         b:SetBackdropColor(0.09,0.07,0.045,1);b:SetBackdropBorderColor(0.68,0.48,0.22,1)
         local demo={banner=b,bannerContext={groupNames={}},alert=alert,dossier=dossier,
-            name=name,home=home,back=back}
+            name=name,home=home,back=back,replay=replay}
         self.demoView=demo
         S.AlertCard.Build(demo,b,label)
         demo.open=button(b,L("Досье >"),324,-27,84,function()
@@ -688,9 +689,11 @@ function P:BuildSettings()
     self.diagnoseShortcut=button(w,L("Диагностика"),18,-471,138,function() S.Command("diagnose") end)
     label(w,L("Настройки сохраняются сразу. Размеры в бою изменятся после его окончания."),18,-526,10,566)
     local t=self.tabs.home
-    label(t,L("Быстрый старт"),0,-4,15,194)
+    self.homeReplay=button(t,L("Повтор за 30 с"),0,0,196,function() S.Command("replay") end)
+    self.homeReplay.helpBody=L("Кто был в поле зрения и когда тебя взяли в цель. Открой повтор и нажми «Пример», чтобы попробовать.")
+    self.homeReplay:SetActive(true)
     self.homeDemo=button(t,L("Пример тревоги >"),208,0,196,function() P:ShowDemo() end)
-    self.homeDemo:SetActive(true)
+    self.homeDemo:SetActive(false)
     self.homeQuesting=button(t,L("Спокойная прокачка"),0,-37,196,function() questing(true) end)
     self.homeQuesting.helpBody=L("Перейти в фон и оставить только важные тревоги. Если выбран тихий журнал, тревоги останутся выключены.")
     self.homeFull=button(t,L("Полный список"),208,-37,196,function() questing(false) end)
@@ -1360,9 +1363,10 @@ function P:Banner(heading,name,priority,detail,context)
         data={name=context.name,cohortCount=S.Number(context.cohortCount) or 1}
         local kind=S.Text(context.kind)
         data.leadGUID=S.Text(context.leadGUID)
-        data.tracking=kind=="new" or kind=="return" or kind=="target" or kind=="near"
+        data.tracking=kind=="new" or kind=="return" or kind=="target" or kind=="near" or kind=="closing"
         data.targeted=kind=="target" or S.Public(context.targetsMe)==true
-        data.radius=kind=="near" and S.db.watchRadius or nil
+        data.radius=(kind=="near" or kind=="closing") and S.db.watchRadius or nil
+        data.closing=kind=="closing"
         data.classFile,data.level,data.lastRange=S.Text(context.classFile),S.Number(context.level),S.Text(context.rangeText)
         data.groupNames,data.groupLines=S.AlertCard.Group(context)
         for _,key in ipairs({"reason","note","previousEncounterText","recollectionText","relationText","knownKillerText","observationText"}) do

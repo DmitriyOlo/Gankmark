@@ -1,20 +1,18 @@
 -- Generated from CHANGELOG.md by scripts/release_notes.py; do not edit.
 local _, S = ...
 S.ReleaseNotes = {
-    version = "0.24.0",
+    version = "0.25.0",
     beta = false,
     enUS = {
-        "Quest with a clear screen. Pick Quiet questing on Home for a background roster and important warnings. Full roster brings back the list. Both respect Quiet journal.",
-        "Recognize a past killer. One alert can show who has you targeted, their range and your last confirmed death to them. Repeated alerts for the same player make less noise. You can still hear a new warning if the threat rises.",
-        "Try it anywhere. Type /gankmark demo to follow a sample alert into a dossier. Your target, journal and observation settings stay untouched.",
-        "Look back at the fight. Alt + left-click the minimap icon or run /gankmark session. Review up to three warnings about a confirmed killer from the minute before you died. Save a private note or copy anonymous totals.",
-        "Keep your settings. Logging back in respects manual changes to nameplate settings previously managed by Gankmark. Previewing alerts while observation is off leaves it off.",
+        "Bookmark a fight without opening a window. Middle-click the minimap icon or run /gankmark clip to keep the last 30 seconds. Open your bookmark after the fight with /gankmark replay clip.",
+        "Find the moment a second player targeted you. Type /gankmark replay demo. Jump to seven seconds before the end and look for two red tracks. Select a name to compare sightings, targeting and alerts.",
+        "Review a close call. Use /gankmark replay live after surviving. After an open-world death, /gankmark replay opens the latest available pre-death clip. Only a confirmed killing blow identifies the killer.",
+        "Watch the gap. The alert counts opponents targeting you at once. Even a stranger can trigger a range warning if they keep you targeted as the gap closes. Set the distance in /gankmark guard.",
     },
     ruRU = {
-        "Освободи экран. На главной выбери «Спокойная прокачка». Список свернётся, останутся важные тревоги. «Полный список» вернёт обычный вид. Оба режима сохраняют тишину, если выбран «Тихий журнал».",
-        "Узнай прежнего обидчика. На одной карточке видно, кто выбрал тебя целью, как далеко он находится и когда в последний раз тебя убил. Повторные сигналы об одном игроке звучат реже. При усилении угрозы звук может повториться.",
-        "Попробуй даже в городе. Введи /gankmark demo и открой досье из учебной тревоги. Текущая цель, журнал и настройки наблюдения останутся без изменений.",
-        "Восстанови ход боя. Alt + ЛКМ по значку у миникарты или /gankmark session откроет итоги вылазки. Посмотри до трёх тревог о подтверждённом убийце за минуту до смерти. Добавь личную пометку или скопируй итог без имён.",
-        "Сохрани свои настройки. При повторном входе Gankmark учитывает ручные изменения настроек пластин, которыми он управлял. Просмотр примера больше не включает отключённое наблюдение.",
+        "Сделай закладку прямо в бою. Нажми колёсиком на значок у миникарты или введи /gankmark clip. Аддон сохранит последние 30 секунд, не открывая окно. После боя введи /gankmark replay clip.",
+        "Когда тебя взял в цель второй игрок? Введи /gankmark replay demo. За семь секунд до конца в примере видны две красные полосы. Выбери имя и сравни время появления, выбора цели и первой тревоги.",
+        "Разбери встречу. Если выжил, открой /gankmark replay live. После гибели в открытом мире команда /gankmark replay покажет последнюю доступную запись перед смертью. Имя убийцы появится только после подтверждения от игры.",
+        "Следи за дистанцией. На карточке видно, сколько игроков одновременно держат тебя в цели. Если расстояние сокращается, а ты остаёшься в цели, возможен сигнал даже при первой встрече. Выбери порог в /gankmark guard.",
     },
 }

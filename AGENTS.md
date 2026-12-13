@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.24.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.25.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,7 +14,7 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.24.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.25.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
@@ -50,6 +50,12 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - Friendly-player reminders require explicit opt-in for an exact name and a current public friendly identity. They run only in ordinary roster mode with the All profile, obey per-name muting, and have a five-minute per-name cooldown. Do not automatically share notes, mark friends as enemies, or infer identities from partial names in context menus. Unsupported player menus keep the dossier/command fallback.
 - The minimap tooltip separates current observations from stale snapshots. Its current-risk reasons must come from current valid records; memory counts do not become evidence that someone remains nearby.
 - Runtime stage boundaries retain the first useful failure and retry at a bounded rate while independent stages can proceed. A model-stage failure must block old roster target interactions and identify the unavailable state until fresh data renders successfully. Never clear SavedVariables to recover a stage, hide a persistent failure, or claim retries guarantee native recovery.
+
+## Replay and targeting
+
+- Replay samples only current public roster observations at 2 Hz. Keep at most 12 opponents per sample and 180 accepted alert markers. Keep the 30-second buffer, one explicit bookmark and one pre-death clip in session memory only. Do not copy notes, unit tokens or health into them. Marker-only samples cannot supply position or continued visibility. No gameplay action, sharing or real capture comes from the example.
+- Keep the death clip isolated across loading screens and resurrection. No killer attribution until matching victim GUID, episode id, time and confirmed source. Do not join name-only samples to identified tracks. A disabled death recap API may leave an unattributed clip, never trigger another read.
+- Count distinct fresh players who have the player targeted independently of the warning cohort. A targeting range crossing also requires uninterrupted targeting and compatible range samples. Follow the shared target sound policy and cooldowns, including explicit mutes.
 
 ## Location history
 

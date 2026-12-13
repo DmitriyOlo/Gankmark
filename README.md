@@ -1,30 +1,28 @@
 # Gankmark
 
-**Remember the name. Watch your back.**
+**When did the second player target you?**
 
-Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.24.0** includes English and Russian.
+[Download on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [GitHub release](https://github.com/DmitriyOlo/Gankmark/releases/latest) · [Interface tour](docs/GALLERY.md) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
-[Get Gankmark on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [See the interface](docs/GALLERY.md) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
+**Gankmark 0.25.0** for **WoW Forever 1.60.1** shows who has you targeted and warns you when the gap closes. After a fight you can rewind the last 30 seconds. English and Russian.
 
-![Interface preview. A familiar rogue closes in and targets you.](docs/images/gankmark-enUS.png)
+![The sample replay shows two players targeting you seven seconds before death.](docs/images/replay-enUS.gif)
 
-**Try it in town.** Type `/gankmark demo` and click **Dossier**. This interface preview uses sample data.
+**Try it in town.** Type `/gankmark replay demo`. The rogue first appears at −19 s and targets you at −12 s. At **−7 s** a second red track starts. Select the hunter to jump to the moment they picked you. This preview uses fictional observations and substitute fonts.
 
-## Is that rogue still targeting me?
+## Save a fight while you play
 
-You’re fighting a mob when the rogue who caught you in Stranglethorn last week shows up. **Gankmark** recognizes the name from your current character’s confirmed open-world deaths. The banner shows how many times they killed you and the time and place of the last death.
+- **In combat**, middle-click the minimap icon or run `/gankmark clip` from a macro. Nothing opens over the fight. One bookmark stays in memory. An empty clip won't replace it.
+- **Afterwards**, open `/gankmark replay clip`. Click a time above the tracks, drag the cursor or play at half speed. Gold marks show alerts. Gaps mean no sighting was recorded.
+- **Survived?** Use `/gankmark replay live` for the latest 30 seconds. After an open-world death, `/gankmark replay` opens the last available pre-death clip. Gankmark names the killer only when the game confirms the killing blow.
 
-**Guard** keeps the names of opponents targeting you in view after the banner fades. Click straight through the strip to keep fighting. Each name disappears when the game stops reporting that player has you targeted. The minimap icon counts current risks in amber and turns red when someone targets you.
+Replays sample up to 12 named opponents every half second. Very short sightings can be missed. Replays and bookmarks are local and clear at logout or UI reload.
 
-Open **Alerts → Guard** or type `/gankmark guard` to preview the strip. You can include watched players and past killers, or hide the strip entirely. A separate warning can tell you when the gap to a marked opponent or recognized killer closes to **20 yards**. Choose 10, 20, 30 or 40 yards, or turn the alert off.
+## Keep the fight in view
 
-## New in 0.24.0
+The alert counts opponents targeting you at the same time. Even a player you have never met can trigger a range warning by keeping you targeted while the distance falls inside your threshold. The default is **20 yards**. Gankmark requires an outside reading and two consecutive inside readings. Either player's movement can change the distance. Set the threshold or disable the warning in `/gankmark guard`.
 
-- **Quest with a clear screen.** Pick Quiet questing on Home for a background roster and important warnings. Full roster brings back the list. Both respect Quiet journal.
-- **Recognize a past killer.** One alert can show who has you targeted, their range and your last confirmed death to them. Repeated alerts for the same player make less noise. You can still hear a new warning if the threat rises.
-- **Try it anywhere.** Type `/gankmark demo` to follow a sample alert into a dossier. Your target, journal and observation settings stay untouched.
-- **Look back at the fight.** Alt + left-click the minimap icon or run `/gankmark session`. Review up to three warnings about a confirmed killer from the minute before you died. Save a private note or copy anonymous totals.
-- **Keep your settings.** Logging back in respects manual changes to nameplate settings previously managed by Gankmark. Previewing alerts while observation is off leaves it off.
+If this character has died to that player before, you can see the time, location and number of confirmed deaths. Guard keeps up to three priority names visible after the alert fades and lets clicks pass through. Try the alert and dossier with `/gankmark demo`.
 
 ## Set it up for your play style
 

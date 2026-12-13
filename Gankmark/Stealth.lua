@@ -204,7 +204,7 @@ function T.Cast(unit,castGUID,spellID)
         local ok,_,value=stage("stealth-context",S.Features.AlertContext,r,"stealth",logged and stored)
         if ok then context=value end
     end
-    context=context or {name=r.name,id=r.id,kind="stealth",observedAt=now}
+    context=context or {name=r.name,id=r.id,kind="stealth",leadGUID=S.Text(r.guid),observedAt=now}
     context.stealthKind=kind;context.spellID=spellID
     context.provenance=L("Событие скрытности клиента")
     context.observationText=L("Публичное применение способности. Оно не подтверждает нападение или продолжающееся присутствие.")

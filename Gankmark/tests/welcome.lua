@@ -84,7 +84,7 @@ local function run(locale)
     check(p.plateMode:GetText():find(locale=="enUS" and "after combat" or "После боя",1,true),"deferred restore")
     S.Detection.pending=false
     p:SelectTab("home");p:Sync()
-    local buttons={p.homeQuesting,p.homeFull,p.homeDemo,p.homeSession,p.homeGuard,p.homeRecent,p.homeRivals,
+    local buttons={p.homeReplay,p.homeQuesting,p.homeFull,p.homeDemo,p.homeSession,p.homeGuard,p.homeRecent,p.homeRivals,
         p.homeProfiles.all,p.homeProfiles.danger,p.homeProfiles.silent,p.homeBackground,p.homeObservation,p.homeAlertSettings}
     for i,b in ipairs(buttons) do
         local x,y=b.points.TOPLEFT.x,-b.points.TOPLEFT.y

@@ -1,22 +1,35 @@
-# Gankmark 0.24.0 — Player guide
+# Gankmark 0.25.0 — Player guide
 
 **WoW Forever 1.60.1 / Interface 16001** · Release · English / Русский · [На русском](README_RU.md)
 
-Gankmark remembers your open-world encounters. If the game identifies a player who killed your current character before, a warning can show the count and the time and place of the last confirmed death.
+Gankmark shows who has you targeted in the open world. If several opponents target you at once, look for the count on the alert. If the game identifies a past killer, you can also see when and where they last killed this character.
 
-## New in 0.24.0
+## Replay the last 30 seconds
 
-- **Quest with a clear screen.** Pick Quiet questing on Home for a background roster and important warnings. Full roster brings back the list. Both respect Quiet journal.
-- **Recognize a past killer.** One alert can show who has you targeted, their range and your last confirmed death to them. Repeated alerts for the same player make less noise. You can still hear a new warning if the threat rises.
-- **Try it anywhere.** Type `/gankmark demo` to follow a sample alert into a dossier. Your target, journal and observation settings stay untouched.
-- **Look back at the fight.** Alt + left-click the minimap icon or run `/gankmark session`. Review up to three warnings about a confirmed killer from the minute before you died. Save a private note or copy anonymous totals.
-- **Keep your settings.** Logging back in respects manual changes to nameplate settings previously managed by Gankmark. Previewing alerts while observation is off leaves it off.
+**Save a moment without opening a window.** During a fight, middle-click the Gankmark minimap icon or type `/gankmark clip` to bookmark the **previous 30 seconds** of sightings and alerts. For a keyboard shortcut, put `/gankmark clip` in a one-line macro and drag it to a bound action bar slot.
 
-**Reading your recap.** Each group alert counts once. The last death view draws on the 30 most recent alert entries and requires a confirmed killer to match warnings. Being targeted alone does not establish an attack. After a confirmed death, **Low health** and **Multiple opponents** each add a separate personal memory to the dossier. Choose **Copy summary** and press Ctrl+C for totals only. Logging out or reloading the UI resets the recap. The saved journal is separate.
+**After the fight**, open **Bookmark** in the replay window or type `/gankmark replay clip`. This is useful if the fight lasted longer than 30 seconds. Your bookmark stays put as new sightings arrive. If the last 30 seconds contain no named sightings or alerts, the previous bookmark stays intact.
+
+**Try `/gankmark replay demo` anywhere.** In this fictional encounter, Raven Quietstep first appears 19 seconds before your death. At −12 seconds the rogue targets you and the first alert appears. Move to −7 seconds. Who else now has you targeted? The demo leaves your target, journal and settings untouched.
+
+For your own encounters, choose **30s replay** on **Home** or open it from **Session recap**. You can also type `/gankmark replay`. It opens the last available pre-death clip or, if there isn't one, takes a snapshot of the last 30 seconds.
+
+- **Now** takes a fresh snapshot, even after a fight you survived. The timeline stays still until you play it. Click **Now** again to update the snapshot.
+- **Before death** shows the last recorded window before an open-world death this session. The game may confirm the killer later. Until then, the killing blow stays unattributed.
+- **Read the tracks.** Teal bars show sightings, red bars show when a player had you targeted, and gold marks show alerts. An alert marker doesn't guarantee a sound played. An empty stretch means no observation was recorded there. It cannot tell you where a player went.
+- **Pick a name** and click a time above the tracks to jump to the first sighting, target lock or alert for that player in the clip. Click or drag along the timeline, scroll for half-second steps, jump between events or play at half, normal or double speed.
+
+Times are approximate. Each half-second sample holds up to 12 named opponents, giving priority to those targeting you. The window flags partial recordings in crowds. You may miss very brief sightings between samples. A stealth alert can appear without a visible player in that sample.
+
+Gankmark keeps the rolling 30-second window, one manual bookmark and the latest pre-death clip in memory. All three stay local. Turning off observation, clearing observation history or changing the death memory setting clears them. Switching characters, logging out and reloading the UI also clear them. With death memory off, you can still take a new snapshot or bookmark while observation is on. The journal and alert list have separate limits.
+
+## Session recap
+
+Press **Alt + left-click** on the minimap icon or run `/gankmark session`. A group counts as one alert. The recap can show up to three alerts about a confirmed killer in the minute before death, drawn from the 30 most recent alert entries. **Low health** and **Multiple opponents** each add a private memory to that player's dossier. Choose **Copy summary** and press Ctrl+C to copy totals only. Logging out or reloading the UI resets these totals.
 
 ## Three ways to play
 
-Open `/gankmark` or right-click the minimap icon. Choose a profile on **Home**.
+Open `/gankmark` or right-click the minimap icon. On **Home**, **Quiet questing** tucks away the roster and keeps important warnings. **Full roster** restores the ordinary list. Both respect **Quiet journal**. You can also choose a profile directly.
 
 - **All alerts** for a busy road. See new opponents as well as familiar names.
 - **Important only** for questing. Focus on players targeting you, players you marked and previous killers when enabled.
@@ -34,7 +47,12 @@ Open **Alerts → Guard** or type `/gankmark guard` to preview the strip. It let
 
 **The minimap icon** counts distinct players currently targeting you, players you marked and recognized past killers when enabled. Amber means a marked player or past killer is in view. Red means at least one player has you targeted. Hover for the number targeting you and up to three names. Grey roster snapshots never count.
 
-**Range warning** works independently of the strip. Pick 10, 20, 30 or 40 yards, or turn it off. At the default **20 yards**, a watched player or recognized past killer must first be outside that distance, then within it on two consecutive readings. A first sighting at 15 yards or an estimate spanning 10–30 yards cannot establish a crossing. Either player’s movement can close the gap. If the opponent already has you targeted, there’s no extra range warning. When a range alert leads the banner, there’s a 30-second gap before the same name can trigger another.
+**Range warning** works even with Guard hidden. Choose 10, 20, 30 or 40 yards, or turn it off. At the default **20 yards**, an opponent must first be farther than 20 yards, then within 20 yards on two consecutive readings.
+
+- A stranger who keeps you targeted throughout the crossing can trigger a warning on your very first encounter. This warning uses your targeting sound.
+- Watched players and recognized past killers can also trigger a range warning without targeting you.
+
+Seeing someone for the first time at 15 yards or getting an estimate of 10–30 yards cannot establish a crossing. Either player's movement can close the gap. A 30-second cooldown limits repeated warnings of the same kind for the same opponent.
 
 If the strip is missing, check that observation and banners are on. Quiet journal, a snooze and quiet battleground mode suppress the strip and the minimap count.
 
@@ -63,6 +81,7 @@ Under **Alerts** you can also customize the following.
 | Hold Shift over a row | More detail in the tooltip |
 | Left-click / right-click the minimap icon | Toggle background mode / open settings |
 | Shift + left-click / Ctrl + left-click the icon | Field journal / recent alerts |
+| Middle-click the minimap icon | Bookmark the previous 30 seconds without opening a window |
 | Alt + left-click the icon | Session recap |
 | Drag the icon with the left mouse button | Save a position around the minimap |
 
@@ -75,6 +94,12 @@ Hovering over a changing roster is more reliable. Selecting a past killer keeps 
 | Command | Result |
 | --- | --- |
 | `/gankmark` | Settings |
+| `/gankmark clip` | Bookmark the previous 30 seconds |
+| `/gankmark replay clip` | Open your bookmark |
+| `/gankmark replay demo` | Try a fictional encounter |
+| `/gankmark replay` | Latest pre-death clip if available, otherwise a fresh snapshot |
+| `/gankmark replay live` | Take a snapshot of the last 30 seconds |
+| `/gankmark replay death` | Review the last pre-death clip this session |
 | `/gankmark guard` | Preview the live strip and choose a range warning |
 | `/gankmark rivals` | Confirmed open-world deaths for this character |
 | `/gankmark demo` | Sample warning and dossier |

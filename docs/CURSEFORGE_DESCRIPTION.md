@@ -1,54 +1,56 @@
-# Know who's targeting you.
+# Bookmark the last 30 seconds. Keep fighting.
 
-**Gankmark** warns you when a past ganker returns in **WoW Forever 1.60.1**. Open-world PvP alerts and a personal encounter journal in English and Russian.
+**Gankmark 0.25.0** shows who has you targeted in **WoW Forever 1.60.1**. Middle-click the minimap icon or use `/gankmark clip` to bookmark the last 30 seconds of sightings and alerts. Bookmarking opens no windows. English and Russian.
 
 *Русское описание ниже.*
 
-You're halfway through a pull. A rogue targets you. The name looks familiar. **Two kills. Eight days ago. Stranglethorn Vale.** Now you know why.
+**After the fight**, open **Bookmark** or type `/gankmark replay clip`. If you prefer a hotkey, put `/gankmark clip` in a macro on your action bar. A new bookmark replaces the previous one. An empty clip leaves it intact.
 
-Gankmark can show who has you targeted even with an empty journal. When the game identifies a player who killed your character in the open world, Gankmark can recognize them on a later sighting and show the time and place of your last death to them.
+**Try `/gankmark replay demo` in town.** In this fictional encounter, the rogue comes into view 19 seconds before your death. At −12 seconds, the rogue targets you and the first alert appears. Move the cursor to **−7 seconds**. Now two red bars line up. The hunter has you targeted too.
+
+## Replay your own encounter
+
+- **Survived?** Type `/gankmark replay live` for a snapshot of the last 30 seconds. Click a name to find the first sighting, target lock and alert in the clip. Drag the cursor or play the encounter at half speed.
+- **Died in the open world?** Type `/gankmark replay` to open the latest pre-death clip when available. Gankmark only names the killer if the game confirms the final blow. If you see that player again, the alert can show when and where they last killed this character.
 
 ![That rogue is back. Interface preview with sample data.](https://media.forgecdn.net/attachments/2389/365/gankmark-enus-png.png)
 
-## Try it in town
+## While you play
 
-1. Type `/gankmark demo` and click **Dossier**. The sample encounter leaves your target and journal untouched.
-2. Open `/gankmark` and choose **Quiet questing** to hide routine sightings. Choose **Full roster** to see everyone the addon can identify.
-3. **Alt + left-click** the minimap icon after a fight. See session totals and review warnings about a confirmed killer from the minute before you died.
+- **Watch the count.** The alert shows when several players have you targeted at once. If someone keeps you targeted as the gap closes to 20 yards, you can get a range warning even on your first meeting. Set the distance in `/gankmark guard`.
+- **Clear your screen.** Open `/gankmark` and choose **Quiet questing** to hide routine sightings. Guard keeps up to three priority names in view and lets clicks pass through.
+- **Remember a name.** Shift + right-click a roster row to write a private note. Shift + left-click the minimap icon to open the journal. Explore encounters by day, time, zone and subzone. Map pins show where you stood.
+- **Review a session.** Alt + left-click the minimap icon for session totals and a replay shortcut. Ctrl + left-click opens recent alerts.
 
-## On the road
-
-- **Stay focused.** Guard keeps up to three priority names in view without blocking clicks. Watch the distance change. A separate alert can warn you when a marked opponent or past killer closes to 20 yards.
-- **Remember the encounter.** Shift + right-click a row to write a private note. Shift + left-click the minimap icon to open the journal. Find encounters by day, time, zone and subzone. Map pins show where you stood.
-- **Control the noise.** Choose sounds by alert type, pause alerts for five minutes or use Quiet journal. Ctrl + left-click the minimap icon to review recent warnings.
-
-Gankmark uses what the game reports. It cannot locate an already hidden player. Targeting alone does not establish an attack. Your journal stays local. Copying session totals excludes names, places and notes.
+Replays use half-second samples of up to 12 named opponents at a time. Gaps mean no sighting was recorded. Gankmark cannot locate a hidden player or tell whether someone targeting you will attack. Replays and your bookmark stay local to this session. Turning off observation, clearing observation history or changing death memory also clears them.
 
 [English guide](https://github.com/DmitriyOlo/Gankmark/blob/main/Gankmark/README.md) · [What's new](https://github.com/DmitriyOlo/Gankmark/releases/latest)
 
 ---
 
-# Кто взял тебя в цель?
+# Закрепи последние 30 секунд и продолжай бой
 
-Ты добиваешь моба. Разбойник берёт тебя в цель. Имя знакомое. **Дважды убивал тебя. Последний раз восемь дней назад в Тернистой долине.** Теперь понятно, откуда ты его помнишь.
+**Gankmark 0.25.0 для WoW Forever 1.60.1** показывает, кто держит тебя в цели. Нажми колёсико мыши на значке у миникарты или введи `/gankmark clip`. Аддон закрепит последние 30 секунд наблюдений и тревог, не открывая окно. Интерфейс на русском и английском.
 
-**Gankmark для WoW Forever 1.60.1** показывает, кто выбрал тебя целью, даже с пустым журналом. Если игра подтвердила, кто убил твоего персонажа в открытом мире, при следующей встрече аддон напомнит, где и когда это было.
+**После боя** открой вкладку **«Закладка»** или введи `/gankmark replay clip`. Для быстрого доступа вынеси макрос с командой `/gankmark clip` на панель действий. Новая закладка заменяет предыдущую. Пустая запись её не сотрёт.
+
+**Попробуй `/gankmark replay demo` прямо в городе.** В учебной встрече разбойник появляется за 19 секунд до твоей гибели. За 12 секунд он берёт тебя в цель, и появляется первая тревога. Передвинь указатель на **−7 секунд**. Теперь на шкале две красные полоски. Тебя взял в цель ещё и охотник.
+
+## Как разобрать свою встречу
+
+- **Выжил?** Введи `/gankmark replay live`, чтобы увидеть последние 30 секунд. Выбери имя и найди первое появление, выбор тебя целью и первую тревогу в этом отрывке. Перемещай указатель по шкале или замедли повтор вдвое.
+- **Погиб в открытом мире?** Введи `/gankmark replay`. Если есть запись перед смертью, она откроется первой. Имя убийцы появится только после подтверждения последнего удара от игры. При следующей встрече аддон может напомнить, когда и где от этого игрока погиб твой персонаж.
 
 ![Тот самый разбойник. Пример интерфейса с вымышленными данными.](https://media.forgecdn.net/attachments/2389/368/gankmark-ruru-png.png)
 
-## Попробуй прямо в городе
+## Во время игры
 
-1. Введи `/gankmark demo` и нажми **«Досье»**. Учебная встреча сохранит текущую цель и оставит журнал без изменений.
-2. Открой `/gankmark` и выбери **«Спокойная прокачка»**, чтобы скрыть обычные встречи. **«Полный список»** вернёт всех замеченных противников.
-3. После боя нажми **Alt + ЛКМ** по значку у миникарты. В итогах вылазки видны счётчики за сеанс и тревоги о подтверждённом убийце за минуту до смерти.
+- **Следи за числом противников.** На карточке тревоги видно, когда тебя одновременно держат в цели несколько игроков. Если противник продолжает целиться, а расстояние сокращается до 20 ярдов, аддон может предупредить даже при первой встрече. Выбрать дистанцию можно в `/gankmark guard`.
+- **Освободи экран.** Введи `/gankmark` и выбери **«Спокойная прокачка»**, чтобы скрыть обычные встречи. «Дозор» оставит на виду до трёх важных имён и пропустит клики.
+- **Запомни имя.** Shift + ПКМ по строке игрока открывает личную заметку. Shift + ЛКМ по значку у миникарты открывает журнал. В статистике можно найти встречи по дню, часу, зоне и подзоне. Точки на карте показывают твоё место в момент записи.
+- **Подведи итоги.** Alt + ЛКМ по значку у миникарты открывает итоги вылазки с кнопкой повтора. Ctrl + ЛКМ открывает недавние тревоги.
 
-## В открытом мире
-
-- **Дозор** держит на виду до трёх важных имён и пропускает клики. Видно, как меняется дистанция. Отдельная тревога предупредит, если отмеченный противник или прежний убийца приблизится до 20 ярдов.
-- **Полевой журнал** открывается по Shift + ЛКМ на значке у миникарты. Shift + ПКМ по строке игрока открывает личную заметку. В статистике можно найти встречи по дню, часу, зоне и подзоне. Точки на карте показывают твоё место в момент записи.
-- **Звук** настраивается для каждого типа тревоги. Можно взять паузу на пять минут или выбрать «Тихий журнал». Ctrl + ЛКМ по значку открывает недавние тревоги.
-
-Аддон использует только доступные игре данные. Он не видит уже скрывшегося игрока. Выбор цели сам по себе не подтверждает нападение. Журнал хранится локально. При копировании итогов имена, места и заметки остаются у тебя.
+В повтор каждые полсекунды попадает до 12 противников с доступными именами. Пробел означает, что в этот момент нет наблюдения. Аддон не видит скрывшихся игроков. По выбору цели нельзя предсказать нападение. Повторы и закладка хранятся только у тебя до конца сеанса. Они также сбрасываются при отключении наблюдения, очистке истории наблюдений или изменении настройки памяти о смертях.
 
 [Руководство на русском](https://github.com/DmitriyOlo/Gankmark/blob/main/Gankmark/README_RU.md) · [Что нового](https://github.com/DmitriyOlo/Gankmark/releases/latest)
 

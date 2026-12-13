@@ -2,6 +2,14 @@
 
 [Русская галерея](GALLERY_RU.md) · [Get Gankmark](https://www.curseforge.com/wow/addons/gankmark) · [Player guide](../Gankmark/README.md)
 
+## 30-second replay · 0.25.0
+
+![The sample replay shows two players targeting you seven seconds before death.](images/replay-enUS.gif)
+
+**Try it in town.** Type `/gankmark replay demo`. The rogue first appears at −19 s and targets you at −12 s. At **−7 s** a second red track starts. Select the hunter to jump to the moment they picked you. This preview uses fictional observations and substitute fonts.
+
+## Interface tour for 0.24.0
+
 **One rogue. Three encounters.** The first time was in Tanaris. The second was in Stranglethorn Vale. Now you’re pulling a mob in Azshara, and that name is back.
 
 These previews use Gankmark 0.24.0’s Lua interface with fictional records and substitute fonts. The headings and shortcuts around the windows belong to this guide. Click any image for the full view.

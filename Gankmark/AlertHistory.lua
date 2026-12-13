@@ -33,12 +33,13 @@ local function snapshot(data,kind,clock,secondary)
     local victim=object(data.knownKiller)
     local deaths=victim and S.Number(victim.count)
     if deaths and (deaths<1 or deaths~=math.floor(deaths)) then deaths=nil end
-    local targeted=S.Public(data.targetsMe)==true or kind=="target"
+    local targeted=S.Public(data.targetsMe)==true or kind=="target" or kind=="closing"
     local watched=S.Public(data.watched)==true
     local level=S.Number(data.level)
     local class=S.Text(data.classFile)
     if class and (#class>16 or not class:match("^[A-Z]+$")) then class=nil end
     local reason=kind=="stealth" and "Замечена скрытность" or kind=="friendly" and "Знакомый союзник"
+        or kind=="closing" and "Ты в цели, дистанция сократилась"
         or targeted and "Выбрал тебя целью" or kind=="near" and "Сократилась дистанция" or deaths and "Раньше убивал тебя"
         or watched and "Был в твоём чёрном списке" or kind=="return" and "Повторная встреча" or "Встреча"
     return {name=name,clock=clock,reason=reason,class=class,secondary=secondary,
@@ -85,12 +86,16 @@ local function hasDossier(item)
     return profile and S.Text(profile.name)==item.name
 end
 
-local function description(item)
+local function description(item,compact)
     local class=item.class and S.ClassName(item.class) or ""
     if item.level then class=class~="" and (class.." "..item.level) or (item.level..L(" ур.")) end
     local info=L(item.reason)
     if item.deaths and item.reason=="Раньше убивал тебя" then info=info.." ("..item.deaths..")" end
-    if class~="" then info=info.."  /  "..class end
+    -- In a single line, preserve both facts and the measured distance.
+    -- The class icon remains visible and the tooltip has full metadata.
+    if class~="" and not (compact and item.reason=="Ты в цели, дистанция сократилась") then
+        info=info.."  /  "..class
+    end
     if item.range then
         info=info.."  /  "..item.range..(item.range:match("^%d+%-%d+$") and L(" ярд") or "")
     end
@@ -146,7 +151,7 @@ local function bind(row,item)
     row.item=item
     row.clock:SetText(item.clock:sub(1,5))
     row.title:SetText(item.name)
-    row.info:SetText(description(item))
+    row.info:SetText(description(item,true))
     row.action:SetText(hasDossier(item) and L("Досье >") or L("Нет досье"))
     if item.important then row.stripe:SetColorTexture(0.59,0.20,0.10,1)
     else row.stripe:SetColorTexture(0.17,0.38,0.37,1) end

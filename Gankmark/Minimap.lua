@@ -141,6 +141,7 @@ function M:Tooltip(summary)
     tip:AddLine(L("ПКМ: настройки / Shift+ЛКМ: журнал"),0.92,0.87,0.75,true)
     tip:AddLine(L("Ctrl+ЛКМ: недавние тревоги"),0.92,0.87,0.75,true)
     if S.Session then tip:AddLine(L("Alt+ЛКМ: итоги вылазки"),0.92,0.87,0.75,true) end
+    if S.Replay then tip:AddLine(L("Нажатие колёсика — сохранить последние 30 с"),1,0.87,0.6,true) end
     tip:AddLine(L("Перетащи ЛКМ: место вокруг миникарты"),0.75,0.71,0.62,true)
     if not S.db.enabled then tip:AddLine(L("Включить наблюдение можно в настройках."),0.85,0.65,0.42,true) end
     tip:Show()
@@ -194,7 +195,7 @@ function M:Build()
     end
     local b=CreateFrame("Button",addonName.."MinimapButton",map)
     self.button,self.map=b,map
-    b:Hide();b:SetSize(32,32);b:EnableMouse(true);b:RegisterForClicks("LeftButtonUp","RightButtonUp");b:RegisterForDrag("LeftButton")
+    b:Hide();b:SetSize(32,32);b:EnableMouse(true);b:RegisterForClicks("LeftButtonUp","RightButtonUp","MiddleButtonUp");b:RegisterForDrag("LeftButton")
     b:SetFrameStrata("MEDIUM")
     local level=numberMethod(map,"GetFrameLevel")
     if level then b:SetFrameLevel(level+5) end
@@ -235,7 +236,8 @@ function M:Build()
     b:SetScript("OnDragStop",function() M:Drag();M:StopDrag() end)
     b:SetScript("OnClick",function(_,mouse)
         if M.dragging or M.suppressClick then return end
-        if mouse=="RightButton" then S.Command("settings")
+        if mouse=="MiddleButton" and S.Replay then M:HideTooltip();S.Command("clip");return
+        elseif mouse=="RightButton" then S.Command("settings")
         elseif mouse=="LeftButton" then
             if S.Read(IsShiftKeyDown)==true then S.Command("journal")
             elseif S.Read(IsControlKeyDown)==true then S.Command("recent")

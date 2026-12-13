@@ -146,6 +146,13 @@ check(commands[#commands]=="session" and not S.db.background,"Alt-click opens th
 b.scripts.OnEnter(b)
 check(table.concat(GameTooltip.lines," "):find("итоги вылазки",1,true),"session shortcut is discoverable")
 S.Session=nil
+S.Replay={}
+b.scripts.OnEnter(b)
+check(b.clicks[3]=="MiddleButtonUp" and table.concat(GameTooltip.lines," "):find("30",1,true),"bookmark shortcut discoverable")
+combat=true;click("MiddleButton");combat=false
+check(commands[#commands]=="clip" and not S.db.background and not GameTooltip.shown,"bookmark in combat uses only clip")
+S.Replay=nil
+b.scripts.OnEnter(b)
 S.db.profile="silent";M:Update()
 check(table.concat(GameTooltip.lines," "):find("Тревоги выключены",1,true),"profile changes refresh the open minimap tooltip")
 S.db.profile="all";S.db.sound=true;S.db.banners=true;M:Update()

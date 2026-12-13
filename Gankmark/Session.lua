@@ -213,7 +213,7 @@ end
 local function selectText()
     T.snapshot=T:Summary()
     T.field:SetText(T.snapshot)
-    T.recent:Hide();T.rivals:Hide();T.settings:Hide()
+    T.recent:Hide();T.rivals:Hide();T.settings:Hide();T.replay:Hide()
     T.field:Show()
     if T.field.SetFocus then T.field:SetFocus() end
     if T.field.HighlightText then T.field:HighlightText() end
@@ -221,7 +221,7 @@ local function selectText()
 end
 local function clearText()
     T.snapshot=nil;T.field:ClearFocus();T.field:Hide()
-    T.recent:Show();T.rivals:Show();T.settings:Show()
+    T.recent:Show();T.rivals:Show();T.settings:Show();T.replay:Show()
     T.privacy:SetText(L("Только числа. Имена, места и заметки останутся у тебя."))
 end
 function T:Build()
@@ -289,9 +289,10 @@ function T:Build()
     foot:SetSize(756,64);foot:SetPoint("BOTTOM",f,"BOTTOM",0,20)
     self.copy=button(foot,28,0,190,L("Копировать итог"),selectText)
     self.privacy=label(foot,229,8,499,12,muted)
-    self.settings=button(foot,28,34,226,L("Настройки"),function() S.Command("settings") end)
-    self.recent=button(foot,265,34,226,L("Недавние тревоги"),function() S.Command("recent") end)
-    self.rivals=button(foot,502,34,226,L("Личные счёты"),function() S.Command("rivals") end)
+    self.replay=button(foot,28,34,166,L("Повтор за 30 с"),function() S.Command("replay") end)
+    self.settings=button(foot,204,34,158,L("Настройки"),function() S.Command("settings") end)
+    self.recent=button(foot,372,34,180,L("Недавние тревоги"),function() S.Command("recent") end)
+    self.rivals=button(foot,562,34,166,L("Личные счёты"),function() S.Command("rivals") end)
     local box=position(CreateFrame("EditBox",nil,foot),foot,28,34,700,28)
     self.field=box
     box:SetAutoFocus(false);box:SetMultiLine(false);box:SetTextInsets(10,10,0,0)

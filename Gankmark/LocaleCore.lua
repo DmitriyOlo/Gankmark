@@ -1,6 +1,12 @@
 local _, S = ...
 -- English fallbacks for Russian source keys; looked up only while rendering.
 S.RegisterLocale({
+    ["clip — сделать закладку / replay clip — открыть закладку"]="clip - bookmark the last 30 seconds / replay clip - open the bookmark",
+    ["Закладка создана до конца сеанса. Посмотреть — /gankmark replay clip"]="Bookmarked for this session. Open with /gankmark replay clip",
+    ["За последние 30 секунд нет именных наблюдений или тревог. Закладка не изменена."]="No named sightings or alerts in the last 30 seconds. Bookmark unchanged.",
+    ["Запись сейчас недоступна. Проверь, включено ли наблюдение."]="Recording is unavailable. Check that observation is on.",
+    ["Нажатие колёсика — сохранить последние 30 с"]="Middle-click to bookmark the last 30 seconds",
+    ["replay — последние 30 секунд / replay demo — пример повтора"]="replay - last 30 seconds / replay demo - sample replay",
     [" / сохранена внешняя настройка "]=" / kept external setting ",
     ["Alt+ЛКМ: итоги вылазки"]="Alt+click: session recap",
     ["demo — пример тревоги и досье / session — итоги вылазки"]="demo - sample alert and dossier / session - session recap",

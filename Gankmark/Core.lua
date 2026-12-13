@@ -72,6 +72,7 @@ function S.Refresh()
     end)
     if S.Minimap and S.Minimap.Observe then stage("minimap-observe",S.Minimap.Observe,S.Minimap,ready and list or {}) end
     local live=ready and list or nil
+    if S.Replay then stage("replay",S.Replay.Scan,S.Replay,live) end
     if S.AlertCard and S.AlertCard.UpdateLive then
         stage("banner-live",S.AlertCard.UpdateLive,S.Panels,live)
     end
@@ -90,7 +91,7 @@ function S.Refresh()
         if S.Stealth then stage("stealth-observe",S.Stealth.Observe,list) end
         -- Fresh targeting/visibility facts remain useful even if the archive
         -- stage failed. Skip only enrichment that depends on that write.
-        stage("features",S.Features.Consume,transitions,alerts,recorded,crossings)
+        stage("features",S.Features.Consume,transitions,alerts,recorded,crossings,live)
         rendered=stage("roster",S.UI.Render,S.UI,list)
     end
     if ready and rendered then
@@ -275,6 +276,21 @@ function S.Command(message)
     if command == "" or command == "settings" then S.Panels:ToggleSettings(); return
     elseif command=="drafts" then S.Panels:ShowDrafts();return
     elseif command=="rivals" then if S.Rivals then S.Rivals:Open() end;return
+    elseif command=="clip" then
+        if not S.Replay then return end
+        local ok,saved,why=stage("bookmark",S.Replay.Bookmark,S.Replay)
+        if ok then
+            S.Print(L(saved and "Закладка создана до конца сеанса. Посмотреть — /gankmark replay clip"
+                or why=="empty" and "За последние 30 секунд нет именных наблюдений или тревог. Закладка не изменена."
+                or "Запись сейчас недоступна. Проверь, включено ли наблюдение."))
+        end
+        return
+    elseif command=="replay" then
+        local mode=value:lower()
+        if mode~="" and mode~="live" and mode~="death" and mode~="clip" and mode~="demo" then
+            S.Print("/gankmark replay [live|death|clip|demo]")
+        elseif S.ReplayUI then stage("replay-view",S.ReplayUI.Show,S.ReplayUI,mode~="" and mode or nil) end
+        return
     elseif command=="session" then if S.Session then S.Session:Show() end;return
     elseif command=="demo" or (command=="test" and not S.db.enabled) then
         S.Panels:ShowDemo();return
@@ -426,6 +442,7 @@ function S.Command(message)
         S.db.retention=math.max(5,math.min(120,math.floor(n)))
     elseif command == "on" or command == "off" then
         S.db.enabled = command == "on"
+        if not S.db.enabled and S.ReplayUI then S.ReplayUI:Hide() end
         S.UI.preview = false
         S.UI:Layout()
         S.Print(S.db.enabled and L("Наблюдение включено.") or L("Наблюдение выключено."))
@@ -476,6 +493,8 @@ function S.Command(message)
     else
         S.Print(L("/gankmark - настройки; range max; retention 60; journal; watchlist; watch Имя; find текст; profile all|danger|silent"))
         S.Print(L("demo — пример тревоги и досье / session — итоги вылазки"))
+        S.Print(L("replay — последние 30 секунд / replay demo — пример повтора"))
+        S.Print(L("clip — сделать закладку / replay clip — открыть закладку"))
         S.Print(L("guard — дозор и дистанция; rivals — личные счёты"))
         S.Print(L("drafts — несохранённые заметки и воспоминания"))
         S.Print(L("/gankmark recent - недавние тревоги за этот сеанс"))

@@ -80,6 +80,18 @@ local function run(locale)
     check(p.demoView.dossier:IsVisible() and not p.demoView.alert:IsVisible(),"preview did not open its sample dossier")
     click(p.demoView.home)
     check(p.settings:IsVisible() and not p.demoWindow:IsVisible(),"preview and settings overlapped")
+    click(p.homeReplay);update()
+    local player=S.ReplayUI
+    check(player.frame:IsVisible() and not p.settings:IsVisible() and player.empty:IsVisible(),"disabled capture should offer the sample")
+    click(player.tryDemo);update()
+    check(player.view.mode=="demo" and player.index==37 and #player.view.tracks==3,"demo playback or starting event")
+    click(player.play)
+    player.frame:GetScript("OnUpdate")(player.frame,1)
+    check(player.index==39,"playback did not advance")
+    S.Command("demo");click(p.demoView.replay)
+    check(not p.demoWindow:IsShown() and player.view.mode=="demo" and player.index==37,"tutorial did not link to the replay")
+    S.Command("settings");update()
+    check(not player.view and not player.frame:GetScript("OnUpdate") and not S.db.enabled,"sample data leaked into live state")
     click(p.homeSession);update()
     check(S.Session.frame:IsVisible() and not p.settings:IsVisible(),"Home did not switch to Session recap")
     S.Command("demo");update()
@@ -108,6 +120,12 @@ local function run(locale)
     c.drive(true);event("PLAYER_REGEN_DISABLED");update(35)
     check(S.LiveWatch.frame:IsVisible() and not S.LiveWatch.frame.mouseEnabled and not p.banner:IsShown(),
         "persistent combat indicator lost focus, intercepted input or duplicated a banner")
+    local btn=S.Minimap.button
+    btn:GetScript("OnMouseDown")(btn,"MiddleButton")
+    btn:GetScript("OnClick")(btn,"MiddleButton")
+    local clip=S.Replay.clip
+    check(clip and not player.frame:IsShown() and #clip.alerts>=1 and clip.alerts[1].name==name,
+        "combat bookmark opened a window or omitted targeted opponent")
     enemy.targetsMe=false;event("UNIT_TARGET","nameplate1");update()
     check(not S.LiveWatch.frame:IsShown(),"smart Guard persisted after loss of targeting")
     enemy.targetsMe=true;event("UNIT_TARGET","nameplate1");update(35)
@@ -126,7 +144,23 @@ local function run(locale)
         "real roster events did not reach the recap or duplicate sources counted twice")
     check(not S.Session:Summary():find(name,1,true) and not S.Session:Summary():find("remember",1,true),
         "summary exposed the saved contact or a note")
+    click(S.Session.replay);update()
+    check(player.view.mode=="live" and not S.Session.frame:IsVisible() and #player.view.tracks==1
+        and player.view.tracks[1].name==name,"merged aliases must feed one replay track from Session")
+    local t=player.view.tracks[1]
+    local targeted,warned,closing=false,false,false
+    for _,slot in pairs(t.slots) do
+        if slot.targetsMe then targeted=true end
+        if slot.alert then warned=true end
+        if slot.kind=="near" then closing=true end
+    end
+    check(targeted and warned and closing,"live model/alert hooks omitted distance or target facts")
+    S.Command("replay clip")
+    check(player.view.mode=="clip" and player.view.tracks[1].slots[60].targetsMe and S.Replay.clip==clip,"bookmark drift")
+    S.Command("clip")
+    check(S.Replay.clip~=clip and player.view.tracks[1].slots[60].targetsMe,"replacement changed a viewer already open")
     S.Command("recent");update()
+    check(not player.frame:IsVisible() and not player.view,"hidden viewer retained a replay")
     check(not S.Session.frame:IsVisible(),"recent alerts overlap the session recap")
     check(p.alertSections.history:IsVisible() and p.activeAlertSection=="history","recent alerts did not open from the command")
 
@@ -164,6 +198,7 @@ local function run(locale)
     check(saved(),"saving did not restore the session archive or reused a consumed confirmation")
 
     p.settings:Hide();p:ShowJournal(false);click(p.clearJournal)
+    check(S.Replay.clip,"unrelated confirmation erased the bookmark")
     check(saved() and p.historyAction=="clear" and p.historyApply.label:GetText()==(locale=="enUS" and "Clear observations" or "Удалить наблюдения"),
         "clear operation skipped its own localized confirmation")
     S.Command("remember confirm")
@@ -177,6 +212,7 @@ local function run(locale)
     p:ShowJournal(false);click(p.clearJournal);click(p.historyApply)
     check(S.db.rememberJournal and S.db.memory==S.Memory.db and #S.Memory.db.events==0 and not next(S.Memory.db.people)
         and #S.Features.journal==0 and not p.historyPrompt:IsShown(),"confirmed clear did not remove the archive and event log")
+    check(not S.Replay.clip,"bookmark survived explicit observation clear")
     check(S.db.notes[name]=="remember" and S.db.watchlist[name],"clearing observations erased personal information")
     p.logWindow:Hide()
 
@@ -234,6 +270,31 @@ local function run(locale)
     for i=1,7 do click(p.draftRows[1]);click(p.noteCancel);S.Command("drafts") end
     check(p.draftEmpty:IsVisible() and p:DraftCount()==0 and S.Locale:Reload() and reloads==1,"discarded drafts block language reloads")
 
+    -- Freeze before the recap is readable, then annotate the open viewer
+    -- without seeking, starting playback or using the current target.
+    S.Command("on");update(5)
+    local death=GetServerTime()
+    C_DeathRecap={GetRecapEvents=function()
+        return {{timestamp=death,destGUID=entities.player.guid,sourceGUID=enemy.guid,
+            sourceFlags=0x548,event="SPELL_DAMAGE",overkill=10,hideCaster=false}}
+    end}
+    event("PLAYER_DEAD")
+    S.Command("replay")
+    check(player.view.dead and not player.view.killer,"death replay guessed an identity")
+    player:Seek(27)
+    update(4)
+    check(player.view.killer==name and player.view.tracks[1].confirmed and player.index==27 and not player.playing,
+        "deferred confirmation must keep the cursor and bind to the exact source")
+    S.Command("replay live")
+    check(#player.view.tracks==0,"live recording continued after death")
+    S.Command("replay death")
+    check(player.view.killer==name,"frozen death lost during mode change")
+    event("PLAYER_ALIVE");update(4)
+    S.Command("replay live")
+    check(#player.view.tracks==1 and not player.view.dead and not player.view.killer,"prior death leaked into a new life")
+    S.Command("off");update()
+    check(not player.view and not S.Replay.death and #S.Replay:Snapshot().frames==0,"disabling observation left private samples")
+    check(not S.db.replay and not S.db.Replay and not S.db.tracks and not S.db.frames,"replay became persistent")
     update()
 end
 run("enUS")

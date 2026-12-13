@@ -42,29 +42,30 @@ function P:Scan(list)
     for _,r in ipairs(list) do
         -- Avoid unit and clock queries for the common case of an ordinary player.
         local name=S.Text(r.name)
-        if name and (S.Features.IsWatched(r) or S.Features.IsKnownKiller(r)) then
+        local targeting=S.Public(r.targetsMe)==true
+        if name and (targeting or S.Features.IsWatched(r) or S.Features.IsKnownKiller(r)) then
             local state=sample(r,radius,now)
             local track=self.tracks[name]
             local guid=S.Text(r.guid)
-            if track and (track.guid~=guid or now-track.outside>4) then
+            -- A targeting escalation must be one continuous episode. Do
+            -- not promote an earlier watch-only sample or bridge a loss
+            -- of target, even when the opponent remains on the watch list.
+            if track and (track.guid~=guid or track.targeting~=targeting or now-track.outside>4) then
                 self.tracks[name]=nil;track=nil
             end
             if state=="out" then
-                track=track or {guid=guid}
+                track=track or {guid=guid,targeting=targeting}
                 track.outside,track.inside,track.fresh=now,nil,true
                 self.tracks[name]=track
-            elseif track and state=="uncertain" then
+            elseif track and state=="uncertain" and not targeting then
                 track.inside,track.fresh=nil,true
             elseif track and state=="in" then
                 track.fresh=true
                 if not track.inside then track.inside=now
                 elseif now-track.inside>=0.08 then
-                    -- A current target warning is stronger. Consume this edge
-                    -- even if delivery is muted, refused or loses priority.
-                    if S.Public(r.targetsMe)~=true then
-                        crossings=crossings or {}
-                        crossings[#crossings+1]=r
-                    end
+                    -- Consume this edge even if delivery loses priority.
+                    crossings=crossings or {}
+                    crossings[#crossings+1]=r
                     self.tracks[name]=nil
                 end
             end

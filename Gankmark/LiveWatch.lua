@@ -105,7 +105,7 @@ local function sheet(parent)
     f.summary=CreateFrame("Frame",nil,f)
     f.summary:SetSize(width,header);f.summary:SetPoint("TOPLEFT",f,"TOPLEFT",0,0)
     rect(f.summary,0,0,width,header,0.09,0.07,0.045,0.96)
-    f.count=text(f.summary,12,4,155,11)
+    f.count=text(f.summary,12,3,155,13)
     f.other=text(f.summary,172,4,150,11)
     f.extra=text(f.summary,325,4,84,11,"RIGHT")
     f.rows={}
@@ -178,16 +178,16 @@ local function drawRow(row,item,attached,locale)
     end
     row.language=locale
 end
-local function paint(f,items,total,targets,attached)
-    local offset=total>1 and header or 0
+local function paint(f,items,total,targets,attached,shared)
+    local offset=total>1 and not shared and header or 0
     local locale=S.LocaleCode and S.LocaleCode() or "ruRU"
-    if total>1 and (f.displayedCount~=total or f.targetCount~=targets or f.language~=locale) then
+    if offset>0 and (f.displayedCount~=total or f.targetCount~=targets or f.language~=locale or f.shared) then
         label(f.count,string.format(L("Целятся в тебя   %d"),targets),targets>0 and targetInk or muted)
         label(f.other,targets<total and string.format(L("Другие риски   %d"),total-targets) or "",watchInk)
         label(f.extra,total>#items and string.format(L("Ещё %d"),total-#items) or "",cream)
         f.summary:Show()
-    elseif total==1 and f.displayedCount~=1 then f.summary:Hide() end
-    f.displayedCount,f.targetCount,f.language=total,targets,locale
+    elseif offset==0 and f.summary:IsShown() then f.summary:Hide() end
+    f.displayedCount,f.targetCount,f.language,f.shared=total,targets,locale,shared
     for i,row in ipairs(f.rows) do
         local item=items[i]
         if item then
@@ -269,7 +269,11 @@ function W:Update(list)
         self.frame=sheet(UIParent)
         self.frame:SetFrameStrata("HIGH")
     end
-    local height=paint(self.frame,items,total,targets,attached)
+    -- If the card already counts every row, keep the names but skip
+    -- the redundant header. Restore it as soon as the card goes away.
+    local shared=data and data.tracking and data.targetCount==targets and targets>1
+        and total==targets and total==#items
+    local height=paint(self.frame,items,total,targets,attached,shared)
     if not place(self.frame,height,banner) then return self:Hide() end
     if not self.frame:IsShown() then self.frame:Show() end
 end

@@ -35,8 +35,16 @@ local function world()
 end
 local function enabled() return S.db and S.db.enabled and S.db.rememberDeaths~=false end
 local function bitSet(flags,bit) return math.floor(flags/bit)%2==1 end
+-- Replay is an optional observer. It cannot change a death verdict or
+-- prevent the existing recap and personal history from being recorded.
+local function replay(method,...)
+    if not S.Replay then return end
+    if S.Runtime then S.Runtime.Call("replay-"..method,S.Replay[method],S.Replay,...)
+    else S.Replay[method](S.Replay,...) end
+end
 local function outcome(code)
     C.lastOutcome=code;C.status=code
+    replay("OnOutcome",code,C.pending)
     if S.Session and S.Session.OnOutcome then S.Session:OnOutcome(code,C.pending) end
 end
 function C.Initialize()
@@ -48,7 +56,9 @@ function C.Disable(reason)
 end
 function C.SetEnabled(on)
     if S.db then S.db.rememberDeaths=on==true end
-    if not on then C.pending=nil;C.names={};outcome("off")
+    if not on then
+        C.pending=nil;C.names={};outcome("off")
+        if S.ReplayUI then S.ReplayUI:Hide() end
     elseif not C.disabled then outcome("waiting") end
     if S.RequestRefresh then S.RequestRefresh() end
 end
@@ -135,6 +145,10 @@ function C.Tick()
         C.pending=nil
         if stored and accepted then
             C.recorded=C.recorded+1
+            replay("OnConfirmed",evidence)
+            if S.ReplayUI and S.ReplayUI.view and S.Runtime then
+                S.Runtime.Call("replay-confirm",S.ReplayUI.Confirm,S.ReplayUI,evidence.id)
+            end
             if S.Session and S.Session.OnConfirmed then S.Session:OnConfirmed(evidence) end
             outcome("recorded")
         elseif stored and why=="duplicate" then outcome("duplicate")
@@ -145,8 +159,11 @@ function C.Tick()
     if death.tries>=C.MAX_TRIES or reason=="non_player" or reason=="environment" then C.pending=nil end
 end
 function C.OnEvent(event)
-    if S.Session and S.Session.Boundary and (event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LEAVING_WORLD"
-        or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST") then S.Session:Boundary() end
+    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LEAVING_WORLD"
+        or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
+        replay("Boundary")
+        if S.Session and S.Session.Boundary then S.Session:Boundary() end
+    end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_ENTERING_WORLD" then
         local interrupted=C.pending~=nil
         C.pending=nil;C.dead=false;C.names={}
@@ -166,7 +183,18 @@ function C.OnEvent(event)
         C.lastDeathAt=at
     end
     if not enabled() then outcome("off");return end
-    if C.disabled then return end
+    if C.disabled then
+        -- A restricted recap API is never retried. Freeze the observations
+        -- we already have, without an attribution or a pending API read.
+        local victim=playerGUID(S.Read(UnitGUID,"player"))
+        if S.Replay and victim and at and world() and S.Read(UnitIsFeignDeath,"player")~=true then
+            local zone,subZone=S.LocationSnapshot()
+            replay("OnOutcome","pending",{id="clip:"..victim..":"..at..":"..C.sameSecond,at=at,
+                started=S.Now(),victimGUID=victim,zone=zone,subZone=subZone})
+            replay("OnOutcome","restricted")
+        end
+        return
+    end
     if not world() then outcome("scope");return end
     if S.Read(UnitIsFeignDeath,"player")==true then outcome("feign");return end
     local victim=playerGUID(S.Read(UnitGUID,"player"))
