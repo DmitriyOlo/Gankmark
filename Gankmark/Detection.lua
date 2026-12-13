@@ -7,9 +7,9 @@ function Detection.CVar(name)
     return S.Read(C_CVar and C_CVar.GetCVar or GetCVar, name)
 end
 
-function Detection.Configure(restore)
+function Detection.Configure(restore,login)
     if Detection.disabled then Detection.pending = false; return false, "restricted" end
-    if S.Combat() then Detection.pending = restore and "restore" or "apply"; return false, "combat" end
+    if S.Combat() then Detection.pending = restore and "restore" or login and "login" or "apply"; return false, "combat" end
     Detection.pending = false
     local setter = C_CVar and C_CVar.SetCVar or SetCVar
     if type(setter) ~= "function" then return false, "unavailable" end
@@ -21,7 +21,12 @@ function Detection.Configure(restore)
             partial=true
         elseif current ~= nil then
             local saved = S.db.plateBackup[name]
-            if restore then
+            -- On login preserve later user/addon edits, even after a deferred
+            -- login in combat. Only an explicit range request can take over
+            -- a setting again. Keep the backup for a safe future restore.
+            if login and not restore and type(saved)=="table" and saved.applied~=nil then
+                Detection.status[name]={stored=current,changed=false,external=current~=saved.applied}
+            elseif restore then
                 -- Do not overwrite later changes made by the user/another addon.
                 if type(saved) == "table" and current == saved.applied then
                     pcall(setter, name, saved.original)

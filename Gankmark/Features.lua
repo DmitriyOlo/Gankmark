@@ -88,7 +88,7 @@ end
 local relationSources={manual="Твоя отметка",observation="Наблюдение клиента",confirmed="Сохранённое подтверждение"}
 local relationRanks={killed=80,attacked=70,targeted=50,helpful=45,friend=40,rival=35,favorite=30}
 local relationBadges={killed="раньше убивал",attacked="раньше атаковал",targeted="выбирал тебя",helpful="помогал",friend="приятель",rival="соперник"}
-function F.RelationContext(name)
+function F.RelationContext(name,currentTarget)
     local result={tags={}}
     if not S.ValidName(name) or not S.Relations or not S.Relations.Tags then return result end
     local lines,best,bestRank={},nil,0
@@ -104,7 +104,9 @@ function F.RelationContext(name)
             result.favorite=result.favorite or key=="favorite"
             lines[#lines+1]=label.." / "..copy.sourceLabel..(detail~="" and ("\n"..detail) or "")
             local rank=relationRanks[key] or 0
-            if rank>bestRank then best,bestRank=copy,rank end
+            -- The journal already includes this scan. Never repeat the
+            -- targeting headline as if it were an earlier encounter.
+            if rank>bestRank and not (currentTarget and key=="targeted") then best,bestRank=copy,rank end
         end
     end
     if #lines>0 then result.text=table.concat(lines,"\n") end
@@ -204,10 +206,15 @@ local function alertRange(r)
     local hi=S.Public(r.rangeHi)
     if (hi==math.huge or S.Number(hi)) and hi>lo then return lo,hi,false end
 end
-function F.AlertRangeText(r)
+function F.AlertRangeText(r,now)
     local lo,hi,exact=alertRange(r)
     if lo and S.Range and S.Range.Text then
-        return S.Text(S.Read(S.Range.Text,{rangeLo=lo,rangeHi=hi,rangeExact=exact}))
+        local text=S.Text(S.Read(S.Range.Text,{rangeLo=lo,rangeHi=hi,rangeExact=exact}))
+        -- Use one public observation for both fields, including the first
+        -- frame of a crossing. Never infer movement from a cached position.
+        local motion=text and (S.Number(r.motionUntil) or 0)>(now or S.Now()) and S.Text(r.motion)
+        if motion=="in" or motion=="out" then return text,motion end
+        return text
     end
 end
 function F.AlertContext(r,kind,includeArchive)
@@ -221,8 +228,10 @@ function F.AlertContext(r,kind,includeArchive)
     local class,level=S.Text(r.class),S.Number(r.level)
     if class and #class<=16 and class:match("^[A-Z]+$") then context.classFile=class end
     if level and level>0 and level<=999 and level==math.floor(level) then context.level=level end
-    context.rangeText=F.AlertRangeText(r)
-    local relations=includeArchive~=false and not r.demo and F.RelationContext(name) or {tags={}}
+    if F.IsFresh(r,context.observedAt) then
+        context.rangeText,context.motion=F.AlertRangeText(r,context.observedAt)
+    end
+    local relations=includeArchive~=false and not r.demo and F.RelationContext(name,kind=="target" or context.targetsMe) or {tags={}}
     context.relations=relations.tags;context.relationText=relations.text
     context.knownKiller=F.KnownKillerContext(r)
     context.knownKillerText=context.knownKiller and context.knownKiller.text or nil

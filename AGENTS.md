@@ -1,6 +1,6 @@
 # Gankmark development
 
-This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.23.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
+This repository contains **Gankmark**, an open-world PvP awareness addon and personal encounter journal. Author: cybersecurity. License: MIT. The current baseline is 0.24.0 Release for WoW Forever 1.60.1 / Interface 16001, with English and Russian in-game interfaces. Read the current README, TOC and changelog before editing; they may advance beyond this baseline.
 
 ## Repository map
 
@@ -14,7 +14,7 @@ This repository contains **Gankmark**, an open-world PvP awareness addon and per
 
 The only installed addon folder is `Gankmark`, its saved database is `GankmarkDB`, and its primary command is `/gankmark`. `/fsentry` remains a compatibility command alias. Version 0.13.1 removes the ForeverSentry migration helper and legacy import. Do not reintroduce them or read old `ForeverSentryDB` as an initialization source.
 
-Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.23.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
+Ordinary updates preserve existing `GankmarkDB` records and settings. Version 0.24.0 retains schema 11; language preferences and the read-news marker are account-wide settings. Localization must not rewrite names, authored notes, saved locations or observation history; statistics remain read-only. Treat saved notes, favorites, relationships, dated memories and death evidence as persistent user data. Fresh installs create a new database even if old ForeverSentry saved files exist. The old gameplay addon must be removed during installation; startup must not load or probe it.
 
 Installation instructions must remove the old `Interface/AddOns/ForeverSentry` addon folder and install only `Gankmark/`. Keep an intentional SavedVariables reset separate from normal installation and updates. A reset requires the game to be closed and removes only the named Gankmark and ForeverSentry `.lua` / `.lua.bak` files in the account's `SavedVariables` directory; never recommend deleting all of `WTF` or unrelated addon data.
 
@@ -27,6 +27,7 @@ Installation instructions must remove the old `Interface/AddOns/ForeverSentry` a
 - Keep factual observations separate from the manual watch list. Do not introduce automatic blacklist membership, automatic target switching or automatic sharing of user records.
 - Preserve the existing protected-click mechanism and secure layout behavior unless a focused change is justified and tested. Target payloads use exact undecorated public names. Never describe a simulated protected interaction as proof of client permission.
 - The default lost-observation memory is 60 seconds. Inactive snapshots leave the ordinary combat view and must not keep its empty panel expanded. Background mode must continue recording history while showing only qualifying current risks.
+- Keep the demo isolated from live delivery, saved data, the selected unit and user preferences. The session recap is local to this login. Link pre-death warnings only to a confirmed matching killer and use an explicit aggregate-only allowlist for the optional manual copy. Never transmit the summary automatically.
 - Recent alerts are a session-only view of accepted warnings, capped at 30 entries. Never persist them or record previews, muted alerts or refused duplicates. Group snapshots expose up to five additional public names. The dossier always binds to an exact identity. Keep map, journal and statistics return paths stable.
 - The minimap icon is shown by default, has a saved draggable position, and controls background mode without disabling observation. Header minimize must show the icon as a recovery route; icon visibility must not control scanning or saved records. Preserve the user's current observation setting.
 - Keep compact positioning, screen-edge placement, scale limits and readable journal text. A hidden panel must not leave invisible mouse interception. Preserve explicit deferred behavior when the client refuses a layout change in combat.

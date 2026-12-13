@@ -2,9 +2,13 @@
 
 **Remember the name. Watch your back.**
 
-Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.23.0** includes English and Russian.
+Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.24.0** includes English and Russian.
 
 [Get Gankmark on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
+
+![Interface preview. A familiar rogue closes in and targets you.](docs/images/gankmark-enUS.png)
+
+**Try it in town.** Type `/gankmark demo` and click **Dossier**. This interface preview uses sample data.
 
 ## Is that rogue still targeting me?
 
@@ -14,12 +18,13 @@ You’re fighting a mob when the rogue who caught you in Stranglethorn last week
 
 Open **Alerts → Guard** or type `/gankmark guard` to preview the strip. You can include watched players and past killers, or hide the strip entirely. A separate warning can tell you when the gap to a marked opponent or recognized killer closes to **20 yards**. Choose 10, 20, 30 or 40 yards, or turn the alert off.
 
-## New in 0.23.0
+## New in 0.24.0
 
-- **Remember the time but forgot the name?** Open `/gankmark stats`. Click a day or an hour with encounters, then a name to read the dossier. On `/gankmark map`, hover over a pin to highlight matching rows on the current page, or hover over a row to find its pin.
-- **Pick up where you left off.** Open **Drafts** in settings or type `/gankmark drafts` to resume a note, a dated memory or changes to storage limits. Save your changes before reloading the UI or logging out.
-- **Keep your place.** Large journals turn pages faster. New encounters arriving while you read no longer repeat the last row on the next page. You can open **Actions** and return to the same dossier with your journal filters intact.
-- **Fewer interruptions.** Group warnings skip duplicate names more reliably. Hovering over a roster row is less likely to trigger an error as the list changes.
+- **Quest with a clear screen.** Pick Quiet questing on Home for a background roster and important warnings. Full roster brings back the list. Both respect Quiet journal.
+- **Recognize a past killer.** One alert can show who has you targeted, their range and your last confirmed death to them. Repeated alerts for the same player make less noise. You can still hear a new warning if the threat rises.
+- **Try it anywhere.** Type `/gankmark demo` to follow a sample alert into a dossier. Your target, journal and observation settings stay untouched.
+- **Look back at the fight.** Alt + left-click the minimap icon or run `/gankmark session`. Review up to three warnings about a confirmed killer from the minute before you died. Save a private note or copy anonymous totals.
+- **Keep your settings.** Logging back in respects manual changes to nameplate settings previously managed by Gankmark. Previewing alerts while observation is off leaves it off.
 
 ## Set it up for your play style
 

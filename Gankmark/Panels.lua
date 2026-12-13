@@ -534,8 +534,76 @@ function P:ShowStorage()
     if self.storageDirty then self.storageMessage:SetText(L("Есть несохранённые лимиты. Нажми «Применить лимиты» или отмени правки.")) end
     self:SyncStorage();self:ActivatePrimaryWindow(self.storage);self.storage:Show()
 end
+
+-- A separate, non-targetable example. Even if a real player has the example
+-- name, neither the live delivery path nor that player's dossier is touched.
+function P:ShowDemo()
+    if not self.demoWindow then
+        local w=window(L("GANKMARK  /  ПРИМЕР ТРЕВОГИ"),458,348)
+        self.demoWindow=w
+        label(w,L("Вымышленная встреча. В журнале ничего не изменится."),18,-43,11,418)
+        local function page(title)
+            local f=CreateFrame("Frame",nil,w)
+            f:SetSize(420,204);f:SetPoint("TOPLEFT",w,"TOPLEFT",19,-85)
+            label(f,title,0,0,14,420):SetTextColor(0.47,0.17,0.08)
+            return f
+        end
+        local alert=page(L("1 / 2     Тебя выбрали целью"))
+        local dossier=page(L("2 / 2     Досье противника"))
+        local name=L("Ворон Тихий")
+        local back=button(w,L("< К тревоге"),19,-302,170,function()
+            P:ShowDemo()
+        end)
+        local home=button(w,L("К настройкам"),258,-302,181,function()
+            P:BuildSettings();P:SelectTab("home");P.settings:Show();P:Sync()
+        end)
+        local b=CreateFrame("Frame",nil,alert,"BackdropTemplate")
+        b:SetSize(420,96);b:SetPoint("TOPLEFT",alert,"TOPLEFT",0,-32)
+        b:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1})
+        b:SetBackdropColor(0.09,0.07,0.045,1);b:SetBackdropBorderColor(0.68,0.48,0.22,1)
+        local demo={banner=b,bannerContext={groupNames={}},alert=alert,dossier=dossier,
+            name=name,home=home,back=back}
+        self.demoView=demo
+        S.AlertCard.Build(demo,b,label)
+        demo.open=button(b,L("Досье >"),324,-27,84,function()
+            alert:Hide();dossier:Show();back:Show()
+        end)
+        demo.open:SetActive(true)
+        label(alert,L("Нажми «Досье», чтобы увидеть прошлые встречи. Твоя текущая цель останется прежней."),0,-158,12,415)
+        demo.dossierName=label(dossier,name,0,-31,17,404)
+        local function entry(y,when,what,current)
+            local bar=dossier:CreateTexture(nil,"ARTWORK")
+            bar:SetSize(3,19);bar:SetPoint("TOPLEFT",dossier,"TOPLEFT",0,-y)
+            if current then bar:SetColorTexture(0.17,0.43,0.42,1)
+            else bar:SetColorTexture(0.65,0.24,0.12,1) end
+            label(dossier,when,12,-y-2,11,103)
+            label(dossier,what,118,-y-2,12,302)
+        end
+        entry(63,L("Сейчас"),L("Выбрал тебя целью"),true)
+        entry(92,L("8 дней назад"),L("Убил тебя в Тернистой долине"))
+        entry(121,L("12 дней назад"),L("Убил тебя в Танарисе"))
+        label(dossier,L("Игра подтвердила две прошлые смерти. Сейчас известно только то, что противник выбрал тебя целью."),0,-158,12,418)
+    end
+    local demo=self.demoView
+    local now=S.Memory and S.Memory.WallNow and S.Memory.WallNow()
+    S.AlertCard.Paint(demo,L("ЦЕЛЯТСЯ В ТЕБЯ"),demo.name,5,nil,{
+        name=demo.name,kind="target",targetsMe=true,level=57,classFile="ROGUE",rangeText="10-20",motion="in",
+        knownKiller={count=2,lastAt=now and now-8*86400,zone=L("Тернистая долина")},
+    })
+    demo.dossier:Hide();demo.back:Hide();demo.alert:Show()
+    self.demoWindow:Show()
+end
+
+-- Combine roster and warning policy before the command's single refresh.
+-- An explicit silent profile always wins, even when restoring the full roster.
+local function questing(useBackground)
+    if S.db.profile~="silent" then S.db.profile=useBackground and "danger" or "all" end
+    S.Command(useBackground and "background on" or "background off")
+end
 function P:SyncHome()
     if not self.homeProfiles or not S.db then return end
+    self.homeQuesting:SetActive(S.db.background and S.db.profile~="all")
+    self.homeFull:SetActive(not S.db.background and S.db.profile~="danger")
     for profile,b in pairs(self.homeProfiles) do
         local selected=S.db.profile==profile;b:SetActive(selected)
         b.description:SetTextColor(selected and 0.96 or 0.36,selected and 0.88 or 0.29,selected and 0.72 or 0.21)
@@ -620,10 +688,17 @@ function P:BuildSettings()
     self.diagnoseShortcut=button(w,L("Диагностика"),18,-471,138,function() S.Command("diagnose") end)
     label(w,L("Настройки сохраняются сразу. Размеры в бою изменятся после его окончания."),18,-526,10,566)
     local t=self.tabs.home
-    label(t,L("Предупреждения под твой стиль игры"),0,0,15,404)
-    self.homeGuard=button(t,L("Дозор  >"),0,-31,128,function() P:ShowGuard() end)
-    self.homeRivals=button(t,L("Личные счёты  >"),138,-31,128,function() S.Command("rivals") end)
-    self.homeRecent=button(t,L("Недавние  >"),276,-31,128,function() P:ShowRecentAlerts() end)
+    label(t,L("Быстрый старт"),0,-4,15,194)
+    self.homeDemo=button(t,L("Пример тревоги >"),208,0,196,function() P:ShowDemo() end)
+    self.homeDemo:SetActive(true)
+    self.homeQuesting=button(t,L("Спокойная прокачка"),0,-37,196,function() questing(true) end)
+    self.homeQuesting.helpBody=L("Перейти в фон и оставить только важные тревоги. Если выбран тихий журнал, тревоги останутся выключены.")
+    self.homeFull=button(t,L("Полный список"),208,-37,196,function() questing(false) end)
+    self.homeFull.helpBody=L("Вернуть обычный список и все тревоги. Если выбран тихий журнал, тревоги останутся выключены.")
+    self.homeGuard=button(t,L("Дозор"),0,-74,76,function() P:ShowGuard() end)
+    self.homeRivals=button(t,L("Личные счёты"),82,-74,106,function() S.Command("rivals") end)
+    self.homeRecent=button(t,L("Недавние"),194,-74,86,function() P:ShowRecentAlerts() end)
+    self.homeSession=button(t,L("Итоги вылазки"),286,-74,118,function() S.Command("session") end)
     self.homeProfiles={}
     for i,definition in ipairs({
         {"all","Все предупреждения","Новые встречи, возвраты и важные события."},
@@ -631,27 +706,28 @@ function P:BuildSettings()
         {"silent","Тихий журнал","Без звука и баннеров. Запись работает по твоим настройкам."},
     }) do
         local profile=definition[1]
-        local b=button(t,L(definition[2]),0,-72-(i-1)*68,404,function() S.Command("profile "..profile);P:SyncHome() end)
-        b:SetHeight(60);b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",b,"TOPLEFT",12,-9);b.label:SetWidth(380);b.label:SetJustifyH("LEFT");S.Font(b.label,13)
-        b.description=label(b,L(definition[3]),12,-32,11,380);b.description:SetHeight(26)
+        local b=button(t,L(definition[2]),0,-114-(i-1)*61,404,function() S.Command("profile "..profile);P:SyncHome() end)
+        b:SetHeight(55);b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",b,"TOPLEFT",12,-5);b.label:SetWidth(380);b.label:SetJustifyH("LEFT");S.Font(b.label,13)
+        b.description=label(b,L(definition[3]),12,-24,11,380);b.description:SetHeight(28)
         local stripe=b:CreateTexture(nil,"ARTWORK")
-        stripe:SetPoint("TOPLEFT",b,"TOPLEFT",0,0);stripe:SetSize(4,58)
+        stripe:SetPoint("TOPLEFT",b,"TOPLEFT",0,0);stripe:SetSize(4,53)
         if profile=="all" then stripe:SetColorTexture(0.17,0.43,0.42,1)
         elseif profile=="danger" then stripe:SetColorTexture(0.65,0.24,0.12,1)
         else stripe:SetColorTexture(0.44,0.38,0.29,1) end
         self.homeProfiles[profile]=b
     end
-    self.homeBackground=button(t,"",0,-286,404,function() S.Command("background");P:SyncHome() end)
-    self.homeBackgroundHelp=label(t,"",0,-326,11,404)
-    self.homeObservation=button(t,"",0,-381,196,function() S.Command(S.db.enabled and "off" or "on");P:SyncHome() end)
-    self.homeAlertSettings=button(t,L("Настроить тревоги >"),208,-381,196,function() P:SelectTab("alerts") end)
+    self.homeBackground=button(t,"",0,-301,404,function() S.Command("background");P:SyncHome() end)
+    self.homeBackgroundHelp=label(t,"",0,-337,11,404)
+    self.homeObservation=button(t,"",0,-385,196,function() S.Command(S.db.enabled and "off" or "on");P:SyncHome() end)
+    self.homeAlertSettings=button(t,L("Настроить тревоги >"),208,-385,196,function() P:SelectTab("alerts") end)
     t=self.tabs.observe
     label(t,L("Доступные противники"),0,0,15)
     self.observation=button(t,"",248,4,156,function() S.Command(S.db.enabled and "off" or "on") end)
     label(t,L("Ближайшие сверху. Потерявшие данные остаются серыми внизу списка. Ничего не удаляется из-за неизвестной дальности."),0,-30,11,404)
+    self.plateMode=label(t,"",0,-69,12,404)
     button(t,L("Применить MAX"),0,-91,196,function() S.Command("range max") end)
     button(t,L("Вернуть пластины"),208,-91,196,function() S.Command("plates restore") end)
-    self.rangeStatus=label(t,"",0,-133,10,404)
+    self.rangeStatus=label(t,L("Дальность ограничивает клиент. Если видна только модель, а данных об игроке нет, он не появится в списке."),0,-133,11,404)
     self.quietBG=button(t,"",0,-195,404,function() S.Command("bg") end)
     self.quietBGHelp=label(t,"",0,-233,11,404)
     label(t,L("Поиск: имя, класс, заметка, метка"),0,-295,12)
@@ -917,7 +993,14 @@ function P:Sync()
     local mode=S.db.rangeMode=="max" and "MAX" or tostring(S.db.range)
     self.observation:SetCaption(S.db.enabled and L("Наблюдение: вкл") or L("Наблюдение: выкл"))
     self.observation:SetActive(S.db.enabled)
-    self.rangeStatus:SetText(L("Дальность: ")..mode..L(". Реальный предел задаёт клиент. Видимая модель без доступного источника данных не попадёт в список автоматически."))
+    local plateMode=S.db.managePlates and L("Пластины настраивает Gankmark / запрос дальности ")..mode
+        or L("Пластины настраиваешь ты")
+    if S.Detection and S.Detection.disabled then plateMode=L("Клиент заблокировал настройку пластин")
+    elseif S.Detection and S.Detection.pending then
+        plateMode=S.db.managePlates and L("После боя Gankmark настроит пластины")
+            or L("После боя вернутся твои настройки пластин")
+    end
+    self.plateMode:SetText(plateMode)
     local profile=S.db.profile
     self.profileAll:SetCaption(L("Все"))
     self.profileDanger:SetCaption(L("Важные"))

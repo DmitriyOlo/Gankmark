@@ -140,6 +140,12 @@ check(commands[#commands]=="journal" and not S.db.background,"shift-left opens t
 IsControlKeyDown=function() return true end
 click("LeftButton");IsControlKeyDown=nil
 check(commands[#commands]=="recent" and not S.db.background,"Ctrl-click reviews recent alerts without minimizing")
+S.Session={};IsAltKeyDown=function() return true end
+click("LeftButton");IsAltKeyDown=nil
+check(commands[#commands]=="session" and not S.db.background,"Alt-click opens the session report without toggling the roster")
+b.scripts.OnEnter(b)
+check(table.concat(GameTooltip.lines," "):find("итоги вылазки",1,true),"session shortcut is discoverable")
+S.Session=nil
 S.db.profile="silent";M:Update()
 check(table.concat(GameTooltip.lines," "):find("Тревоги выключены",1,true),"profile changes refresh the open minimap tooltip")
 S.db.profile="all";S.db.sound=true;S.db.banners=true;M:Update()

@@ -144,7 +144,16 @@ local cvars={nameplateMaxDistance="45"};local refuse=false;local writes=0
 C_CVar={GetCVar=function(name)return cvars[name]end,SetCVar=function(name,value)writes=writes+1;if refuse then return false end;cvars[name]=value end}
 S.db.plateBackup={};S.Detection.Configure()
 check(cvars.nameplateMaxDistance=="60" and S.db.plateBackup.nameplateMaxDistance.original=="45","initial CVar apply stores the original preference")
-cvars.nameplateMaxDistance="75";S.db.range=100;S.Detection.Configure()
+local initialWrites=writes
+S.Detection.Configure(false,true)
+check(writes==initialWrites,"login does not repeat unchanged plate requests")
+cvars.nameplateMaxDistance="75"
+combat=true;S.Detection.Configure(false,true)
+check(S.Detection.pending=="login","login stays distinct from a manual plate action while in combat")
+combat=false;S.Detection.Configure(false,true)
+check(writes==initialWrites and cvars.nameplateMaxDistance=="75" and S.Detection.status.nameplateMaxDistance.external,
+    "login preserves manual changes and identifies the external owner")
+S.db.range=100;S.Detection.Configure()
 check(cvars.nameplateMaxDistance=="100" and S.db.plateBackup.nameplateMaxDistance.original=="75","reapply adopts an intervening user setting as the restore value")
 S.Detection.Configure(true)
 check(cvars.nameplateMaxDistance=="75" and S.db.plateBackup.nameplateMaxDistance==nil,"restore returns to the latest external preference")

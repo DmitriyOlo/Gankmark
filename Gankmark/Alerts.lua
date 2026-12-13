@@ -86,6 +86,23 @@ function A:IsDuplicate(category,identity,priority,now,guid)
     local age=(now or S.Now())-previous.at
     return age>=0 and age<math.max(3,S.Number(S.db.soundGap) or 3) and (priority or 1)<=previous.priority
 end
+-- One audible episode spans a six-second card. A returning name may arrive
+-- through another category while that card is still visible. Keep the visual
+-- update and its history, but only replay audio for an escalation. A confirmed
+-- stealth cast and a friendly reminder are independent of a sighting.
+local episodeKeys={"new:","return:","watch:","near:","target:"}
+local function sounded(self,identity,guid,priority,now)
+    for _,prefix in ipairs(episodeKeys) do
+        local event=self.recent[prefix..identity]
+        local sound=event and event.sound
+        if sound and now>=sound.at and now-sound.at<6
+            and (not guid or not sound.guid or guid==sound.guid)
+            and (priority<4 or priority<=sound.priority) then
+            return true
+        end
+    end
+    return false
+end
 function A:Deliver(force,heading,name,priority,detail,context,category)
     if not S.db or S.Context:Muted() then return false,"muted" end
     if S.db.profile=="silent" and not force then return false,"silent" end
@@ -111,16 +128,27 @@ function A:Deliver(force,heading,name,priority,detail,context,category)
         if accepted==false then return false,"priority" end
         panels.bannerPreview=nil
     end
+    if force then
+        -- Explicit listening does not reserve a real player's alert or
+        -- change the cooldown of the next gameplay sound.
+        self:Play(category)
+        return true,"preview"
+    end
     S.alertUntil=now+3
     if not previous then reserve(self);self.recentCount=self.recentCount+1 end
-    self.recent[key]={at=now,priority=priority,guid=guid}
+    local event={at=now,priority=priority,guid=guid,sound=previous and previous.sound}
+    self.recent[key]=event
     local elapsed=not S.lastSound or now<S.lastSound or now-S.lastSound>=gap
     local escalation=priority>=4 and priority>(self.lastSoundPriority or 0)
-    if force or elapsed or escalation then
+    local grouped=category~="stealth" and category~="friendly" and context and S.ValidName(context.name)
+    if (elapsed or escalation) and not (grouped and sounded(self,identity,guid,priority,now)) then
         local played=self:Play(category)
-        if played then S.lastSound=now;self.lastSoundPriority=priority end
+        if played then
+            S.lastSound=now;self.lastSoundPriority=priority
+            if grouped then event.sound={at=now,priority=priority,guid=guid} end
+        end
     end
-    if not force and context and S.AlertHistory then
+    if context and S.AlertHistory then
         -- Session history is optional. Its failure must not undo accepted
         -- delivery and let a later transition replay the sound.
         if S.Runtime then S.Runtime.Call("alert-history",S.AlertHistory.Record,S.AlertHistory,context,category)

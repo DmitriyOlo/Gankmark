@@ -50,6 +50,7 @@ end
 local function details(context,detail)
     local text=S.CleanText(detail,420)
     local previous=context and S.Text(context.previousEncounterText)
+    local summary,location
     if previous==text then previous=nil end
     local killer=context and S.Public(context.knownKiller)
     if type(killer)=="table" and S.Number(killer.count) and killer.count>0 then
@@ -66,22 +67,41 @@ local function details(context,detail)
         text=killer.count==1 and L("Убивал тебя 1 раз")
             or counted(killer.count,"Убивал тебя %d раз","Убивал тебя %d раза","Убивал тебя %d раз")
         if when then text=text.."  /  "..when end
-        if place then text=text.."  /  "..place end
+        if place then
+            summary,location=text,place
+            text=text.."  /  "..place
+        end
         previous=context.kind=="stealth" and detail or context.note and L("Твоя заметка: ")..context.note or nil
     end
-    return text,S.CleanText(previous,420)
+    return text,S.CleanText(previous,420),summary,location
 end
-local function meta(context)
+local function paintMeta(p,class,level,range,motion)
     local fields={}
-    if context then
-        if S.Text(context.classFile) and S.ClassName then fields[#fields+1]=S.ClassName(context.classFile) end
-        local level=S.Number(context.level)
-        if level and level>0 then fields[#fields+1]=string.format(L("Уровень %d"),level) end
-        local range=S.Text(context.rangeText)
-        if range and range:match("^%d+%-%d+$") then range=range..L(" ярд") end
-        if range then fields[#fields+1]=range end
+    range=S.Text(range)
+    if range and range:match("^%d+%-%d+$") then range=range..L(" ярд") end
+    if range then fields[#fields+1]=range end
+    local className=S.Text(class) and S.ClassName and S.ClassName(class)
+    level=S.Number(level)
+    if level and level>0 then
+        className=className and (className.." "..level) or string.format(L("Уровень %d"),level)
     end
-    return table.concat(fields,"  /  ")
+    if className then fields[#fields+1]=className end
+    local description=table.concat(fields,"  /  ")
+    local cue=range and (motion=="in" and L("БЛИЖЕ") or motion=="out" and L("ДАЛЬШЕ"))
+    p.bannerMotion:SetText(cue or "")
+    if motion=="in" then p.bannerMotion:SetTextColor(1,0.77,0.41)
+    else p.bannerMotion:SetTextColor(0.54,0.86,0.80) end
+    p.bannerMeta:SetWidth(cue and 180 or 245)
+    p.bannerMeta:SetText(description)
+    p.bannerName:ClearAllPoints()
+    p.bannerName:SetPoint("TOPLEFT",p.banner,"TOPLEFT",70,description=="" and -29 or -23)
+end
+local function accent(p,title,color)
+    local r,g,b=unpack(color)
+    p.bannerRing:SetColorTexture(r*0.78,g*0.78,b*0.78,1)
+    p.bannerStripe:SetColorTexture(r,g,b,1)
+    p.bannerProgress:SetColorTexture(r,g,b,1)
+    p.bannerTitle:SetText(title);p.bannerTitle:SetTextColor(r,g,b)
 end
 
 function Card.Build(p,b,label)
@@ -105,6 +125,7 @@ function Card.Build(p,b,label)
     p.bannerTitle=line(70,7,11,245,0.94,0.72,0.41)
     p.bannerName=line(70,23,16,245,1,0.96,0.86)
     p.bannerMeta=line(70,45,11,245,0.86,0.81,0.71)
+    p.bannerMotion=line(254,45,11,61,1,0.77,0.41);p.bannerMotion:SetJustifyH("RIGHT")
     p.bannerCount=line(322,7,11,85,1,0.84,0.6);p.bannerCount:SetJustifyH("RIGHT")
     p.bannerRule=rect("BORDER",15,65,392,1,0.33,0.25,0.15)
     p.bannerDetail=line(15,72,12,393,0.98,0.91,0.77)
@@ -130,25 +151,31 @@ function Card.Paint(p,heading,name,priority,detail,context)
         p.bannerFallback:SetText(priority>=4 and "!" or "G")
         p.bannerFallback:SetTextColor(r,g,b)
     end
-    p.bannerRing:SetColorTexture(r*0.78,g*0.78,b*0.78,1)
-    p.bannerStripe:SetColorTexture(r,g,b,1)
-    p.bannerProgress:SetColorTexture(r,g,b,1);p.bannerProgress:SetWidth(415)
-    p.bannerTitle:SetText(heading);p.bannerTitle:SetTextColor(r,g,b)
+    accent(p,heading,color);p.bannerProgress:SetWidth(415)
     p.bannerName:SetText(context and S.Text(context.name) or name)
     local extra=context and (S.Number(context.cohortCount) or 1)-1 or 0
     p.bannerCount:SetText(extra>0 and string.format(L("Ещё %d"),extra) or "")
-    local description=meta(context)
-    p.bannerMeta:SetText(description)
-    p.bannerName:ClearAllPoints()
-    p.bannerName:SetPoint("TOPLEFT",p.banner,"TOPLEFT",70,description=="" and -29 or -23)
-    local first,second=details(context,detail)
-    if extra>0 and second=="" and p.bannerContext and p.bannerContext.groupNames[1] then
-        second=L("Также замечены: ")..table.concat(p.bannerContext.groupNames,", ")
+    local motion=context and S.Text(context.motion)
+    if p.bannerContext then p.bannerContext.lastMotion=motion end
+    paintMeta(p,class,context and context.level,context and context.rangeText,motion)
+    local first,second,summary,location=details(context,detail)
+    local groupNames=p.bannerContext and p.bannerContext.groupNames
+    if extra>0 and second=="" and groupNames and groupNames[1] then
+        second=L("Также замечены: ")..table.concat(groupNames,", ")
     end
     if first=="" then first,second=second,"" end
     if context and context.knownKiller then p.bannerDetail:SetTextColor(1,0.78,0.56)
     else p.bannerDetail:SetTextColor(0.98,0.91,0.77) end
     p.bannerDetail:SetText(first);p.bannerPrevious:SetText(second)
+    -- Give a long death location its own line. Notes and group names remain
+    -- available in the dossier tooltip even when the location takes precedence.
+    if location and context.kind~="stealth" then
+        local clipped=S.Read(p.bannerDetail.IsTruncated,p.bannerDetail)
+        if clipped==true or (clipped==nil and S.NoteLength(first)>59) then
+            second=location
+            p.bannerDetail:SetText(summary);p.bannerPrevious:SetText(location)
+        end
+    end
     if first~="" then p.bannerRule:Show() else p.bannerRule:Hide() end
     local height=second~="" and 114 or first~="" and 96 or 70
     p.bannerStripe:SetHeight(height-2)
@@ -161,21 +188,32 @@ function Card.UpdateLive(p,list)
     local data=p and p.bannerContext
     if not data or not data.tracking or p.bannerPreview or not p.banner:IsShown() then return end
     local r,now=nil,S.Now()
-    for _,item in ipairs(list or {}) do
-        if S.Text(item.name)==data.name and S.Features.IsFresh(item,now) then
+    for _,raw in ipairs(list or {}) do
+        local item=S.Public(raw)
+        if type(item)=="table" and S.Text(item.name)==data.name and S.Features.IsFresh(item,now) then
             local guid=S.Text(item.guid)
-            if not data.leadGUID or not guid or data.leadGUID==guid then
+            if not data.leadGUID or data.leadGUID==guid then
                 data.leadGUID=data.leadGUID or guid
                 r=item;break
             end
         end
     end
-    local range=r and S.Features.AlertRangeText(r)
+    local range,motion
+    if r then range,motion=S.Features.AlertRangeText(r,now) end
     local title
     if not r then title=L("НЕТ СВЕЖИХ ДАННЫХ")
-    elseif data.targeted and not r.targetsMe then title=L("РАНЕЕ ВЫБИРАЛ ТЕБЯ")
+    elseif S.Public(r.targetsMe)==true then
+        -- A fresh target transition can arrive during an existing name's
+        -- cooldown. Update only the live header, never replay the event.
+        if not data.targeted or (p.bannerPriority or 0)<5 then
+            data.targeted=true
+            p.bannerPriority=5
+            p.bannerFallback:SetText("!");p.bannerFallback:SetTextColor(unpack(tones.target))
+            accent(p,L("ЦЕЛЯТСЯ В ТЕБЯ"),tones.target)
+        end
+    elseif data.targeted then title=L("РАНЕЕ ВЫБИРАЛ ТЕБЯ")
     elseif data.radius then
-        local ceiling=S.Number(r.rangeExact and r.rangeLo or r.rangeHi)
+        local ceiling=S.Number(S.Public(r.rangeExact)==true and r.rangeLo or r.rangeHi)
         if not range or not ceiling or ceiling>data.radius then title=L("БЫЛ РЯДОМ") end
     end
     if title then
@@ -188,14 +226,11 @@ function Card.UpdateLive(p,list)
         p.bannerRing:SetColorTexture(0.49,0.45,0.39,1)
         p.bannerProgress:SetColorTexture(0.68,0.62,0.52,1)
         data.tracking=nil
-        range=nil
+        range,motion=nil,nil
     end
-    if range~=data.lastRange then
-        data.lastRange=range
-        local description=meta({classFile=data.classFile,level=data.level,rangeText=range})
-        p.bannerMeta:SetText(description)
-        p.bannerName:ClearAllPoints()
-        p.bannerName:SetPoint("TOPLEFT",p.banner,"TOPLEFT",70,description=="" and -29 or -23)
+    if range~=data.lastRange or motion~=data.lastMotion then
+        data.lastRange,data.lastMotion=range,motion
+        paintMeta(p,data.classFile,data.level,range,motion)
     end
 end
 function Card.Progress(p,now)

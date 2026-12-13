@@ -398,6 +398,7 @@ local function addEvent(kind,p,at,zone,action,sub,position,batch)
     local db=ensure();db.serial=db.serial+1
     local e=mapPosition({seq=db.serial,kind=kind,name=p.name,at=at,zone=zone,subZone=subZone(zone,sub),stamp=stamp(at),class=p.class,className=p.className,level=p.level,action=action},position)
     p.lastSeq=e.seq
+    if batch and S.Session and S.Session.OnJournal then S.Session:OnJournal(kind,p.encounterKnown) end
     if batch then batch[#batch+1]=e;return e end
     -- Single additions (note, watch, attack, stealth) are pruned by
     -- their caller after profile membership has been finalized.

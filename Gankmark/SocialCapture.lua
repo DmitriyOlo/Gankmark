@@ -37,6 +37,7 @@ local function enabled() return S.db and S.db.enabled and S.db.rememberDeaths~=f
 local function bitSet(flags,bit) return math.floor(flags/bit)%2==1 end
 local function outcome(code)
     C.lastOutcome=code;C.status=code
+    if S.Session and S.Session.OnOutcome then S.Session:OnOutcome(code,C.pending) end
 end
 function C.Initialize()
     C.names={};C.pending=nil;C.dead=false;C.lastDeathAt=nil;C.sameSecond=0
@@ -132,7 +133,10 @@ function C.Tick()
         if type(record)~="function" then C.pending=nil;outcome("storage_unavailable");return end
         local stored,accepted,why=pcall(record,evidence)
         C.pending=nil
-        if stored and accepted then C.recorded=C.recorded+1;outcome("recorded")
+        if stored and accepted then
+            C.recorded=C.recorded+1
+            if S.Session and S.Session.OnConfirmed then S.Session:OnConfirmed(evidence) end
+            outcome("recorded")
         elseif stored and why=="duplicate" then outcome("duplicate")
         else outcome("storage_unavailable") end
         return
@@ -141,6 +145,8 @@ function C.Tick()
     if death.tries>=C.MAX_TRIES or reason=="non_player" or reason=="environment" then C.pending=nil end
 end
 function C.OnEvent(event)
+    if S.Session and S.Session.Boundary and (event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LEAVING_WORLD"
+        or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST") then S.Session:Boundary() end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_ENTERING_WORLD" then
         local interrupted=C.pending~=nil
         C.pending=nil;C.dead=false;C.names={}

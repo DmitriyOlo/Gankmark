@@ -140,6 +140,7 @@ function M:Tooltip(summary)
     tip:AddLine(S.db.background and L("ЛКМ: вернуть обычный список") or L("ЛКМ: свернуть в фон"),1,0.87,0.60,true)
     tip:AddLine(L("ПКМ: настройки / Shift+ЛКМ: журнал"),0.92,0.87,0.75,true)
     tip:AddLine(L("Ctrl+ЛКМ: недавние тревоги"),0.92,0.87,0.75,true)
+    if S.Session then tip:AddLine(L("Alt+ЛКМ: итоги вылазки"),0.92,0.87,0.75,true) end
     tip:AddLine(L("Перетащи ЛКМ: место вокруг миникарты"),0.75,0.71,0.62,true)
     if not S.db.enabled then tip:AddLine(L("Включить наблюдение можно в настройках."),0.85,0.65,0.42,true) end
     tip:Show()
@@ -238,6 +239,7 @@ function M:Build()
         elseif mouse=="LeftButton" then
             if S.Read(IsShiftKeyDown)==true then S.Command("journal")
             elseif S.Read(IsControlKeyDown)==true then S.Command("recent")
+            elseif S.Session and S.Read(IsAltKeyDown)==true then M:HideTooltip();S.Command("session");return
             else S.Command(S.db.background and "background off" or "minimize") end
         end
         if S.Read(GameTooltip and GameTooltip.GetOwner,GameTooltip)==b then M:Tooltip() end

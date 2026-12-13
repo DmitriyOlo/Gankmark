@@ -158,7 +158,7 @@ local function initializeBody()
     S.phase="вход: дистанция"
     stage("range-init",S.Range.Rebuild)
     S.phase="вход: пластины"
-    if S.db.managePlates then stage("plates-config",S.Detection.Configure) end
+    if S.db.managePlates then stage("plates-config",S.Detection.Configure,false,true) end
     stage("plates",plateList)
     S.phase="вход: интерфейс"
     S.UI:Build()
@@ -192,7 +192,8 @@ local function debugReport()
     S.Print(L("Режим=") .. S.db.rangeMode .. L("; запрос=") .. (S.db.rangeMode=="max" and S.Detection.MAX_REQUEST or S.db.range) .. "; nameplateMaxDistance=" .. tostring(getCVar("nameplateMaxDistance")) .. "; nameplatePlayerMaxDistance=" .. tostring(getCVar("nameplatePlayerMaxDistance")))
     for _, name in ipairs({"nameplateMaxDistance","nameplatePlayerMaxDistance"}) do
         local status=S.Detection.status[name]
-        if status then S.Print(name..L(": последний запрос=")..tostring(status.requested)..L("; сохранено=")..tostring(status.stored)) end
+        if status and status.external then S.Print(name..L(" / сохранена внешняя настройка ")..tostring(status.stored))
+        elseif status and status.requested then S.Print(name..L(": последний запрос=")..tostring(status.requested)..L("; сохранено=")..tostring(status.stored)) end
     end
     S.Print(L("Память=")..S.db.retention..L("с; профиль=")..S.db.profile..L("; фон=")..tostring(S.db.background)..L("; фильтр=")..(S.db.filter~="" and S.db.filter or L("нет")))
     if S.SocialCapture then
@@ -274,6 +275,9 @@ function S.Command(message)
     if command == "" or command == "settings" then S.Panels:ToggleSettings(); return
     elseif command=="drafts" then S.Panels:ShowDrafts();return
     elseif command=="rivals" then if S.Rivals then S.Rivals:Open() end;return
+    elseif command=="session" then if S.Session then S.Session:Show() end;return
+    elseif command=="demo" or (command=="test" and not S.db.enabled) then
+        S.Panels:ShowDemo();return
     elseif command=="guard" then S.Panels:ShowGuard();return
     elseif command=="map" then if S.MapUI then S.MapUI:Open() end;return
     elseif command=="player" then if S.People then S.People.Open(value~="" and value or nil) end;return
@@ -435,7 +439,7 @@ function S.Command(message)
         S.Print(S.db.locked and L("Положение закреплено.") or L("Можно перетаскивать окно за заголовок вне боя."))
     elseif command == "test" then
         S.UI.preview = not S.UI.preview
-        if S.UI.preview then S.db.enabled = true; S.UI:Layout(); S.Alert(true) end
+        if S.UI.preview then S.UI:Layout(); S.Alert(true) end
         S.Print(#state.list > 0 and L("Рядом есть реальные противники: демонстрация не заменит их.") or L("Демонстрационные строки не выбирают цели."))
     elseif command == "plates" or command == "range" then
         if command == "range" then
@@ -471,6 +475,7 @@ function S.Command(message)
     elseif command == "debug" then debugReport(); return
     else
         S.Print(L("/gankmark - настройки; range max; retention 60; journal; watchlist; watch Имя; find текст; profile all|danger|silent"))
+        S.Print(L("demo — пример тревоги и досье / session — итоги вылазки"))
         S.Print(L("guard — дозор и дистанция; rivals — личные счёты"))
         S.Print(L("drafts — несохранённые заметки и воспоминания"))
         S.Print(L("/gankmark recent - недавние тревоги за этот сеанс"))
@@ -527,7 +532,10 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
             for key,value in pairs(S.pendingLayout) do S.db[key]=value end
             S.pendingLayout=nil
         end
-        if S.Detection.pending then S.Detection.Configure(S.Detection.pending == "restore") end
+        if S.Detection.pending then
+            local action=S.Detection.pending
+            stage("plates-config",S.Detection.Configure,action=="restore",action=="login")
+        end
         if S.Range.pending then S.Range.Rebuild() end
         S.UI:Build()
         S.UI:Layout()

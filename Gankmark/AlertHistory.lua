@@ -76,6 +76,7 @@ function H:Record(context,category)
         if #self.entries>LIMIT then table.remove(self.entries) end
     end
     self.serial=self.serial+#batch
+    if #batch>0 and S.Session and S.Session.OnAlert then S.Session:OnAlert(batch) end
     return #batch
 end
 

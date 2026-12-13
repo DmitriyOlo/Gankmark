@@ -69,6 +69,24 @@ local function run(locale)
     check(S.FullName("nameplate2")==nil,"restricted surname produced an ambiguous target")
     entities.nameplate2=nil
 
+    -- Upgrade an existing profile, then exercise the onboarding and recap
+    -- through the installed command and panel paths in both locales.
+    S.Command("off");update()
+    local before=S.Session:Summary()
+    local archiveCount=#S.Memory.db.events
+    S.Command("test");update()
+    check(not S.db.enabled and p.demoWindow:IsVisible(),"test re-enabled scanning on a disabled profile")
+    click(p.demoView.open)
+    check(p.demoView.dossier:IsVisible() and not p.demoView.alert:IsVisible(),"preview did not open its sample dossier")
+    click(p.demoView.home)
+    check(p.settings:IsVisible() and not p.demoWindow:IsVisible(),"preview and settings overlapped")
+    click(p.homeSession);update()
+    check(S.Session.frame:IsVisible() and not p.settings:IsVisible(),"Home did not switch to Session recap")
+    S.Command("demo");update()
+    check(not S.Session.frame:IsVisible() and p.demoView.alert:IsVisible(),"demo did not reset or overlapped the recap")
+    check(S.Session:Summary()==before and #S.Memory.db.events==archiveCount and not S.db.enabled
+        and S.db.notes[name]=="remember","preview affected the saved profile or session counters")
+    S.Command("on");update()
     S.Command("guard");update()
     check(p.settings:IsVisible() and p.activeTab=="alerts" and p.activeAlertSection=="guard","Guard navigation failed")
     check(p.alertHeading:GetText()==(locale=="enUS" and "Guard and range" or "Дозор и дистанция"),"Guard heading in wrong language")
@@ -103,7 +121,13 @@ local function run(locale)
     check(not (p.bannerContext and p.bannerContext.radius),"distance warning without a confirmed crossing")
     update(2)
     check(p.bannerContext and p.bannerContext.radius==20 and p.bannerContext.cohortCount==1,"missing or duplicated perimeter alert")
+    S.Command("session");update()
+    check(S.Session.frame:IsVisible() and S.Session.encounters==1 and S.Session.targets>=1 and S.Session.alerts>0,
+        "real roster events did not reach the recap or duplicate sources counted twice")
+    check(not S.Session:Summary():find(name,1,true) and not S.Session:Summary():find("remember",1,true),
+        "summary exposed the saved contact or a note")
     S.Command("recent");update()
+    check(not S.Session.frame:IsVisible(),"recent alerts overlap the session recap")
     check(p.alertSections.history:IsVisible() and p.activeAlertSection=="history","recent alerts did not open from the command")
 
     click(p.tabButtons.data);click(p.openStorage)

@@ -1,76 +1,52 @@
-# Remember the name. Watch your back.
+# Know who's targeting you.
 
-**Gankmark** | Open-world PvP alerts and a personal journal for **WoW Forever 1.60.1** | English and Russian
+**Gankmark** warns you when a past ganker returns in **WoW Forever 1.60.1**. Open-world PvP alerts and a personal encounter journal in English and Russian.
 
 *Русское описание ниже.*
 
-A familiar rogue appears mid-pull. Was that the one who caught you at the river last week?
+You're halfway through a pull. A rogue targets you. The name looks familiar. **Two kills. Eight days ago. Stranglethorn Vale.** Now you know why.
 
-**Gankmark remembers who ganked you.** If the death recap identifies your killer, Gankmark can warn you when that name reappears. See how often they killed this character in the open world and where and when it last happened. Open their dossier without switching targets.
+Gankmark can show who has you targeted even with an empty journal. When the game identifies a player who killed your character in the open world, Gankmark can recognize them on a later sighting and show the time and place of your last death to them.
 
-## New in 0.23.0
+## Try it in town
 
-- **Forgot the name?** Click a day or hour with encounters in `/gankmark stats` to see names and open dossiers. In `/gankmark map`, hover over a pin to highlight matching rows on the page, or over a row to find its pin.
-- **Left a note unfinished?** Open **Drafts** in settings or type `/gankmark drafts` to resume notes, memories or storage edits. Save before reloading the UI or logging out.
-- **Smoother play.** Faster journal paging, fewer duplicate warnings and fewer errors when the roster updates under your cursor.
-- **Safer storage.** Clearing observations or turning off saving now requires confirmation. Combined limits no longer remove extra records.
+1. Type `/gankmark demo` and click **Dossier**. The sample encounter leaves your target and journal untouched.
+2. Open `/gankmark` and choose **Quiet questing** to hide routine sightings. Choose **Full roster** to see everyone the addon can identify.
+3. **Alt + left-click** the minimap icon after a fight. See session totals and review warnings about a confirmed killer from the minute before you died.
 
-## Stay alert
+## On the road
 
-- **Guard** keeps up to three priority names in view after the banner fades. See who has you targeted and how the distance changes. Click straight through the strip. Preview it with `/gankmark guard`.
-- **Range warning** alerts you when a watched opponent or past killer comes within **20 yards**. Choose 10, 20, 30 or 40 yards, or turn it off. A first sighting alone won't trigger it.
-- **Minimap** — Amber means a marked player or past killer is in view. Red means someone has you targeted. Hover for names.
-- **Missed a name?** Ctrl + left-click the minimap icon or run `/gankmark recent` for the last 30 entries this session. Group alerts lead with the most urgent warning. Hover over the dossier button for up to five more names.
+- **Stay focused.** Guard keeps up to three priority names in view without blocking clicks. Watch the distance change. A separate alert can warn you when a marked opponent or past killer closes to 20 yards.
+- **Remember the encounter.** Shift + right-click a row to write a private note. Shift + left-click the minimap icon to open the journal. Find encounters by day, time, zone and subzone. Map pins show where you stood.
+- **Control the noise.** Choose sounds by alert type, pause alerts for five minutes or use Quiet journal. Ctrl + left-click the minimap icon to review recent warnings.
 
-## Make it yours
+Gankmark uses what the game reports. It cannot locate an already hidden player. Targeting alone does not establish an attack. Your journal stays local. Copying session totals excludes names, places and notes.
 
-- **Questing** — Click **−** to minimize. The background roster shows players targeting you, marked opponents and recognized past killers when enabled. The journal keeps running.
-- **Combat** — Choose a position and scale in **Alerts → Banner** or drag the unlocked preview. Class, level and estimated range appear when known.
-- **Rivals** — Run `/gankmark rivals` to sort opponents by last death or number of kills. Open a dossier and return to the same entry. Map pins show **your** position during encounters and confirmed deaths. Statistics cover class, level, zone, subzone and time.
-- **Notes** — Shift + right-click a row to write. Shift + left-click the minimap icon for the journal. You control the watch list.
-
-Gankmark uses information the game makes available. It can warn about a visible stealth cast. It cannot reveal hidden players or predict an attack. Your records stay local.
-
-## Get started
-
-Install or update through CurseForge. To install manually, close the game, remove `Interface/AddOns/ForeverSentry` if present and put the single `Gankmark` folder in `Interface/AddOns`. **Keep SavedVariables when updating.** Open `/gankmark` for language, alert sounds and archive limits. Use `/gankmark news` for release highlights.
+[English guide](https://github.com/DmitriyOlo/Gankmark/blob/main/Gankmark/README.md) · [What's new](https://github.com/DmitriyOlo/Gankmark/releases/latest)
 
 ---
 
-# Запомни имя. Береги спину.
+# Кто взял тебя в цель?
 
-**Gankmark** | Предупреждения об опасности в открытом мире и личный журнал для **WoW Forever 1.60.1** | Русский и английский
+Ты добиваешь моба. Разбойник берёт тебя в цель. Имя знакомое. **Дважды убивал тебя. Последний раз восемь дней назад в Тернистой долине.** Теперь понятно, откуда ты его помнишь.
 
-Ты добиваешь моба и замечаешь знакомого разбойника. Не он ли подкараулил тебя у переправы на прошлой неделе?
+**Gankmark для WoW Forever 1.60.1** показывает, кто выбрал тебя целью, даже с пустым журналом. Если игра подтвердила, кто убил твоего персонажа в открытом мире, при следующей встрече аддон напомнит, где и когда это было.
 
-**Gankmark помнит, кто тебя ганкал.** Если в сводке смерти есть имя убийцы, аддон сможет предупредить, когда игра снова покажет его имя. На баннере видно, сколько раз он убивал твоего персонажа в открытом мире, где и когда ты погиб в последний раз. Открой досье, не меняя цель.
+## Попробуй прямо в городе
 
-## Новое в 0.23.0
+1. Введи `/gankmark demo` и нажми **«Досье»**. Учебная встреча сохранит текущую цель и оставит журнал без изменений.
+2. Открой `/gankmark` и выбери **«Спокойная прокачка»**, чтобы скрыть обычные встречи. **«Полный список»** вернёт всех замеченных противников.
+3. После боя нажми **Alt + ЛКМ** по значку у миникарты. В итогах вылазки видны счётчики за сеанс и тревоги о подтверждённом убийце за минуту до смерти.
 
-- **Забыл имя?** В `/gankmark stats` нажми на день или час со встречами. Выбери имя, чтобы открыть досье. В `/gankmark map` наведи курсор на метку или строку. Подсветка покажет связь между ними.
-- **Не успел дописать?** Открой **«Черновики»** в настройках или введи `/gankmark drafts`, чтобы вернуться к заметке, воспоминанию или правкам лимитов. Сохрани изменения до перезагрузки интерфейса или выхода из игры.
-- **Журнал листается быстрее.** Стало меньше повторных тревог и ошибок при обновлении списка под курсором.
-- **Защита архива.** Очистка наблюдений и отключение сохранения требуют подтверждения. При сочетании двух лимитов журнал больше не удаляет лишние записи.
+## В открытом мире
 
-## Следи за опасностью
+- **Дозор** держит на виду до трёх важных имён и пропускает клики. Видно, как меняется дистанция. Отдельная тревога предупредит, если отмеченный противник или прежний убийца приблизится до 20 ярдов.
+- **Полевой журнал** открывается по Shift + ЛКМ на значке у миникарты. Shift + ПКМ по строке игрока открывает личную заметку. В статистике можно найти встречи по дню, часу, зоне и подзоне. Точки на карте показывают твоё место в момент записи.
+- **Звук** настраивается для каждого типа тревоги. Можно взять паузу на пять минут или выбрать «Тихий журнал». Ctrl + ЛКМ по значку открывает недавние тревоги.
 
-- **«Дозор»** покажет до трёх имён после исчезновения баннера. Видно, кто держит тебя в цели и как меняется дистанция. Полоска пропускает клики. Пример — `/gankmark guard`.
-- **Тревога при сближении** с отмеченным игроком или прежним убийцей сработает на **20 ярдах**. Можно выбрать 10, 20, 30 или 40 ярдов либо отключить сигнал. Одного появления рядом недостаточно.
-- **Миникарта** — янтарный счётчик означает, что рядом отмеченный игрок или прежний убийца. Красный — кто-то выбрал тебя целью. Наведи курсор на значок, чтобы увидеть имена.
-- **Пропустил имя?** Нажми Ctrl + ЛКМ по значку у миникарты или введи `/gankmark recent`. Увидишь последние 30 записей за сеанс. Если противников несколько, на баннере будет главная тревога. Наведи курсор на «Досье», чтобы увидеть ещё до пяти имён.
+Аддон использует только доступные игре данные. Он не видит уже скрывшегося игрока. Выбор цели сам по себе не подтверждает нападение. Журнал хранится локально. При копировании итогов имена, места и заметки остаются у тебя.
 
-## Настрой под себя
-
-- **На заданиях** нажми **−**. В фоне видны те, кто выбрал тебя целью, отмеченные игроки и прежние убийцы, если предупреждения о них включены. Запись встреч продолжается.
-- **В бою** выбери положение и масштаб в разделе **«Тревоги» → «Баннер»** или перетащи откреплённый пример. На баннере появятся класс, уровень и примерная дистанция, если игра их сообщит.
-- **«Счёты»** — в `/gankmark rivals` сортируй противников по последней смерти или по числу смертей от каждого. Из досье можно вернуться к той же записи. Метки на карте показывают, где **ты** находился при встрече или подтверждённой смерти. В статистике есть классы, уровни, зоны, подзоны и время.
-- **Заметки** — Shift + ПКМ по строке открывает заметку, Shift + ЛКМ по значку у миникарты — журнал. Кого занести в чёрный список, решаешь ты.
-
-Gankmark видит только доступные клиенту данные. Он может предупредить о замеченном уходе в скрытность. Обнаружить уже скрытого игрока или предсказать нападение аддон не может. Записи хранятся локально.
-
-## С чего начать
-
-Установи или обнови аддон через CurseForge. Для ручной установки закрой игру, удали `Interface/AddOns/ForeverSentry`, если такая папка осталась, и помести папку `Gankmark` в `Interface/AddOns`. **При обновлении сохрани SavedVariables.** `/gankmark` — язык, звуки и лимиты архива. `/gankmark news` — новости версии.
+[Руководство на русском](https://github.com/DmitriyOlo/Gankmark/blob/main/Gankmark/README_RU.md) · [Что нового](https://github.com/DmitriyOlo/Gankmark/releases/latest)
 
 ---
 

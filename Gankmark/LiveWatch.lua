@@ -258,11 +258,12 @@ function W:Update(list)
     local data=banner and not panels.bannerPreview and panels.bannerContext
     local item=items[1]
     local attached=total==1 and data and S.Text(data.name)==item.name
-        and (not data.leadGUID or not item.guid or item.guid==data.leadGUID)
+        and (not data.leadGUID or item.guid==data.leadGUID)
     -- The regular card already follows its own range and target status.
     -- Only add a live line when it contributes another fact or the card
     -- has become a snapshot. Hand back to the full row after it closes.
-    if attached and data.tracking and data.targeted==item.target and not item.motion
+    if attached and data.tracking and data.targeted==item.target
+        and (not item.motion or item.motion==data.lastMotion)
         and not (item.target and item.watched) then return self:Hide() end
     if not self.frame then
         self.frame=sheet(UIParent)

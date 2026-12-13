@@ -1,12 +1,18 @@
-# Gankmark 0.23.0 — Player guide
+# Gankmark 0.24.0 — Player guide
 
 **WoW Forever 1.60.1 / Interface 16001** · Release · English / Русский · [На русском](README_RU.md)
 
 Gankmark remembers your open-world encounters. If the game identifies a player who killed your current character before, a warning can show the count and the time and place of the last confirmed death.
 
-## New in 0.23.0
+## New in 0.24.0
 
-Remember getting ambushed around 9 pm, but forgot the name? Open `/gankmark stats`, select **Activity** and click **21**. You'll see who you encountered between 21:00 and 21:59 across the selected period, in local time. Click a name for their dossier. To narrow the list to a particular date instead, click that day on the chart.
+- **Quest with a clear screen.** Pick Quiet questing on Home for a background roster and important warnings. Full roster brings back the list. Both respect Quiet journal.
+- **Recognize a past killer.** One alert can show who has you targeted, their range and your last confirmed death to them. Repeated alerts for the same player make less noise. You can still hear a new warning if the threat rises.
+- **Try it anywhere.** Type `/gankmark demo` to follow a sample alert into a dossier. Your target, journal and observation settings stay untouched.
+- **Look back at the fight.** Alt + left-click the minimap icon or run `/gankmark session`. Review up to three warnings about a confirmed killer from the minute before you died. Save a private note or copy anonymous totals.
+- **Keep your settings.** Logging back in respects manual changes to nameplate settings previously managed by Gankmark. Previewing alerts while observation is off leaves it off.
+
+**Reading your recap.** Each group alert counts once. The last death view draws on the 30 most recent alert entries and requires a confirmed killer to match warnings. Being targeted alone does not establish an attack. After a confirmed death, **Low health** and **Multiple opponents** each add a separate personal memory to the dossier. Choose **Copy summary** and press Ctrl+C for totals only. Logging out or reloading the UI resets the recap. The saved journal is separate.
 
 ## Three ways to play
 
@@ -57,6 +63,7 @@ Under **Alerts** you can also customize the following.
 | Hold Shift over a row | More detail in the tooltip |
 | Left-click / right-click the minimap icon | Toggle background mode / open settings |
 | Shift + left-click / Ctrl + left-click the icon | Field journal / recent alerts |
+| Alt + left-click the icon | Session recap |
 | Drag the icon with the left mouse button | Save a position around the minimap |
 
 Hovering over a changing roster is more reliable. Selecting a past killer keeps their risk indicator visible in the roster. Health and estimated range update as the game supplies new data. A grey row holds the last observation for 60 seconds by default. You cannot target from a grey row. These rows disappear from the ordinary combat view. Some layout changes wait until combat ends.
@@ -70,6 +77,8 @@ Hovering over a changing roster is more reliable. Selecting a past killer keeps 
 | `/gankmark` | Settings |
 | `/gankmark guard` | Preview the live strip and choose a range warning |
 | `/gankmark rivals` | Confirmed open-world deaths for this character |
+| `/gankmark demo` | Sample warning and dossier |
+| `/gankmark session` | Session totals and last death recap |
 | `/gankmark recent` | Recent warnings from this session |
 | `/gankmark snooze 5` / `/gankmark snooze 0` | Pause alerts for five minutes / resume |
 | `/gankmark book` / `/gankmark favorites` | Field journal / favorites |
