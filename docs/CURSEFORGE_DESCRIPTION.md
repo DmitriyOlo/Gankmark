@@ -8,6 +8,8 @@
 
 **Try `/gankmark replay demo` in town.** In this fictional encounter, the rogue comes into view 19 seconds before your death. At −12 seconds, the rogue targets you and the first alert appears. Move the cursor to **−7 seconds**. Now two red bars line up. The hunter has you targeted too.
 
+![Replay demo with fictional players. At −7 seconds a second opponent targets you.](https://media.forgecdn.net/attachments/2389/815/replay-enus-gif.gif)
+
 ## Replay your own encounter
 
 - **Survived?** Type `/gankmark replay live` for a snapshot of the last 30 seconds. Click a name to find the first sighting, target lock and alert in the clip. Drag the cursor or play the encounter at half speed.
@@ -35,6 +37,8 @@ Replays use half-second samples of up to 12 named opponents at a time. Gaps mean
 **После боя** открой вкладку **«Закладка»** или введи `/gankmark replay clip`. Для быстрого доступа вынеси макрос с командой `/gankmark clip` на панель действий. Новая закладка заменяет предыдущую. Пустая запись её не сотрёт.
 
 **Попробуй `/gankmark replay demo` прямо в городе.** В учебной встрече разбойник появляется за 19 секунд до твоей гибели. За 12 секунд он берёт тебя в цель, и появляется первая тревога. Передвинь указатель на **−7 секунд**. Теперь на шкале две красные полоски. Тебя взял в цель ещё и охотник.
+
+![Учебный повтор с вымышленными игроками. За 7 секунд до гибели тебя берёт в цель второй противник.](https://media.forgecdn.net/attachments/2389/816/replay-ruru-gif.gif)
 
 ## Как разобрать свою встречу
 

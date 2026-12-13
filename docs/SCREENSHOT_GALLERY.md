@@ -2,11 +2,15 @@
 
 The English and Russian guides open with an animated preview of `/gankmark replay demo`. Both versions show a fictional encounter rendered from the replay widgets with substitute fonts. The first sighting, target lock and second opponent are at −19, −12 and −7 seconds. A gap after the public stealth alert has no opponent position. Keep the example label visible when sharing.
 
+The CurseForge [English replay](https://media.forgecdn.net/attachments/2389/815/replay-enus-gif.gif) and [Russian replay](https://media.forgecdn.net/attachments/2389/816/replay-ruru-gif.gif) appear in the gallery and in the matching language sections of the project description.
+
+The 0.25.0 listing summary is “See who targets you in WoW Forever, recognize past gankers and bookmark the last 30 seconds to replay sightings and alerts after a fight. Open-world PvP • EN/RU.”
+
 ## Gankmark 0.24.0
 
 The [English tour](GALLERY.md) and [Russian tour](GALLERY_RU.md) show the same fictional encounters. Each language includes the alert storyboard and nine additional previews based on Gankmark 0.24.0 Lua widgets. They use substitute fonts and fallback class symbols. The titles, captions and command strips around the panels are part of the guide. Keep preview labels visible on CurseForge and keep the original in-game captures separate.
 
-The CurseForge summary is “See who targets you while you quest and recognize a past ganker with the time and place of your last death to them. Open-world PvP for WoW Forever. EN/RU.”
+The 0.24.0 CurseForge summary was “See who targets you while you quest and recognize a past ganker with the time and place of your last death to them. Open-world PvP for WoW Forever. EN/RU.”
 
 ## UX update: 0.20.0
 
