@@ -8,6 +8,8 @@ You're halfway through a pull. A rogue targets you. The name looks familiar. **T
 
 Gankmark can show who has you targeted even with an empty journal. When the game identifies a player who killed your character in the open world, Gankmark can recognize them on a later sighting and show the time and place of your last death to them.
 
+![That rogue is back. Interface preview with sample data.](https://media.forgecdn.net/attachments/2389/365/gankmark-enus-png.png)
+
 ## Try it in town
 
 1. Type `/gankmark demo` and click **Dossier**. The sample encounter leaves your target and journal untouched.
@@ -31,6 +33,8 @@ Gankmark uses what the game reports. It cannot locate an already hidden player. 
 Ты добиваешь моба. Разбойник берёт тебя в цель. Имя знакомое. **Дважды убивал тебя. Последний раз восемь дней назад в Тернистой долине.** Теперь понятно, откуда ты его помнишь.
 
 **Gankmark для WoW Forever 1.60.1** показывает, кто выбрал тебя целью, даже с пустым журналом. Если игра подтвердила, кто убил твоего персонажа в открытом мире, при следующей встрече аддон напомнит, где и когда это было.
+
+![Тот самый разбойник. Пример интерфейса с вымышленными данными.](https://media.forgecdn.net/attachments/2389/368/gankmark-ruru-png.png)
 
 ## Попробуй прямо в городе
 

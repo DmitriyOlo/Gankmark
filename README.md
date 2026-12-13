@@ -72,6 +72,8 @@ CI checks changes and builds an artifact. A version tag or manual Actions run cr
 
 ## Feedback and support
 
+[Which alert helped or got in your way?](https://github.com/DmitriyOlo/Gankmark/issues/new?template=alert_feedback.yml) One example is enough. The feedback is public, so leave out player names.
+
 [Report an issue](https://github.com/DmitriyOlo/Gankmark/issues) with your game and addon versions, steps, expected result and any error text. Remove private notes and names before sharing an example.
 
 Follow [development updates on Boosty](https://boosty.to/cybersecurityolo). Gankmark and all its features are free.

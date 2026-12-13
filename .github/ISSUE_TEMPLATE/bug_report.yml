@@ -11,7 +11,7 @@ body:
     id: addon_version
     attributes:
       label: Gankmark version / Версия аддона
-      placeholder: 0.13.0
+      placeholder: 0.24.0
     validations:
       required: true
   - type: input
@@ -25,7 +25,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce / Как повторить
-      description: Include whether you were in combat, background mode or upgrading from ForeverSentry.
+      description: Mention combat, your alert profile and whether this was an update. / Уточни, был ли бой, какой профиль выбран и обновлялся ли аддон.
     validations:
       required: true
   - type: textarea

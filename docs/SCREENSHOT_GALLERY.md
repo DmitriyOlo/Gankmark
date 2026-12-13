@@ -1,3 +1,9 @@
+## Gankmark 0.24.0
+
+The first three gallery entries show the [English alert preview](images/gankmark-enUS.png), an in-game opponent detection and the [Russian alert preview](images/gankmark-ruRU.png). The ten original game captures remain in the gallery. The two illustrations use the alert widgets with fictional data, substitute fonts and the built-in fallback symbol. Both are labelled as previews. Use `/gankmark demo` to open the interactive example.
+
+The CurseForge summary is “See who targets you while you quest and recognize a past ganker with the time and place of your last death to them. Open-world PvP for WoW Forever. EN/RU.”
+
 ## UX update: 0.20.0
 
 Russian and English widget-layout previews cover Home and advanced settings, journal filtering/expansion/dossiers, player actions, map groups/empty states and statistics drilldown. These are simulations, not native game screenshots. Retain the older in-game images as historical evidence only.

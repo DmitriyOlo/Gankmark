@@ -1,0 +1,45 @@
+name: "Alert feedback / Отзыв о тревоге"
+description: "Which warning helped or got in your way? / Какой сигнал помог или помешал?"
+title: "[Alerts] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a public page. A short example in English or Russian is enough. Leave out player names, private notes and saved files.
+
+        Отзыв будет виден всем. Достаточно одного примера на русском или английском. Пропусти имена персонажей, личные заметки и файлы сохранений.
+  - type: dropdown
+    id: experience
+    attributes:
+      label: What stood out? / Что запомнилось?
+      options:
+        - A useful warning / Полезная тревога
+        - An unnecessary or repeated alert / Лишний или повторный сигнал
+        - A missing or late warning / Сигнал опоздал или не появился
+        - An unclear message / Непонятная формулировка
+        - A problem with the first setup / Сложно разобраться при первом запуске
+        - Something else / Другое
+    validations:
+      required: true
+  - type: textarea
+    id: moment
+    attributes:
+      label: What happened? / Что произошло?
+      description: One sentence is fine. What were you doing and what did Gankmark show? / Можно в одной фразе. Что ты делал и что показал аддон?
+      placeholder: I was fighting a mob when… / Я бил моба, когда…
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Setup at the time / Режим в тот момент
+      options:
+        - Quiet questing / Спокойная прокачка
+        - Full roster / Полный список
+        - Quiet journal / Тихий журнал
+        - Demo / Пример тревоги
+        - Custom or unsure / Свои настройки или не помню
+  - type: input
+    id: details
+    attributes:
+      label: Version and other alert addons, if known / Версия и другие аддоны с тревогами, если помнишь
