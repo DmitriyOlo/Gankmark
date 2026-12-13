@@ -1,6 +1,6 @@
 ## Gankmark 0.24.0
 
-The first three gallery entries show the [English alert preview](images/gankmark-enUS.png), an in-game opponent detection and the [Russian alert preview](images/gankmark-ruRU.png). The ten original game captures remain in the gallery. The two illustrations use the alert widgets with fictional data, substitute fonts and the built-in fallback symbol. Both are labelled as previews. Use `/gankmark demo` to open the interactive example.
+The [English tour](GALLERY.md) and [Russian tour](GALLERY_RU.md) show the same fictional encounters. Each language includes the alert storyboard and nine additional previews based on Gankmark 0.24.0 Lua widgets. They use substitute fonts and fallback class symbols. The titles, captions and command strips around the panels are part of the guide. Keep preview labels visible on CurseForge and keep the original in-game captures separate.
 
 The CurseForge summary is “See who targets you while you quest and recognize a past ganker with the time and place of your last death to them. Open-world PvP for WoW Forever. EN/RU.”
 

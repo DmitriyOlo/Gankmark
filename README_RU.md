@@ -4,7 +4,7 @@
 
 Предупреждения об опасности в открытом мире и личный журнал встреч для **WoW Forever 1.60.1**. Версия **0.24.0 Release** с русским и английским интерфейсом.
 
-[Скачать на CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [English](README.md) · [Руководство игрока](Gankmark/README_RU.md) · [Изменения](Gankmark/CHANGELOG.md)
+[Скачать на CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [Галерея интерфейса](docs/GALLERY_RU.md) · [English](README.md) · [Руководство игрока](Gankmark/README_RU.md) · [Изменения](Gankmark/CHANGELOG.md)
 
 ![Пример интерфейса. Знакомый разбойник приближается и выбирает тебя целью.](docs/images/gankmark-ruRU.png)
 

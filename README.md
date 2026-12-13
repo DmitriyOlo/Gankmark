@@ -4,7 +4,7 @@
 
 Open-world PvP alerts and a personal encounter journal for **WoW Forever 1.60.1**. Release **0.24.0** includes English and Russian.
 
-[Get Gankmark on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
+[Get Gankmark on CurseForge](https://www.curseforge.com/wow/addons/gankmark) · [See the interface](docs/GALLERY.md) · [Русское описание](README_RU.md) · [Player guide](Gankmark/README.md) · [Changelog](Gankmark/CHANGELOG.md)
 
 ![Interface preview. A familiar rogue closes in and targets you.](docs/images/gankmark-enUS.png)
 
